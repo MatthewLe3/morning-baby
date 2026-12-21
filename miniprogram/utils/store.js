@@ -2,10 +2,26 @@ const model=require('./model')
 const space=require('./space')
 const {day:today}=model
 const KEY='morning.demo.v1'
-const ENV='' // 留空使用离线演示。启用云端前请先完成云函数准备步骤。
+// 真实 AppID 使用云端家庭；游客 AppID 或 Node/浏览器环境使用本机演示。
+// 云端异常时只提示错误，绝不回退到演示数据。
+const CLOUD_ENV='morning-baby-d2gxs9pun5e0db88b'
+function cloudEnabled(){
+  if(!CLOUD_ENV||typeof wx==='undefined')return false
+  try{
+    const info=typeof wx.getAccountInfoSync==='function'?wx.getAccountInfoSync():null
+    const appid=info&&info.miniProgram&&info.miniProgram.appId
+    return !!appid&&appid!=='touristappid'
+  }catch(e){return false}
+}
+const ENV=cloudEnabled()?CLOUD_ENV:''
 let state={status:'loading'}
 const demo=!ENV
-function init(){if(!demo) wx.cloud.init({env:ENV,traceUser:false})}
+let initialized=false
+function init(){
+  if(demo||initialized||typeof wx==='undefined'||!wx.cloud)return
+  wx.cloud.init({env:ENV,traceUser:false})
+  initialized=true
+}
 function seed(now){
   const family=model.create('a','妈妈')
   family.members.push({id:'b',name:'爸爸',role:'carer'},{id:'c',name:'奶奶',role:'viewer'})
@@ -59,10 +75,25 @@ function send(op='read',data={}){
   const work=async()=>{
     if(demo)state=local(cmd)
     else {
-      const res=await wx.cloud.callFunction({name:'family',data:cmd})
-      if(!res.result||!res.result.ok){
+      if(!wx.cloud){
         state={status:'error'}
-        throw new Error((res.result&&res.result.message)||'连接失败，请刷新')
+        throw new Error('当前微信版本不支持云服务，请升级微信后重试')
+      }
+      try{init()}
+      catch(e){state={status:'error'};throw new Error('云服务初始化失败，请稍后重试')}
+      let res
+      try{
+        res=await wx.cloud.callFunction({name:'family',data:cmd})
+      }catch(e){
+        state={status:'error'}
+        console.warn('family',e&&e.errCode)
+        const text=(e&&(e.errMsg||e.message))||''
+        throw new Error(/FUNCTIONS_NOT_FOUND|-505005|FunctionName parameter could not be found/i.test(text)?
+          '家庭服务正在准备中，请稍后重试':'暂时无法连接家庭服务，请检查网络后重试')
+      }
+      if(!res||!res.result||!res.result.ok){
+        state={status:'error'}
+        throw new Error((res&&res.result&&res.result.message)||'连接失败，请刷新')
       }
       state=res.result.data
     }

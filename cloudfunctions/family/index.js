@@ -1,22 +1,26 @@
 const cloud=require('wx-server-sdk')
 const {run}=require('./domain')
 cloud.init({env:cloud.DYNAMIC_CURRENT_ENV})
-const db=cloud.database()
+// 记录不存在时返回 data:null，避免依赖不同版本 SDK 的异常文案。
+const db=cloud.database({throwOnNotFound:false})
+const COLLECTIONS=['morning_users','morning_families','morning_invites','morning_days','morning_assets']
+let ready=null
+// 首次调用自动建集合；已存在导致的失败直接忽略，后续真实读写仍会暴露权限或环境问题。
+function ensureCollections(){
+  if(!ready)ready=Promise.all(COLLECTIONS.map(name=>Promise.resolve().then(()=>db.createCollection(name)).catch(()=>null))).then(()=>true)
+  return ready
+}
 exports.main=async event=>{
   const {OPENID}=cloud.getWXContext()
   try{
+    await ensureCollections()
     const transact=verifiedSize=>db.runTransaction(async tx=>{
       const ref=(table,id)=>tx.collection(table).doc(id)
       return run({
         verifiedSize,
         async get(table,id){
-          try{
-            const result=await ref(table,id).get()
-            return result.data?result.data.payload:null
-          }catch(e){
-            if(/document (does not exist|not found)|指定的文档不存在/i.test(e.message||''))return null
-            throw e
-          }
+          const result=await ref(table,id).get()
+          return result&&result.data?result.data.payload:null
         },
         put(table,id,payload){return ref(table,id).set({data:{payload}})}
       },OPENID,event)

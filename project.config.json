@@ -4,6 +4,33 @@
   "cloudfunctionRoot": "cloudfunctions/",
   "projectname": "morning-baby",
   "compileType": "miniprogram",
-  "appid": "touristappid",
-  "setting": { "es6": true, "postcss": true, "minified": true, "enhance": true }
+  "appid": "wx2c4c9cc93ae92480",
+  "setting": {
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "enhance": true,
+    "compileWorklet": false,
+    "uglifyFileName": false,
+    "uploadWithSourceMap": true,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "useCompilerPlugins": false,
+    "condition": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    }
+  },
+  "simulatorPluginLibVersion": {},
+  "packOptions": {
+    "ignore": [],
+    "include": []
+  },
+  "editorSetting": {}
 }
