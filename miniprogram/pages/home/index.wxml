@@ -1,0 +1,51 @@
+<view class="wrap">
+  <view wx:if="{{loading}}" class="muted">正在打开今天的记录…</view>
+  <view wx:elif="{{error}}" class="panel">{{error}}<button class="primary" bindtap="reload">重试</button></view>
+  <view wx:elif="{{s.status!=='ready'}}" class="panel">
+    <view class="title">早安呀~</view>
+    <view class="intro">{{s.status==='pending'?'等待家庭管理员通过申请':'创建或加入家庭，开始记录小宝的每一天。'}}</view>
+    <button class="primary" bindtap="family">前往家庭</button>
+  </view>
+  <block wx:else>
+    <view class="row"><text class="muted">{{dateLabel}}</text><text class="chip" bindtap="family">{{s.name}} · {{demo?'本机演示':'我的家庭'}}  ›</text></view>
+    <view class="hero" bindtap="profile" hover-class="pressed">
+      <image class="scene" src="/assets/morning.svg" />
+      <view class="info">
+        <view class="title">{{s.baby.name}}  ›</view>
+        <block wx:if="{{age}}">
+          <view class="small">矫正月龄</view>
+          <view class="number">{{age.corrected}}</view>
+          <view class="actual">实际月龄  {{age.actual}}</view>
+        </block>
+        <view wx:else class="intro">打开宝宝档案，补充出生日期</view>
+      </view>
+    </view>
+    <view wx:if="{{s.baby.note}}" class="note" bindtap="profile"><text class="em">照护提醒　</text>{{s.baby.note}}</view>
+    <view class="section"><text>记一笔</text><text class="link" bindtap="family">{{s.role==='admin'?'调整入口':'查看身份'}}  ›</text></view>
+    <view class="panel muted" wx:if="{{s.role==='viewer'}}">当前为只读成员，可查看家人的记录。</view>
+    <view class="panel muted" wx:elif="{{!shortcuts.length}}" bindtap="family">快捷入口已隐藏，可在家庭页开启。</view>
+    <view class="grid" wx:else>
+      <view wx:for="{{shortcuts}}" wx:key="id" class="tile" hover-class="pressed" data-kind="{{item.id}}" bindtap="start">
+        <view class="symbol" style="background:{{item.color}}"><image src="/assets/{{item.id}}.svg" /></view>
+        {{item.label}}
+      </view>
+    </view>
+    <view class="section"><text>今日记录</text><text class="muted">共 {{records.length}} 条</text></view>
+    <view class="panel">
+      <view class="muted empty" wx:if="{{!records.length}}">今天还没有记录</view>
+      <view class="line record" wx:for="{{records}}" wx:key="key">
+        <text class="stamp">{{item.stamp}}</text>
+        <view class="grow"><view class="em">{{item.label}} · {{item.by}}</view><view class="copy">{{item.value}}</view></view>
+        <view class="link" wx:if="{{item.canUndo}}" data-index="{{index}}" bindtap="undo">撤回</view>
+      </view>
+    </view>
+  </block>
+</view>
+<view class="shade" wx:if="{{editor}}" bindtap="close">
+  <view class="sheet" catchtap="noop">
+    <view class="row"><text class="title">记录{{editor.label}}</text><text class="link" bindtap="close">取消</text></view>
+    <input class="box" wx:if="{{editor.id==='milk'}}" type="number" maxlength="4" placeholder="{{editor.hint}}" focus bindinput="input" />
+    <textarea class="box memo" wx:else maxlength="140" placeholder="{{editor.hint}}" focus bindinput="input"></textarea>
+    <button class="primary" disabled="{{busy||!value}}" loading="{{busy}}" bindtap="save">保存记录</button>
+  </view>
+</view>

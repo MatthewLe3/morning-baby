@@ -1,0 +1,43 @@
+<view class="wrap">
+ <view wx:if="{{loading}}" class="muted">正在读取家庭…</view>
+ <view wx:elif="{{error}}" class="panel">{{error}}<button class="primary" bindtap="reload">重试</button></view>
+ <view wx:elif="{{s.status==='pending'}}" class="panel">
+   <view class="intro">加入申请已提交，等待管理员确认。</view>
+   <button class="primary" bindtap="reload">更新状态</button><view class="link" bindtap="cancel">撤销申请</view>
+ </view>
+ <view wx:elif="{{s.status!=='ready'}}" class="panel">
+  <view class="intro">家庭成员用什么称呼认出你？</view>
+  <input class="box" placeholder="例如 爸爸" maxlength="12" bindinput="alias" />
+  <button class="primary" disabled="{{busy||!alias}}" bindtap="create">创建家庭</button>
+  <view class="muted">已有家庭？用管理员提供的邀请码申请加入。</view>
+  <input class="box" placeholder="家庭邀请码" maxlength="16" bindinput="code"/>
+  <button class="primary" disabled="{{busy||!alias||!code}}" bindtap="join">申请加入</button>
+ </view>
+ <block wx:else>
+  <view class="title">{{s.name}}的家庭</view>
+  <view class="intro">{{demo?'本机演示 · 仅用虚拟资料，未连接微信云端。':'下拉刷新可查看家人的最新记录。'}}</view>
+  <view class="panel" bindtap="profile"><view class="line"><text class="grow em">{{s.baby.name}}</text><text class="link">宝宝档案  ›</text></view></view>
+  <view class="section">{{demo?'切换演示身份':'家庭成员'}}</view>
+  <view class="panel">
+   <view class="line" wx:for="{{members}}" wx:key="id">
+    <view class="grow">{{item.name}}<view class="muted">{{item.caption}}</view></view>
+    <text class="chip" wx:if="{{item.id===s.me}}">当前身份</text>
+    <text class="link" wx:elif="{{demo||s.role==='admin'}}" data-id="{{item.id}}" bindtap="change">{{demo?'切换':'管理'}}  ›</text>
+   </view>
+  </view>
+  <block wx:if="{{!demo&&s.role==='admin'}}">
+   <button class="primary" bindtap="invite" disabled="{{busy}}">生成一次性邀请码</button>
+   <view class="panel" wx:if="{{invite}}" bindtap="copy"><view class="line">{{invite}}<text class="link">复制</text></view><view class="muted">生成后 15 分钟有效，加入前需你批准。</view></view>
+   <view class="panel" wx:if="{{s.pending.length}}">
+    <view class="line" wx:for="{{s.pending}}" wx:key="id">{{item.name}}<text class="link" data-id="{{item.id}}" data-pending="{{true}}" bindtap="change">审核申请  ›</text></view>
+   </view>
+  </block>
+  <view class="section">快捷记录</view>
+  <view class="panel">
+    <view wx:for="{{options}}" wx:key="id" class="line">
+      <text>{{item.label}}</text><switch checked="{{item.on}}" disabled="{{s.role!=='admin'||busy}}" color="#B64A21" data-id="{{item.id}}" bindchange="toggle"/>
+    </view>
+  </view>
+  <view class="intro muted">{{s.role==='admin'?'关闭后隐藏全家首页的对应入口，之前的记录仍可查看。':'只有管理员可以调整全家的记录入口。'}}</view>
+ </block>
+</view>

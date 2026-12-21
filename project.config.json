@@ -1,0 +1,9 @@
+{
+  "description": "早安呀~ · 家庭照护",
+  "miniprogramRoot": "miniprogram/",
+  "cloudfunctionRoot": "cloudfunctions/",
+  "projectname": "morning-baby",
+  "compileType": "miniprogram",
+  "appid": "touristappid",
+  "setting": { "es6": true, "postcss": true, "minified": true, "enhance": true }
+}

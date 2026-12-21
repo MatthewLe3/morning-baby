@@ -1,0 +1,236 @@
+<view class="page">
+  <view class="ambient ambient--top"></view>
+  <view class="ambient ambient--side"></view>
+
+  <view class="shell {{isAdmin ? 'shell--admin' : ''}}">
+    <view class="masthead">
+      <view class="brand-row">
+        <view class="brand-mark">
+          <view class="brand-mark-core"></view>
+        </view>
+        <text class="brand-name">早安呀~</text>
+        <text class="brand-sep">/</text>
+        <text class="brand-page">宝宝档案</text>
+        <view class="role-badge role-badge--{{role}}">
+          <view class="role-dot"></view>
+          <text>{{roleLabel}}</text>
+        </view>
+      </view>
+
+      <view class="headline">
+        <text class="headline-line">把小小的成长，</text>
+        <view class="headline-line headline-line--second">
+          <text>认真记下来</text>
+          <text class="headline-period">。</text>
+        </view>
+      </view>
+      <text class="lede">留下出生信息，实际月龄与矫正月龄会随日期自动更新。</text>
+    </view>
+
+    <view class="age-card">
+      <view class="age-ring"></view>
+      <view class="age-glow"></view>
+
+      <view class="age-head">
+        <text class="age-eyebrow">TODAY · 今日月龄</text>
+        <text class="age-date">{{todayLabel}}</text>
+      </view>
+
+      <view class="age-main">
+        <text class="age-label">实际月龄</text>
+        <text class="age-value age-value--hero {{age.actualReady ? '' : 'is-placeholder'}}">{{age.actual}}</text>
+        <text class="age-note">从出生日期起算 · 按公历整月</text>
+      </view>
+
+      <view class="age-corrected">
+        <view class="age-corrected-head">
+          <text class="age-corrected-label">矫正月龄</text>
+          <text class="age-corrected-meta">{{age.correctedNote}}</text>
+        </view>
+        <text class="age-value age-value--corrected {{age.pending ? 'is-pending' : ''}}">{{age.corrected}}</text>
+      </view>
+
+      <view class="age-hint" wx:if="{{age.hint}}">
+        <view class="age-hint-mark"></view>
+        <text class="age-hint-text">{{age.hint}}</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="section-head">
+        <view class="section-number">01</view>
+        <view class="section-copy">
+          <text class="section-title">基础信息</text>
+          <text class="section-sub">用于计算宝宝的双月龄</text>
+        </view>
+      </view>
+
+      <view class="form-body">
+        <view class="field">
+          <view class="field-head">
+            <text class="field-label">宝宝昵称</text>
+            <text class="field-meta">日常怎么称呼</text>
+          </view>
+          <block wx:if="{{isAdmin}}">
+            <view class="control {{focusField === 'name' ? 'is-focus' : ''}}">
+              <input
+                class="text-input"
+                type="text"
+                value="{{form.name}}"
+                maxlength="20"
+                placeholder="比如：小汤圆"
+                placeholder-class="placeholder"
+                confirm-type="done"
+                cursor-spacing="140"
+                bindinput="onNameInput"
+                bindfocus="onFieldFocus"
+                bindblur="onFieldBlur"
+                data-field="name"
+              />
+            </view>
+          </block>
+          <view wx:else class="readonly-box">
+            <text class="readonly-text {{form.name ? '' : 'is-empty'}}">{{form.name || '还没有填写昵称'}}</text>
+          </view>
+        </view>
+
+        <view class="field">
+          <view class="field-head">
+            <text class="field-label">出生日期</text>
+            <text class="field-meta">公历 · 不能晚于今天</text>
+          </view>
+          <block wx:if="{{isAdmin}}">
+            <picker
+              class="picker"
+              mode="date"
+              value="{{form.birthday || today}}"
+              start="1900-01-01"
+              end="{{today}}"
+              bindchange="onBirthdayChange"
+            >
+              <view class="control control--picker {{form.birthday ? '' : 'is-empty'}}">
+                <text class="picker-value">{{form.birthday || '选择宝宝的出生日期'}}</text>
+                <view class="picker-action">
+                  <text class="picker-hint">{{form.birthday ? '修改' : '选择'}}</text>
+                  <view class="chevron"></view>
+                </view>
+              </view>
+            </picker>
+          </block>
+          <view wx:else class="readonly-box">
+            <text class="readonly-text {{form.birthday ? '' : 'is-empty'}}">{{form.birthday || '还没有填写出生日期'}}</text>
+          </view>
+        </view>
+
+        <view class="field field--last">
+          <view class="field-head">
+            <text class="field-label">提前天数</text>
+            <text class="field-meta">足月填 0</text>
+          </view>
+          <block wx:if="{{isAdmin}}">
+            <view class="days-control {{focusField === 'earlyDays' ? 'is-focus' : ''}}">
+              <view
+                class="step-btn {{canDecrease ? '' : 'is-disabled'}}"
+                hover-class="{{canDecrease ? 'step-btn--hover' : 'none'}}"
+                bindtap="onStepEarlyDays"
+                data-step="-1"
+                aria-role="button"
+                aria-label="提前天数减一"
+              >−</view>
+              <view class="days-input-wrap">
+                <input
+                  class="days-input"
+                  type="number"
+                  value="{{form.earlyDays}}"
+                  maxlength="3"
+                  placeholder="0"
+                  placeholder-class="placeholder"
+                  confirm-type="done"
+                  cursor-spacing="140"
+                  bindinput="onEarlyDaysInput"
+                  bindfocus="onFieldFocus"
+                  bindblur="onEarlyDaysBlur"
+                  data-field="earlyDays"
+                />
+                <text class="days-unit">天</text>
+              </view>
+              <view
+                class="step-btn {{canIncrease ? '' : 'is-disabled'}}"
+                hover-class="{{canIncrease ? 'step-btn--hover' : 'none'}}"
+                bindtap="onStepEarlyDays"
+                data-step="1"
+                aria-role="button"
+                aria-label="提前天数加一"
+              >＋</view>
+            </view>
+            <text class="field-help">可填 0–180 天。计算矫正月龄时会扣除提前出生的天数。</text>
+          </block>
+          <view wx:else class="readonly-box">
+            <text class="readonly-text">{{earlyDaysText}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="section-head">
+        <view class="section-number">02</view>
+        <view class="section-copy">
+          <text class="section-title">照护备忘</text>
+          <text class="section-sub">过敏、喂养或安抚时想提醒的小事</text>
+        </view>
+      </view>
+
+      <view class="form-body">
+        <block wx:if="{{isAdmin}}">
+          <view class="control control--textarea {{focusField === 'note' ? 'is-focus' : ''}}">
+            <textarea
+              class="textarea"
+              value="{{form.note}}"
+              maxlength="300"
+              auto-height
+              placeholder="写下过敏食材或想提醒家人的事"
+              placeholder-class="placeholder"
+              show-confirm-bar="{{false}}"
+              cursor-spacing="180"
+              bindinput="onNoteInput"
+              bindfocus="onFieldFocus"
+              bindblur="onFieldBlur"
+              data-field="note"
+            ></textarea>
+          </view>
+          <view class="field-foot">
+            <text class="field-help field-help--inline">选填，留给照护者的小提醒</text>
+            <text class="char-count">{{noteLength}} / 300</text>
+          </view>
+        </block>
+        <view wx:else class="readonly-box readonly-box--note">
+          <text class="readonly-text readonly-text--multiline {{form.note ? '' : 'is-empty'}}">{{form.note || '还没有填写过敏及照护备注'}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="viewer-foot" wx:if="{{!isAdmin}}">
+      <view class="lock-mark">
+        <view class="lock-shackle"></view>
+        <view class="lock-body"></view>
+      </view>
+      <text class="viewer-foot-text">{{roleHint}}</text>
+    </view>
+  </view>
+
+  <view class="save-dock" wx:if="{{isAdmin}}">
+    <view class="save-dock-inner">
+      <view class="save-copy">
+        <text class="save-title">保存后，月龄会继续自动更新</text>
+        <text class="save-sub">仅管理员可以修改档案</text>
+      </view>
+      <button
+        class="save-btn {{saving ? 'is-saving' : ''}}"
+        hover-class="{{saving ? 'none' : 'save-btn--hover'}}"
+        bindtap="onSave"
+        loading="{{saving}}"
+      >{{saving ? '保存中' : '保存档案'}}</button>
+    </view>
+  </view>
+</view>

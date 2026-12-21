@@ -1,0 +1,20 @@
+.hero{position:relative;overflow:hidden;background:linear-gradient(112deg,#ffebc7,#ffdda1);border-radius:40rpx;margin-top:26rpx}
+.scene{position:absolute;bottom:0;right:0;width:315rpx;height:315rpx}
+.info{position:relative;padding:36rpx;min-height:239rpx;width:55%}
+.info .title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.small{color:#86532f;font-size:25rpx;margin-top:25rpx}
+.number{font-size:43rpx;line-height:1.35;font-weight:700;margin:4rpx 0 10rpx}
+.actual{font-size:26rpx;color:#755037}
+.note{font-size:27rpx;word-break:break-all;margin:22rpx 5rpx 0;white-space:pre-wrap;color:#765240}
+.note .em{color:#9c441e}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16rpx}
+.tile{padding:23rpx 0 18rpx;text-align:center;background:#fffefd;border-radius:28rpx;border:2rpx solid #f5eadb;font-weight:600}
+.symbol{width:78rpx;height:78rpx;margin:0 auto 9rpx;border-radius:30rpx;display:flex;align-items:center;justify-content:center}
+.symbol image{width:48rpx;height:48rpx}
+.pressed{opacity:.72}
+.wrap .record{align-items:flex-start}
+.stamp{font-size:27rpx;color:#92512f;margin:4rpx 27rpx 0 0}
+.copy{font-size:28rpx;margin-top:7rpx;color:#745949;white-space:pre-wrap;word-break:break-all}
+.shade{position:fixed;inset:0;top:0;bottom:0;left:0;right:0;background:rgba(63,40,23,.3);z-index:5;display:flex;align-items:flex-end}
+.sheet{background:white;padding:42rpx 36rpx calc(30rpx + env(safe-area-inset-bottom));border-radius:44rpx 44rpx 0 0;width:100%;box-sizing:border-box}
+.sheet .memo{height:202rpx}

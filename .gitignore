@@ -1,0 +1,11 @@
+node_modules/
+project.private.config.json
+.env*
+*.local.*
+*.pem
+*.key
+*.log
+.DS_Store
+cloudfunctions/family/age.js
+cloudfunctions/family/model.js
+dist/

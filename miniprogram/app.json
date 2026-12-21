@@ -1,0 +1,18 @@
+{
+  "pages": ["pages/home/index", "pages/family/index", "pages/profile/index"],
+  "window": {
+    "navigationBarTitleText": "早安呀~",
+    "navigationBarBackgroundColor": "#FFF9EF",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#FFF9EF"
+  },
+  "tabBar": {
+    "color": "#876D5D", "selectedColor": "#B54E25", "backgroundColor": "#FFFDF9", "borderStyle": "white",
+    "list": [
+      {"pagePath":"pages/home/index","text":"今日"},
+      {"pagePath":"pages/family/index","text":"家庭"}
+    ]
+  },
+  "style":"v2",
+  "sitemapLocation":"sitemap.json"
+}
