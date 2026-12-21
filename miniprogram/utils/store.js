@@ -1,4 +1,5 @@
 const model=require('./model')
+const space=require('./space')
 const {day:today}=model
 const KEY='morning.demo.v1'
 const ENV='' // 留空使用离线演示。启用云端前请先完成云函数准备步骤。
@@ -20,21 +21,41 @@ function seed(now){
 function local(cmd) {
   const now=Date.now(), date=today(now)
   const data=wx.getStorageSync(KEY)||seed(now)
-  if(!data.days[date])data.days[date]=[]
-  const records=data.days[date]
+  // 仅给最初的虚拟档案补一份样例，不覆盖后来建立的宝宝或手工清空的计划。
+  const current=space.child(data.family,data.id)
+  if(current.id==='first'&&!current.space.food){
+    const F=require('./food')
+    const sample=current.baby.name==='小宝'&&current.baby.earlyDays===42&&current.baby.note==='小宝最近喜欢翻绘本，今天可以一起读一读。'
+    const f=F.blank(sample)
+    const state={date,baby:current.baby}
+    if(sample&&F.months(state)>=6)F.generate(f,state,F.monday(date))
+    current.space.food=f
+  }
+  const group=()=>space.namespace(data.family,data.id,date)
+  if(!data.days[group()])data.days[group()]=[]
+  const records=data.days[group()]
   if(cmd.op==='switch'){
     model.member(data.family,cmd.target)
     data.id=cmd.target
+  }else if(['saveSpace','newChild','selectChild'].includes(cmd.op)){
+    space.change(data.family,data.id,cmd,date)
   }else if(cmd.op!=='read'){
     model.check(cmd.op!=='manage','演示模式请直接切换身份')
+    const c=space.child(data.family,data.id)
+    data.family.baby=c.baby
     model.update(data.family,records,data.id,cmd,now)
+    if(cmd.op==='baby')space.applyProfile(c,data.family.baby)
   }
   wx.setStorageSync(KEY,data)
-  return model.view(data.family,records,data.id,now)
+  const result=model.view(data.family,data.days[group()]||[],data.id,now)
+  const prefix=group().slice(0,-10)
+  result.history=Object.keys(data.days).filter(k=>k.slice(0,-10)===prefix&&k!==group()).sort().slice(-31)
+    .reduce((a,k)=>a.concat(data.days[k].filter(r=>!r.hidden)),[])
+  return space.snapshot(data.family,data.id,result)
 }
 let queue=Promise.resolve()
 function send(op='read',data={}){
-  const cmd={version:state.version,...data,op}
+  const cmd={version:state.version,child:state.child,...data,op}
   const work=async()=>{
     if(demo)state=local(cmd)
     else {

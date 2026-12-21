@@ -1,0 +1,97 @@
+const store=require('./store')
+const {day,check}=require('./model')
+const food=require('./food')
+const kitchen=require('./kitchen')
+const play=require('./play')
+const growth=require('./growth')
+const music=require('./music')
+const clone=v=>JSON.parse(JSON.stringify(v))
+const names={eat:'吃饭',play:'陪伴',music:'音乐',growth:'成长与交接'}
+function hub(io){
+  let callbacks=[],busy=false
+  const h={io,q:{},section:'eat',s:null,lines:[],demo:store.demo}
+  function button(label,fn,active=false){
+    if(!fn)return null
+    const id=callbacks.push(fn)-1
+    return {label,id,active}
+  }
+  function row(title='',body='',actions=[],style='card',media=''){
+    h.lines.push({title:String(title),body:String(body),actions:actions.filter(Boolean),style,media})
+  }
+  const tabs=(field,labels,init=0)=>{
+    if(h.q[field]===undefined)h.q[field]=init
+    row('','',labels.map((label,i)=>button(label,()=>{
+      if(field==='tab'){h.q.filter=0;h.q.detail='';h.q.rotation=false;h.q.slot='';h.q.recipe=''}
+      h.q[field]=i;h.q.page=0;h.q.search=''
+    },h.q[field]===i)),'tabs')
+    return h.q[field]
+  }
+  function pages(items,size=10){
+    const count=Math.max(1,Math.ceil(items.length/size))
+    const p=h.q.page=Math.min(count-1,Math.max(h.q.page||0,0))
+    if(!items.length)row('没有符合条件的内容','试试其他关键词或筛选条件。')
+    if(count>1)row('','',[p>0&&button('上一页',()=>{h.q.page--}),button((p+1)+' / '+count+' 页',()=>{h.q.page=0}),p<count-1&&button('下一页',()=>{h.q.page++})],'tabs')
+    return items.slice(p*size,p*size+size)
+  }
+  function search(){
+    row(h.q.search?'筛选 · '+h.q.search:'','',[button('搜索',async()=>{
+      const d=await io.ask('输入关键词',[['word','关键词',h.q.search||'']])
+      if(d){h.q.search=d.word;h.q.page=0}
+    }),h.q.search&&button('清除',()=>{h.q.search='';h.q.page=0})],'tabs')
+    return (h.q.search||'').toLowerCase()
+  }
+  const save=async(key,value)=>{
+    check(h.write,'当前身份仅可查看')
+    const s=await store.send('saveSpace',{child:h.s.child,version:h.s.version,key,value:clone(value),history:h.section==='growth'})
+    h.s=s
+    return s
+  }
+  const read=(key,def)=>clone(h.s.space[key]||def)
+  const log=async(kind,text,date=h.s.date)=>{
+    const logs=read('logs',[])
+    logs.unshift({kind,text,day:date,by:h.s.name,time:Date.now()})
+    await save('logs',logs)
+  }
+  Object.assign(h,{button,row,tabs,pages,search,save,read,log,
+    uid:()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+    toggle:(arr,id)=>arr.includes(id)?arr.filter(x=>x!==id):[...arr,id],
+    remind:()=>io.toast('已保存')})
+  function view(s){
+    h.s=s;h.lines=[];callbacks=[]
+    if(s.status!=='ready'){
+      row('请先在家庭页完成加入','等管理员批准后即可查看。')
+    }else{
+      h.admin=s.role==='admin';h.write=s.role!=='viewer'
+      h.age=food.months(s)
+      h.prefs=read('prefs',{})
+      row(s.baby.name+' · '+names[h.section],(h.age<0?'请核对宝宝档案':'参考月龄 '+h.age+' 个月')+'　'+s.name+' · '+require('./model').roles[s.role]+(h.demo?' · 演示':''),[],'banner')
+      ;({eat:kitchen,play,growth,music})[h.section](h)
+    }
+    io.display(h.lines,!!(h.prefs&&h.prefs.large))
+  }
+  async function open(section,reset=true){
+    if(reset||section!==h.section){h.q={};h.section=section}
+    let s=await store.send('read',{history:section==='growth'})
+    if(s.status==='ready'&&s.role==='admin'&&section==='eat'){
+      const f=s.space.food||food.blank(false)
+      const start=food.monday(s.date)
+      const empty=!Object.keys(f.plan).some(k=>k>=start&&k.slice(0,10)<=food.offset(start,6))
+      if(empty&&f.ready&&f.mode===0){
+        try{food.generate(f,s,start);s=await store.send('saveSpace',{key:'food',value:f})}
+        catch(e){io.toast(e.message||'请核对辅食设置')}
+      }
+    }
+    view(s)
+  }
+  async function hit(id){
+    if(busy||!callbacks[id])return
+    busy=true
+    try{await callbacks[id]();if(h.s.status==='ready')view(h.s)}
+    catch(e){
+      io.toast(e.message||'操作未完成，请重试')
+      try{view(await store.send())}catch{io.display([{title:'无法刷新，请重新进入',style:'card',actions:[]}])}
+    }finally{busy=false}
+  }
+  return {hit,open,refresh:()=>{if(h.s&&!busy)view(h.s)}}
+}
+module.exports=hub

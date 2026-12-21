@@ -1,0 +1,171 @@
+const hub=require('./hub')
+const store=require('./store')
+const player=require('./player')
+const backup=require('./backup')
+const {check}=require('./model')
+const call=(fn,opts={})=>new Promise((resolve,reject)=>fn({...opts,success:resolve,fail:e=>/cancel/.test(e.errMsg)?resolve(null):reject(Error(e.errMsg||'操作失败'))}))
+let shared=null
+function audio(){
+ const a=wx.createInnerAudioContext()
+ a.obeyMuteSwitch=true
+ return {
+   load(src,start){a.stop();a.src=src;a.startTime=start},
+   play:()=>a.play(),pause:()=>a.pause(),seek:n=>a.seek(n),
+   listen(fn){
+     a.onTimeUpdate(()=>fn.time(a.currentTime,a.duration));a.onEnded(fn.end)
+     a.onPause(fn.pause);a.onPlay(fn.play);a.onError(fn.error)
+   }
+ }
+}
+function closePlayer(){if(shared)shared.reset()}
+const fmt=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0')
+function progress(page){
+ if(!shared)return
+ shared.attach(st=>{
+   const title=st.active?st.active.title:'选择要播放的音频'
+   page.setData({current:title,playing:(st.playing?'播放中':'暂停')+' · '+fmt(st.progress)+' / '+fmt(st.duration),length:Math.ceil(st.duration)||1,position:Math.floor(st.progress)})
+ })
+}
+function ioFor(page){
+ const fs=wx.getFileSystemManager()
+ const io={
+   audio,
+   recall:k=>wx.getStorageSync(k),remember:(k,v)=>wx.setStorageSync(k,v),
+   player(){
+     if(!shared)shared=player(io)
+     progress(page)
+     return shared
+   },
+   toast(text){wx.showToast({title:text,icon:'none',duration:2600})},
+   async confirm(content){const a=await call(wx.showModal,{title:'请确认',content});return !!(a&&a.confirm)},
+   ask(title,fields){
+     return new Promise(resolve=>{
+       page.complete=resolve
+       page.setData({formTitle:title,fields:fields.map(([name,label,v,type])=>({
+         name,label,value:String(v),type:Array.isArray(type)?'select':type||'text',options:Array.isArray(type)?type:[],
+         index:Array.isArray(type)?Math.max(type.indexOf(v),0):0
+       }))})
+     })
+   },
+   display(lines,large){
+     const version=++page.revision
+     page.setData({lines,large,failed:''})
+     lines.forEach((r,i)=>{
+       if(r.media&&r.media.type==='image')io.url(r.media).then(src=>{
+         if(version===page.revision)page.setData({['lines['+i+'].img']:src})
+       }).catch(()=>{})
+     })
+   },
+   async pick(type){
+     if(type==='audio'||type==='backup'){
+       const result=await call(wx.chooseMessageFile,{count:1,type:'file',extension:type==='audio'?['mp3','m4a','wav','aac']:['json']})
+       return result&&{...result.tempFiles[0],type}
+     }
+     const result=await call(wx.chooseMedia,{count:1,mediaType:[type],sourceType:['album','camera'],sizeType:['compressed'],maxDuration:60})
+     if(!result)return
+     const f=result.tempFiles[0]
+     return {name:'成长纪念',size:f.size,path:f.tempFilePath,type}
+   },
+   async persist(f){
+     check(f.size>0&&f.size<=20*1048576,'单文件上限 20 MB')
+     let ref
+     if(store.demo){
+       const saved=await call(fs.saveFile.bind(fs),{tempFilePath:f.path})
+       ref=saved.savedFilePath
+     }else{
+       const ext=(f.path.match(/\.([a-z0-9]+)$/i)||[])[1]||'bin'
+       const child=store.getState().child
+       const plan=await wx.cloud.callFunction({name:'family',data:{op:'reserve',type:f.type,ext,child}})
+       check(plan.result.ok,'无法取得上传许可')
+       const result=await wx.cloud.uploadFile({cloudPath:plan.result.data.path,filePath:f.path})
+       ref=result.fileID
+       const verified=await wx.cloud.callFunction({name:'family',data:{op:'verify',ref,child}})
+       check(verified.result.ok&&verified.result.data.size===f.size,'上传文件校验失败')
+     }
+     return {type:f.type,size:f.size,ref}
+   },
+   async url(asset){
+     if(store.demo){
+       if([0,1].includes(asset.sample)){
+         const path=wx.env.USER_DATA_PATH+'/morning-'+asset.sample+'.wav'
+         fs.writeFileSync(path,require('./melody').wav(asset.sample))
+         return path
+       }
+       check(typeof asset.ref==='string'&&/^(wxfile:\/\/|https?:\/\/(usr|store)\/)/.test(asset.ref),'原件暂不可用')
+       return asset.ref
+     }
+     const result=await wx.cloud.callFunction({name:'family',data:{op:'mediaUrl',ref:asset.ref}})
+     check(result.result.ok,'无法读取媒体')
+     return result.result.data.url
+   },
+   async show(asset){
+     const src=await io.url(asset)
+     await call(wx.previewMedia,{sources:[{url:src,type:asset.type}]})
+   },
+   record(){
+     const rec=wx.getRecorderManager()
+     return new Promise((resolve,reject)=>{
+       let discard=false
+       rec.onError(()=>{page.setData({recording:false});reject(Error('未能录音，请检查麦克风权限'))})
+       rec.onStart(()=>page.setData({recording:true}))
+       rec.onStop(r=>{
+         page.setData({recording:false})
+         resolve(discard?null:{path:r.tempFilePath,name:'家人录音',size:r.fileSize||fs.statSync(r.tempFilePath).size,type:'audio'})
+       })
+       page.finishRecording=e=>{discard=!!e;rec.stop()}
+       rec.start({duration:180000,format:'mp3'})
+     })
+   },
+   async backup(){
+     const path=wx.env.USER_DATA_PATH+'/morning-backup.json'
+     fs.writeFileSync(path,backup.backup(wx),'utf8')
+     await call(wx.shareFileMessage,{filePath:path,fileName:'morning-backup.json'})
+   },
+   async restore(){
+     const file=await io.pick('backup')
+     if(file)backup.restore(wx,fs.readFileSync(file.path,'utf8'))
+   },
+   async report(title,text){
+     const lines=text.split('\n').reduce((a,t)=>a.concat(t.match(/.{1,20}/gu)||['']),[])
+     const height=240+lines.length*54
+     const node=await new Promise(r=>wx.createSelectorQuery().in(page).select('#report').node(v=>r(v.node)).exec())
+     node.width=800;node.height=height
+     const c=node.getContext('2d')
+     c.fillStyle='#fff4e1';c.fillRect(0,0,800,height);c.font='bold 40px sans-serif';c.fillStyle='#ac4822';c.fillText(title,40,80,720)
+     c.fillStyle='#493127';c.font='30px sans-serif';lines.forEach((v,i)=>c.fillText(v,40,156+54*i,720))
+     const file=await call(wx.canvasToTempFilePath,{canvas:node,width:800,height,destWidth:800,destHeight:height})
+     await call(wx.previewImage,{urls:[file.tempFilePath]})
+   }
+ }
+ return io
+}
+function makePage(section){
+ return {
+   data:{lines:[],fields:[],current:'',playing:'',position:0,length:1,failed:'',recording:false},
+   onLoad(){this.revision=0;this.io=ioFor(this);this.hub=hub(this.io)},
+   async onShow(){
+     try{await this.hub.open(section,!this.started);this.started=true;if(section==='music')progress(this)}
+     catch(e){this.setData({failed:e.message||'请下拉重试'})}
+   },
+   onHide(){if(this.data.recording&&this.finishRecording)this.finishRecording(true);if(section==='music'&&shared)shared.attach(()=>{})},
+   onUnload(){this.onHide();if(this.complete)this.cancel()},
+   async onPullDownRefresh(){try{await this.onShow()}finally{wx.stopPullDownRefresh()}},
+   hit(e){const a=e.currentTarget.dataset;if(a.tabs)wx.pageScrollTo({scrollTop:0,duration:0});this.hub.hit(a.id)},
+   seek(e){this.io.player().seek(e.detail.value)},
+   finish(e){if(this.finishRecording)this.finishRecording(e.currentTarget.dataset.cancel)},
+   field(e){
+     const i=e.currentTarget.dataset.index
+     const f=this.data.fields[i]
+     let v=e.detail.value
+     if(f.type==='select'){f.index=Number(v);v=f.options[f.index]}
+     this.setData({['fields['+i+']']:{...f,value:v}})
+   },
+   submit(){
+     const result={}
+     this.data.fields.forEach(f=>result[f.name]=String(f.value).trim())
+     this.complete(result);this.complete=null;this.setData({fields:[]})
+   },
+   cancel(){if(this.complete)this.complete(null);this.complete=null;this.setData({fields:[]})}
+ }
+}
+module.exports={makePage,closePlayer}

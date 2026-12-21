@@ -9,7 +9,11 @@ function describe(s) {
   const age=s.baby.birthday?ages(s.baby.birthday,s.baby.earlyDays,s.date):null
   const options=types.map(t=>({...t,on:s.enabled.includes(t.id)}))
   const records=s.records.map(r=>({...r,label:types.find(t=>t.id===r.kind).label,key:r.author+'-'+r.id}))
-  return {s,age,dateLabel,options,records,shortcuts:options.filter(t=>t.on),loading:false,error:'',
+  const tasks=((s.space&&s.space.tasks)||[]).filter(t=>!t.done&&(t.pin||t.date<=s.date)).slice(0,3)
+  const f=s.space&&s.space.food
+  const r=f&&require('./food').catalog(f).find(v=>v.id===f.plan[s.date+'_0'])
+  const breakfast=r&&!require('./food').reason(r,f,s)?r.title:''
+  return {s:{...s,space:null,history:[]},age,tasks,breakfast,dateLabel,options,records,shortcuts:options.filter(t=>t.on),loading:false,error:'',
     members:s.members.map(m=>({...m,caption:roles[m.role]}))}
 }
 module.exports=()=>({
@@ -33,6 +37,8 @@ module.exports=()=>({
     finally{this.setData({busy:false})}
   },
   profile(){wx.navigateTo({url:'/pages/profile/index'})},
+  growth(){wx.navigateTo({url:'/pages/growth/index'})},
+  section(e){wx.switchTab({url:'/pages/'+e.currentTarget.dataset.page+'/index'})},
   family(){wx.switchTab({url:'/pages/family/index'})},
   noop(){}
 })

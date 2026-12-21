@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
 <title>早安呀~ · 家庭照护演示</title>
 <style>
 page{background:#fff9ef;color:#48342a;font-size:calc(var(--unit) * 30);line-height:1.55}
@@ -40,6 +40,8 @@ page{background:#fff9ef;color:#48342a;font-size:calc(var(--unit) * 30);line-heig
 .symbol{width:calc(var(--unit) * 78);height:calc(var(--unit) * 78);margin:0 auto calc(var(--unit) * 9);border-radius:calc(var(--unit) * 30);display:flex;align-items:center;justify-content:center}
 .symbol img{width:calc(var(--unit) * 48);height:calc(var(--unit) * 48)}
 .pressed{opacity:.72}
+.wrap .plan{margin-top:calc(var(--unit) * 24);padding:calc(var(--unit) * 20) calc(var(--unit) * 26)}
+.quick{flex-wrap:wrap;gap:calc(var(--unit) * 10);margin-top:calc(var(--unit) * 10)}
 .wrap .record{align-items:flex-start}
 .stamp{font-size:calc(var(--unit) * 27);color:#92512f;margin:calc(var(--unit) * 4) calc(var(--unit) * 27) 0 0}
 .copy{font-size:calc(var(--unit) * 28);margin-top:calc(var(--unit) * 7);color:#745949;white-space:pre-wrap;word-break:break-all}
@@ -90,6 +92,44 @@ fieldset{min-width:0}
 .switches input:checked:after{left:21px}
 .switches input:disabled{opacity:.65;cursor:default}
 :focus-visible{outline:3px solid #9b5825}
+.unit{background:#fffefd;border:1px solid #f0e2d4;border-radius:18px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
+.unit strong{font-size:1.08em;line-height:1.4}
+.unit p{font-size:.93em;margin:7px 0 0;white-space:pre-line;color:#725344}
+.unit.banner,.unit.player{background:linear-gradient(125deg,#ffebc7,#ffdda1);border:0}
+.unit.banner strong{font-size:1.28em}
+.unit.tabs,.unit.heading{background:transparent;padding:0;border:none}
+.unit.heading{margin-top:25px}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.actions button,dialog button{background:#fbefde;border-radius:13px;color:#7b401f;font-size:14px;padding:9px 12px;font-weight:550}
+.actions .solid,dialog .solid{background:#ad4822;color:#fff}
+.unit.tabs .actions{margin-top:0}
+.banner+.tabs .actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.banner+.tabs .actions button{padding:10px 4px}
+.unit.heading{display:flex;justify-content:space-between;align-items:center}
+.unit.heading p,.unit.heading .actions{margin:0}
+.unit.tabs button{padding:8px 11px}
+.unit.tabs .actions:has(:nth-child(7):last-child){display:grid;grid-template-columns:repeat(7,1fr)}
+.unit.tabs .actions:has(:nth-child(7):last-child) button{padding:9px 0}
+.unit.card .actions button{padding:9px 10px}
+.unit.card p{line-height:1.68}
+.unit.banner{position:relative;overflow:hidden}
+.unit.banner:after{content:"";position:absolute;right:-16px;bottom:-24px;width:96px;height:96px;border-radius:50%;background:#fff9ef6e;box-shadow:0 0 0 12px #fff9ef40;pointer-events:none}
+.unit.banner p{max-width:85%}
+.wrap .plan-actions{margin:6px 0}
+.wrap .plan-actions button{flex:1;padding:10px 0}
+.large,.large .actions button{font-size:19px}
+.pop{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);padding:12px 16px;background:#523c30;color:#fff;border-radius:15px;z-index:8;width:max-content;max-width:80vw}
+dialog{max-width:min(92vw,410px);width:100%;max-height:84dvh;border:0;background:#fffaf2;color:#48342a;padding:22px;border-radius:24px}
+dialog::backdrop{background:#44281260}
+dialog h2{margin:0 0 14px;font-size:21px}
+dialog input,dialog select,dialog textarea{display:block;width:100%;padding:12px;background:white;border:1px solid #ead9c6;border-radius:12px;font:inherit;margin-top:6px}
+dialog footer{display:flex;justify-content:flex-end;gap:12px;margin-top:18px}
+dialog img,dialog video,.photo{width:100%;max-height:55vh;object-fit:contain;border-radius:14px}
+.photo{max-height:192px;object-fit:cover}
+#now-playing output,#now-playing input{width:100%;display:block;margin:12px 0;accent-color:#b64a21}
+nav{z-index:2}
+nav button{font-size:15px}
+.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 </style>
 <main>
 <header>早安呀~</header>
@@ -102,6 +142,9 @@ fieldset{min-width:0}
     <div class="info"><div class="name-row"><span class="title">小宝</span><span class="profile-link">宝宝档案 ›</span></div><div class="small">矫正月龄</div><div class="number">11个月26天</div><div class="actual">实际月龄　13个月7天</div></div>
   </div>
   <div class="note" data-act="profile"><span class="em">照护提醒　</span>今天一起读一读小熊绘本。</div>
+  <div class="panel"><div class="line"><div class="grow">今日安排</div><button type="button" class="link" data-act="growth">成长与交接 ›</button></div>
+
+  <div class="actions"><button type="button" class="" data-act="eat">本周食谱</button><button type="button" class="" data-act="play">今日陪伴</button><button type="button" class="" data-act="music">家庭音乐</button></div></div>
   <div class="section">记一笔 <button type="button" class="link" data-act="family">记录开关  ›</button></div>
   <div class="grid"><button type="button" class="tile" data-act="add:milk"><span class="symbol" style="background:#FFE5C8"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNjU0NjM2IiBzdHJva2Utd2lkdGg9IjEuNjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTEwIDhWNmEyIDIgMCAwIDEgNCAwdjJNOCA4aDh2M0g4ek04IDExbC0xIDN2NXEwIDIgMiAyaDZxMiAwIDItMnYtNWwtMS0zTTggMTVoM20tMyAzaDIiLz48L3N2Zz4K"></span>喝奶</button><button type="button" class="tile" data-act="add:meal"><span class="symbol" style="background:#FCE0D5"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNjU0NjM2IiBzdHJva2Utd2lkdGg9IjEuNjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTMgMTJoMThhOSA4IDAgMCAxLTE4IDBaTTkgMjBoNk03IDlxMC0yIDEtMm00IDJxMC0zIDEtNG0yIDcgNS04Ii8+PC9zdmc+Cg=="></span>辅食</button><button type="button" class="tile" data-act="add:sleep"><span class="symbol" style="background:#E4E6FA"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNjU0NjM2IiBzdHJva2Utd2lkdGg9IjEuNjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTE5IDE1QTguNCA4LjQgMCAwIDEgOSA0YTguNiA4LjYgMCAxIDAgMTAgMTFaTTE3IDN2Nm0tMy0zaDYiLz48L3N2Zz4K"></span>睡眠</button><button type="button" class="tile" data-act="add:diaper"><span class="symbol" style="background:#FAEDC4"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNjU0NjM2IiBzdHJva2Utd2lkdGg9IjEuNjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTMgNnE5IDIgMTggMHY0cTAgMTAtOSAxMFQzIDEwWk00IDEycTYgMCA2IDdtMTAtN3EtNiAwLTYgN000IDloM20xMCAwaDMiLz48L3N2Zz4K"></span>排便</button><button type="button" class="tile" data-act="add:play"><span class="symbol" style="background:#DDEDD9"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNjU0NjM2IiBzdHJva2Utd2lkdGg9IjEuNjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0ibTQgMTAgOC01IDggNXY5SDR6TTkgMTl2LTZoNnY2TTEyIDVWMmg1bC0yIDEuNSAyIDEuNWgtNSIvPjwvc3ZnPgo="></span>活动</button><button type="button" class="tile" data-act="add:message"><span class="symbol" style="background:#F5DFE6"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNjU0NjM2IiBzdHJva2Utd2lkdGg9IjEuNjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTUgNGgxNHEyIDAgMiAydjEwcTAgMi0yIDJIMTBsLTUgM3YtM3EtMiAwLTItMlY2cTAtMiAyLTJaTTggOWg4bS04IDRoNSIvPjwvc3ZnPgo="></span>留言</button></div>
   <div class="section">今日记录<span class="muted">共 1 条</span></div>
@@ -116,13 +159,14 @@ fieldset{min-width:0}
   </fieldset></form></div></details><details class="sample" ><summary>家庭与记录开关</summary><div inert><div class="title">妈妈的家庭</div>
   <div class="intro">本机演示 · 仅用虚拟资料，未连接微信云端。</div>
   <div class="panel"><div class="line"><div class="grow">小宝</div><button type="button" class="link" data-act="profile">宝宝档案  ›</button></div></div>
+  <div class="panel"><div class="line"><div class="grow">成长记录与报告</div><button type="button" class="link" data-act="growth">成长与交接 ›</button></div></div>
   <div class="section">切换演示身份</div>
   <div class="panel"><div class="line"><div class="grow">妈妈<div class="muted">管理员</div></div><span class="chip">当前身份</span></div><div class="line"><div class="grow">爸爸<div class="muted">照护成员</div></div><button type="button" class="link" data-act="switch:b">切换  ›</button></div><div class="line"><div class="grow">奶奶<div class="muted">只读成员</div></div><button type="button" class="link" data-act="switch:c">切换  ›</button></div></div>
   <div class="section">记录开关</div>
   <div class="panel switches"><div class="line"><div class="grow">喝奶</div><input aria-label="喝奶" type="checkbox" data-kind="milk" checked ></div><div class="line"><div class="grow">辅食</div><input aria-label="辅食" type="checkbox" data-kind="meal" checked ></div><div class="line"><div class="grow">睡眠</div><input aria-label="睡眠" type="checkbox" data-kind="sleep" checked ></div><div class="line"><div class="grow">排便</div><input aria-label="排便" type="checkbox" data-kind="diaper" checked ></div><div class="line"><div class="grow">活动</div><input aria-label="活动" type="checkbox" data-kind="play" checked ></div><div class="line"><div class="grow">留言</div><input aria-label="留言" type="checkbox" data-kind="message" checked ></div></div>
   <div class="muted">只有管理员能调整入口，关闭后保留原记录。</div></div></details>
 </div>
-<nav aria-label="主菜单"><button data-act="home">今日</button><button data-act="profile">宝宝档案</button><button data-act="family">家庭</button></nav>
+<nav aria-label="主菜单"><button data-act="home">今日</button><button data-act="eat">吃饭</button><button data-act="play">陪伴</button><button data-act="music">音乐</button><button data-act="family">家庭</button></nav>
 </main>
 <div id="editor"></div>
 <script>
@@ -146,7 +190,7 @@ const wx={
         const raw=localStorage.getItem(key)
         if(!raw)return null
         const data=JSON.parse(raw)
-        if(!data?.family?.members?.some(m=>m.id===data.id)||!data.days)throw Error()
+        if(key==='morning.demo.v1'&&(!data?.family?.members?.some(m=>m.id===data.id)||!data.days))throw Error()
         return data
       }catch{fallback()}
     }
@@ -354,8 +398,85 @@ function view(f,records,id,now=Date.now()){
 module.exports={types,roles,day,clock,create,member,update,view,clean,check}
 
 return module.exports})();
+modules['./space']=(()=>{const module={};
+const {check,clean}=require('./model')
+const {ages}=require('./age')
+function ensure(f){
+  if(!f.children){
+    f.children=[{id:'first',baby:f.baby,space:{}}]
+    f.selected={}
+  }
+}
+function child(f,id){
+  ensure(f)
+  return f.children.find(c=>c.id===f.selected[id])||f.children[0]
+}
+function namespace(f,id,date){
+  const c=child(f,id)
+  return c.id==='first'?date:c.id+'-'+date
+}
+function snapshot(f,id,result){
+  const c=child(f,id)
+  result.baby=c.baby
+  result.child=c.id
+  result.children=f.children.map(k=>({id:k.id,name:k.baby.name}))
+  result.space=c.space
+  return result
+}
+function applyProfile(c,baby){
+  if(c.baby.birthday!==baby.birthday||c.baby.earlyDays!==baby.earlyDays){
+    if(c.space.food)c.space.food.ready=false
+  }
+  c.baby=baby
+}
+function safe(obj,depth=0){
+  check(depth<12,'数据层级过多')
+  if(obj&&typeof obj==='object'){
+    for(const k of Object.keys(obj)){
+      check(!['prototype','__proto__','constructor'].includes(k)&&k.length<=150,'数据字段无效')
+      safe(obj[k],depth+1)
+    }
+  }
+}
+function change(f,id,cmd,date){
+  const who=f.members.find(m=>m.id===id)
+  const c=child(f,id)
+  check(who&&cmd.version===f.version&&cmd.child===c.id,'家庭资料已变化，请刷新')
+  if(cmd.op==='selectChild'){
+    check(f.children.some(x=>x.id===cmd.target),'未找到宝宝')
+    f.selected[id]=cmd.target
+  }else if(cmd.op==='newChild'){
+    check(who.role==='admin'&&f.children.length<8,'仅管理员可新增，最多八位宝宝')
+    const {birthday,earlyDays,name}=cmd.baby
+    ages(birthday,earlyDays,date)
+    const next='kid'+f.children.length
+    f.children.push({id:next,baby:{birthday,earlyDays,name:clean(name,20),note:''},space:{}})
+    f.selected[id]=next
+  }else{
+    check(who.role!=='viewer','仅供查看')
+    const keys=['food','care','music','events','tasks','media','logs','prefs','recycle']
+    check(keys.includes(cmd.key),'未知资料')
+    const v=cmd.value
+    check(v&&typeof v==='object','无效资料')
+    safe(v)
+    if(cmd.key==='prefs'||cmd.key==='food')check(who.role==='admin','仅管理员可修改家庭设置或食谱')
+    if(cmd.key==='media'){
+      check(Array.isArray(v)&&v.every(m=>['video','image'].includes(m.type)&&Number.isSafeInteger(m.size)&&m.size>=0&&m.size<=20*1048576),'单个文件上限为20MB')
+      check(v.filter(m=>m.type==='video').reduce((a,m)=>a+m.size,0)<=((c.space.prefs||{}).cap||500)*1048576,'宝宝视频空间已满')
+      const size=f.children.reduce((n,k)=>n+(k===c?v:k.space.media||[]).filter(m=>m.type==='video').reduce((a,m)=>a+m.size,0),0)
+      check(size<=500*1048576,'视频空间已满')
+    }
+    c.space[cmd.key]=v
+    check(JSON.stringify(f.children).length<235000,'资料较多，请先导出备份并整理')
+  }
+  f.version++
+}
+module.exports={child,namespace,snapshot,change,applyProfile}
+
+return module.exports})();
 modules['./store']=(()=>{const module={};
 const model=require('./model')
+const space=require('./space')
 const {day:today}=model
 const KEY='morning.demo.v1'
 const ENV='' // 留空使用离线演示。启用云端前请先完成云函数准备步骤。
@@ -377,21 +498,41 @@ function seed(now){
 function local(cmd) {
   const now=Date.now(), date=today(now)
   const data=wx.getStorageSync(KEY)||seed(now)
-  if(!data.days[date])data.days[date]=[]
-  const records=data.days[date]
+  // 仅给最初的虚拟档案补一份样例，不覆盖后来建立的宝宝或手工清空的计划。
+  const current=space.child(data.family,data.id)
+  if(current.id==='first'&&!current.space.food){
+    const F=require('./food')
+    const sample=current.baby.name==='小宝'&&current.baby.earlyDays===42&&current.baby.note==='小宝最近喜欢翻绘本，今天可以一起读一读。'
+    const f=F.blank(sample)
+    const state={date,baby:current.baby}
+    if(sample&&F.months(state)>=6)F.generate(f,state,F.monday(date))
+    current.space.food=f
+  }
+  const group=()=>space.namespace(data.family,data.id,date)
+  if(!data.days[group()])data.days[group()]=[]
+  const records=data.days[group()]
   if(cmd.op==='switch'){
     model.member(data.family,cmd.target)
     data.id=cmd.target
+  }else if(['saveSpace','newChild','selectChild'].includes(cmd.op)){
+    space.change(data.family,data.id,cmd,date)
   }else if(cmd.op!=='read'){
     model.check(cmd.op!=='manage','演示模式请直接切换身份')
+    const c=space.child(data.family,data.id)
+    data.family.baby=c.baby
     model.update(data.family,records,data.id,cmd,now)
+    if(cmd.op==='baby')space.applyProfile(c,data.family.baby)
   }
   wx.setStorageSync(KEY,data)
-  return model.view(data.family,records,data.id,now)
+  const result=model.view(data.family,data.days[group()]||[],data.id,now)
+  const prefix=group().slice(0,-10)
+  result.history=Object.keys(data.days).filter(k=>k.slice(0,-10)===prefix&&k!==group()).sort().slice(-31)
+    .reduce((a,k)=>a.concat(data.days[k].filter(r=>!r.hidden)),[])
+  return space.snapshot(data.family,data.id,result)
 }
 let queue=Promise.resolve()
 function send(op='read',data={}){
-  const cmd={version:state.version,...data,op}
+  const cmd={version:state.version,child:state.child,...data,op}
   const work=async()=>{
     if(demo)state=local(cmd)
     else {
@@ -414,6 +555,1005 @@ function saveBaby(baby){return send('baby',{baby})}
 module.exports={init,getState,send,saveBaby,add,demo,today}
 
 return module.exports})();
+modules['./food']=(()=>{const module={};
+const {ages}=require('./age')
+const {check}=require('./model')
+const grains=['大米','小米','燕麦片','土豆']
+const veg=['南瓜','西兰花','胡萝卜','番茄','冬瓜','山药','西葫芦','菜花','小白菜','红薯']
+const meat=['鸡肉','牛肉','猪瘦肉','鸭肉','三文鱼','豆腐']
+const more='糙米 玉米 高粱 藜麦 荞麦 黑米 红米 小麦 面粉 面条 馒头 玉米面 大麦 燕麦 玉米糁 米粉 强化铁米粉 胚芽米 紫薯 芋头 莲藕 芹菜 洋葱 白萝卜 青萝卜 菠菜 油麦菜 娃娃菜 大白菜 油菜 生菜 茼蒿 苋菜 空心菜 菜心 芥蓝 甜椒 黄瓜 丝瓜 茄子 秋葵 甜菜根 芦笋 芥菜 豌豆 胡豆 四季豆 毛豆 绿豆 红豆 鹰嘴豆 黄豆 黑豆 扁豆 豆干 豆浆 豆皮 千张 香菇 口蘑 平菇 杏鲍菇 鸡腿菇 海带 紫菜 木耳 银耳 竹笋 茭白 冬笋 苹果 香蕉 梨 牛油果 西瓜 桃子 李子 草莓 车厘子 葡萄 猕猴桃 橙子 橘子 柚子 芒果 木瓜 火龙果 蓝莓 黑莓 树莓 菠萝 哈密瓜 甜瓜 西梅 樱桃 杏 柿子 石榴 百香果 无花果 枇杷 荔枝 龙眼 椰子 桑葚 杨梅 桑果 柠檬 山楂 橄榄油 菜籽油 亚麻籽油 玉米油 葵花籽油 核桃油 芝麻油 芝麻 花生 核桃 杏仁 腰果 榛子 松子 开心果 巴旦木 鸡蛋 蛋黄 蛋白 鹌鹑蛋 鸭蛋 牛奶 酸奶 奶酪 黄油 羊奶 鸡肝 猪肝 羊肉 兔肉 鹅肉 火鸡肉 鳕鱼 鲈鱼 鲳鱼 黄花鱼 沙丁鱼 比目鱼 罗非鱼 虾 蟹 扇贝 蛤蜊 鱿鱼'.split(' ')
+const foods=[...new Set(grains.concat(veg,meat,more))]
+const slots=['早餐','午餐','晚餐','上午加餐','下午加餐']
+const statuses=['未尝试','已尝试','喜欢','暂不喜欢','疑似过敏','禁用']
+const textures=['细泥','软碎','软烂小颗粒']
+function months(s){
+  if(!s.baby.birthday)return -1
+  const a=ages(s.baby.birthday,s.baby.earlyDays,s.date)
+  const actual=parseInt(a.actual,10)
+  if(actual>=24&&!s.space?.prefs?.keepCorrected)return actual
+  return parseInt(a.corrected,10)>=0?parseInt(a.corrected,10):-1
+}
+function offset(date,n){return new Date(Date.parse(date+'T00:00:00Z')+n*86400000).toISOString().slice(0,10)}
+function monday(date){return offset(date,-((new Date(date+'T00:00:00Z').getUTCDay()+6)%7))}
+const list=[]
+grains.forEach((g,i)=>veg.forEach((v,j)=>meat.forEach((m,k)=>{
+  const suffix=['粥','小米粥','燕麦糊','土豆泥'][i]
+  const protein=k===5?'豆腐':m
+  list.push({id:'r'+i+j+k,title:v+protein+suffix,parts:[g,v,m],grams:[i===3?50:15,25,20],minutes:[35,30,25,30][i],
+    steps:[i===3?'土豆去皮蒸熟，压成泥。':g+'加水煮至完全软烂。',
+      v+'洗净，去硬皮、籽和粗纤维，蒸软压碎。',
+      (k===4?'鱼肉彻底煮熟，逐块剔除所有鱼刺，压碎。':k===5?'豆腐充分加热后压碎。':m+'剔除骨、皮、筋，绞碎后煮至中心全熟。'),
+      '合并煮透，按已确认的进食能力处理质地。放至温热再喂。'].join('\n')})
+})))
+function blank(demo){
+  const tried={}
+  if(demo)grains.slice(0,3).concat(veg.slice(0,7),meat.slice(0,4)).forEach(name=>tried[name]='已尝试')
+  return {ready:demo,texture:0,tried,custom:[],favorites:[],plan:{},locked:[],stock:{},bought:[],extra:[],history:[],mode:0,count:3,limit:40,prefer:'',avoid:''}
+}
+function allergies(name){
+  if(/豆腐|豆干|豆浆|豆皮|黄豆|毛豆|千张/.test(name))return '大豆'
+  if(/三文鱼|鳕鱼|鲈鱼|鱼/.test(name))return '鱼'
+  if(/奶|黄油/.test(name))return '乳'
+  if(/鸡蛋|蛋白|蛋黄/.test(name))return '鸡蛋'
+  if(/小麦|馒头|面粉|面条/.test(name))return '小麦'
+  return ''
+}
+function split(v){return v.trim().split(/[,，、\s]+/).filter(Boolean)}
+function reason(recipe,f,s){
+  if(!recipe)return '未安排'
+  if(!f.ready||months(s)<6)return '请先确认宝宝已适合辅食，并核对矫正月龄'
+  const ban=split(f.avoid).concat(Object.keys(f.tried).filter(x=>['疑似过敏','禁用'].includes(f.tried[x])))
+  for(const part of recipe.parts){
+    if(!foods.includes(part))return '食材需核对'
+    if(/^(花生|核桃|杏仁|腰果|榛子|松子|开心果|巴旦木|葡萄|荔枝|樱桃|龙眼|车厘子|果冻)$/.test(part))return '仅供登记，请另行评估形态与呛噎风险'
+    if(ban.some(x=>part.includes(x)||x.includes(part)||(allergies(part)&&[allergies(x),x].includes(allergies(part)))))return '暂停使用 · '+part
+    if(!['已尝试','喜欢'].includes(f.tried[part]))return '尚未确认可食用 · '+part
+  }
+  return ''
+}
+function catalog(f){return f.custom.concat(list)}
+function generate(f,s,start,reseed=0,single=''){
+  check(f.mode!==1||single,'完全自定模式请手动选菜')
+  const recipes=catalog(f)
+  const pool=recipes.filter(r=>!reason(r,f,s)&&r.minutes<=f.limit)
+  check(pool.length,'没有合适组合，请核对进食确认、已尝试食材和时长')
+  const prefer=split(f.prefer)
+  const age=months(s)
+  const quality=r=>{
+    if(f.custom.includes(r))return 0
+    if(age<9||f.texture===0)return r.parts[0]==='土豆'?1:0
+    return age>=12&&f.texture===2&&['燕麦片','小米'].includes(r.parts[0])?1:0
+  }
+  const score=r=>r.parts.reduce((a,k)=>a+(prefer.includes(k)?3:0)+(f.tried[k]==='喜欢'?2:0)+(f.stock[k]&&f.stock[k].grams>0&&(!f.stock[k].expires||f.stock[k].expires>=start)?2:0),Number(f.favorites.includes(r.id)))
+  const byId=new Map(recipes.map(x=>[x.id,x]))
+  const seen=[]
+  const recent=[]
+  function remember(id){
+    if(!byId.has(id))return
+    seen.push(id)
+    recent.unshift(byId.get(id).parts)
+    if(recent.length>3)recent.pop()
+  }
+  function overlap(r){
+    const [previous=[],earlier=[],third=[]]=recent
+    return r.parts.reduce((cost,item)=>cost+(previous.includes(item)?12:0)+(earlier.includes(item)?5:0)+(third.includes(item)?1:0),0)
+  }
+  let changed=0
+  for(let d=0;d<7;d++)for(let j=0;j<f.count;j++){
+    const key=offset(start,d)+'_'+j
+    if((single&&single!==key)||f.locked.includes(key)){remember(f.plan[key]);continue}
+    const idx=(d*19+j*31+reseed*11+Math.floor(Date.parse(start)/604800000)*17)%pool.length
+    const ordered=pool.slice(idx).concat(pool.slice(0,idx))
+    const ranked=ordered.map((r,i)=>({r,w:score(r)+quality(r)-i*.007-overlap(r)-(seen.includes(r.id)?100:0)-(r.id===f.plan[key]&&pool.length>1?250:0)}))
+    ranked.sort((a,b)=>b.w-a.w)
+    if(single&&ranked[0].r.id===f.plan[key])throw Error('只有这一道符合条件，请保留当前安排')
+    f.plan[key]=ranked[0].r.id
+    remember(f.plan[key]);changed++
+  }
+  check(changed,'请先解锁要更换的餐次')
+}
+function shopping(f,s,start){
+  const total={}
+  const library=catalog(f)
+  for(let i=0;i<7;i++)for(let j=0;j<f.count;j++){
+    const r=library.find(x=>x.id===f.plan[offset(start,i)+'_'+j])
+    if(r&&!reason(r,f,s))r.parts.forEach((k,n)=>total[k]=(total[k]||0)+r.grams[n])
+  }
+  return Object.entries(total).map(([name,n])=>{
+    const stock=f.stock[name]
+    const use=stock&&(!stock.expires||stock.expires>=offset(start,6))?stock.grams:0
+    return [name,Math.max(0,n-use)]
+  }).filter(x=>x[1]>0)
+}
+module.exports={foods,slots,statuses,textures,months,offset,monday,list,blank,split,reason,catalog,generate,shopping,allergies}
+
+return module.exports})();
+modules['./books']=(()=>{const module={};
+'use strict';
+
+// 每项：[书名, 最低建议月龄（月）, 语言, 主题, 原创共读互动建议]
+module.exports = [
+  // 中文 50 本
+  ['小熊宝宝绘本·你好', 12, 'zh', '社交启蒙', '和小熊一起挥手说你好；读到时也向家人挥挥手，再看看下一页谁来了。'],
+  ['小熊宝宝绘本·拉巴巴', 12, 'zh', '生活习惯', '观察小熊的表情，猜猜他要去哪里；读完问问宝宝想不想坐小马桶。'],
+  ['小熊宝宝绘本·刷牙', 12, 'zh', '卫生习惯', '跟着小熊张大嘴假装刷牙，数一数牙齿，再约定睡前一起刷。'],
+  ['小熊宝宝绘本·散步', 12, 'zh', '自然认知', '一页页找找路边的小花和小虫，合上书带宝宝在小区里找同样的东西。'],
+  ['噼里啪啦系列·我要拉巴巴', 12, 'zh', '生活习惯', '翻翻页看看谁在厕所里，模仿冲水声，再带宝宝认识家里的卫生间。'],
+  ['噼里啪啦系列·我去刷牙', 12, 'zh', '卫生习惯', '翻一翻牙刷和小杯子，和宝宝一起做上下刷牙的动作。'],
+  ['噼里啪啦系列·我要洗澡', 12, 'zh', '生活习惯', '找找澡盆里的小鸭子，边读边说出洗澡顺序，晚上洗澡时再玩一次。'],
+  ['米菲绘本·米菲哭了', 12, 'zh', '情绪认知', '看看米菲为什么难过，轻轻摸摸书上的眼泪，也抱抱宝宝说说难过时可以怎么做。'],
+  ['小鸡球球成长绘本·妈妈在哪儿？', 9, 'zh', '亲子依恋', '帮小鸡球球一起找妈妈，翻开藏页前先问宝宝“在哪儿呢”，找到后开心抱一抱。'],
+  ['蹦！', 6, 'zh', '动作模仿', '每翻一页就学小动物蹦一下，抱着宝宝轻轻起伏，感受“蹦”的节奏。'],
+  ['哇！', 6, 'zh', '情绪表达', '看到惊喜时一起张嘴说“哇”，再模仿小动物躲起来又出现。'],
+  ['连在一起', 6, 'zh', '亲子互动', '读的时候把额头或小手和宝宝轻轻贴在一起，重复“连在一起”的亲密动作。'],
+  ['排队喽', 9, 'zh', '秩序认知', '让宝宝用手指给排队的小动物点一点，看看谁排在最前面。'],
+  ['小金鱼逃走了', 12, 'zh', '观察力', '在每个房间里找找逃走的金鱼，先让宝宝指，再一起看看它藏在哪里。'],
+  ['看，脱光光了！', 12, 'zh', '自理启蒙', '跟着小动物一层层脱衣服，读到最后一页时也摸摸宝宝的衣扣，练习自己拉袖子。'],
+  ['谁藏起来了', 12, 'zh', '记忆观察', '先记住上一页有谁，再翻页找找谁不见了；先从两只动物开始猜。'],
+  ['好饿的毛毛虫', 12, 'zh', '认知食物与数字', '用手指当毛毛虫钻过小洞，数数每天吃了几样水果，再摸摸书页上的洞。'],
+  ['棕色的熊、棕色的熊，你在看什么？', 9, 'zh', '颜色与动物', '每看到一种动物就一起学它的叫声，再把家里的棕色、红色物品找出来指一指。'],
+  ['从头动到脚', 12, 'zh', '身体动作', '读到哪只动物就做那个动作，先由大人示范，再扶着宝宝转头、弯腰、跺脚。'],
+  ['晚安，月亮', 9, 'zh', '睡前安抚', '用越来越轻的声音向房间里的每样东西道晚安，读完关灯，轻拍宝宝入睡。'],
+  ['晚安，大猩猩', 12, 'zh', '睡前幽默', '找找钥匙和藏在角落的小老鼠，猜猜大猩猩把动物带去了哪里，最后小声说晚安。'],
+  ['母鸡萝丝去散步', 12, 'zh', '观察预测', '沿着母鸡的路线走一圈，看看狐狸遇到了什么，让宝宝先指危险再翻页。'],
+  ['抱抱', 9, 'zh', '亲子依恋', '每看到一对动物母子就互相抱一下，读到最后一页，把宝宝紧紧抱在怀里。'],
+  ['猜猜我有多爱你', 18, 'zh', '亲子表达', '跟着小兔子张开手臂、跳高高，比一比谁的爱更大，最后告诉宝宝你有多爱他。'],
+  ['逃家小兔', 18, 'zh', '安全感', '小兔变成什么，妈妈就变成什么；读完玩一次“不管你去哪，妈妈都会找到你”的拥抱游戏。'],
+  ['我爸爸', 18, 'zh', '家庭亲情', '看看爸爸会做什么，再翻出家里爸爸的照片，让宝宝指认并学爸爸走路。'],
+  ['我妈妈', 18, 'zh', '家庭亲情', '学着书里的妈妈做鬼脸、唱歌，再让宝宝指指妈妈的眼睛和笑脸。'],
+  ['大卫，不可以', 12, 'zh', '规则与情绪', '看到大卫调皮时先问“这样可以吗”，最后停在拥抱页，告诉宝宝“不可以”之后依然爱他。'],
+  ['月亮的味道', 18, 'zh', '想象与合作', '数数来了几只动物，它们怎样叠高；抱起宝宝轻轻举高，假装一起够月亮。'],
+  ['彩虹色的花', 18, 'zh', '分享与自然', '每送出一片花瓣就数一数剩下的颜色，读完一起找找家里有哪些彩虹色。'],
+  ['小蓝和小黄', 18, 'zh', '色彩启蒙', '用手指表演小蓝和小黄抱在一起，再拿蓝色、黄色透光片或大块积木实际混一混。'],
+  ['鳄鱼怕怕 牙医怕怕', 18, 'zh', '刷牙习惯', '一边看鳄鱼一边看牙医，发现他们说的话一样；读完一起张嘴数牙齿。'],
+  ['点点点', 12, 'zh', '互动游戏', '按书上的提示摇一摇、吹一吹、点一点，再让宝宝用手指在大人手心重复一次。'],
+  ['月亮，生日快乐', 18, 'zh', '友情与想象', '小熊对着月亮说话，宝宝也对着玩具说一句；读到最后一起把布偶分给月亮当朋友。'],
+  ['打瞌睡的房子', 18, 'zh', '观察记忆', '每页多一个打瞌睡的角色，让宝宝猜下一个会是谁，最后一起伸个大懒腰。'],
+  ['花格子大象艾玛', 24, 'zh', '自我认同', '找找艾玛身上有多少种颜色，再聊聊和别人不一样的地方；用大块彩纸给大象贴格子。'],
+  ['我的情绪小怪兽', 24, 'zh', '情绪认知', '把不同颜色和开心、难过、生气连起来，问宝宝今天是什么颜色，再学小怪兽深呼吸。'],
+  ['菲菲生气了', 24, 'zh', '情绪调节', '看菲菲从生气到平静，读完一起学她跑到大树下深呼吸，约定生气时可以先去安静角。'],
+  ['生气汤', 24, 'zh', '情绪调节', '学着故事里的妈妈和宝宝一起对着锅做鬼脸、大声喊，再把生气说出来。'],
+  ['一园青菜成了精', 24, 'zh', '传统童谣', '用朗读节奏念出青菜们的热闹场面，读到谁出场就指认对应蔬菜，再摸摸厨房里的真蔬菜。'],
+  ['耗子大爷在家吗？', 24, 'zh', '传统童谣', '一问一答地读，让宝宝当“耗子大爷”回应；读到重复句子时一起拍手打节拍。'],
+  ['小石狮', 24, 'zh', '故乡与守护', '看看小石狮每天看着谁，读完找找家附近的石狮子或门口的小摆件，聊聊守护。'],
+  ['躲猫猫大王', 24, 'zh', '友谊游戏', '读完玩一轮躲猫猫，先由宝宝藏、大人找，数到五再开始。'],
+  ['我的连衣裙', 12, 'zh', '想象与审美', '小兔子的连衣裙变成了什么图案？让宝宝指一指、摸一摸，再给纸上的裙子贴大贴纸。'],
+  ['小猫咪追月亮', 18, 'zh', '好奇心', '小猫把天上的月亮当成牛奶，和宝宝一起端着小碗假装喝奶，再抬头看看夜空。'],
+  ['阿文的小毯子', 24, 'zh', '安全感', '阿文舍不得小毯子，问问宝宝最喜欢哪件安抚物，出门前一起把它安顿好。'],
+  ['鸭子骑车记', 24, 'zh', '勇气与尝试', '学学各种动物的叫声和表情，再问宝宝想不想试一件新事情，大人先示范。'],
+  ['和甘伯伯去游河', 24, 'zh', '规则与后果', '每上一位乘客就重复约定，猜猜船为什么会翻；读完玩“轻轻坐好”的平衡游戏。'],
+  ['老虎来喝下午茶', 24, 'zh', '想象与分享', '老虎把家里吃光了，和宝宝数数它吃了几样东西，再演一遍敲门、请坐、倒茶。'],
+  ['古利和古拉', 24, 'zh', '合作与分享', '看两只小老鼠怎样合作做蛋糕，读完一起在厨房搅拌面糊，轮流倒材料，厨具由成人操作。'],
+
+  // English 50 本
+  ['Black on White', 0, 'en', '视觉启蒙', '把书举在宝宝眼前约二十厘米，慢慢移动，让视线跟着黑白图形走；宝宝烦躁或转头时就停下。'],
+  ['Look, Look!', 0, 'en', '视觉启蒙', '用温柔的声音指出每一页的宝宝和动物，让宝宝自由盯看，不急着翻页。'],
+  ['Baby Faces', 0, 'en', '情绪认知', '和宝宝面对面模仿书里的笑、惊讶和打哈欠，再轻轻摸摸宝宝的脸。'],
+  ['Global Babies', 0, 'en', '多元认知', '指着一张张宝宝的脸说“宝宝”，再抱宝宝照照安全镜，找找镜子里的自己。'],
+  ['Pat the Bunny', 6, 'en', '感官探索', '握着宝宝的手轻轻摸书里的柔软处、照照小镜子；动作放慢，让宝宝自己决定要不要继续。'],
+  ['Peek-a-Who?', 6, 'en', '客体永存', '翻页前停一停，问“是谁呀”，翻开后模仿动物声音；合上书再玩一次用手挡脸的躲猫猫。'],
+  ["Where Is Baby's Belly Button?", 6, 'en', '身体认知', '每翻一页就轻轻点一点宝宝的肚子、脚趾，说出名称，再让宝宝指指自己的。'],
+  ['Toes, Ears, & Nose!', 6, 'en', '身体认知', '跟着书里的提示摸摸宝宝的脚趾、耳朵和鼻子，再让宝宝摸摸大人相同的位置。'],
+  ['Clap Hands', 6, 'en', '动作模仿', '读到拍手就握着宝宝的小手一起拍，读到吃东西就做张嘴咀嚼的样子。'],
+  ['Tickle, Tickle', 6, 'en', '触觉互动', '在宝宝手心、脚心轻轻挠痒痒，观察宝宝的反应，不愿继续就马上停。'],
+  ['All Fall Down', 9, 'en', '动作平衡', '抱着宝宝慢慢左右摇，再轻轻向前俯身，配合“倒下”的动作，全程托稳头颈。'],
+  ['Ten Little Fingers and Ten Little Toes', 6, 'en', '数数与身体', '从一数到十，轻轻点宝宝的手指和脚趾，最后亲亲小鼻子。'],
+  ['Moo, Baa, La La La!', 9, 'en', '动物叫声', '学牛、羊、猪的叫声，故意把猪的叫声说错逗宝宝笑，再让宝宝接一个声音。'],
+  ['The Going to Bed Book', 9, 'en', '睡前程序', '跟着书里的顺序洗澡、刷牙、穿睡衣，读完把最后一页换成宝宝自己的睡前仪式。'],
+  ['Barnyard Dance!', 12, 'en', '节奏动作', '扶着宝宝随朗读节奏踏步、转圈、弯膝，像跳舞一样读完全书。'],
+  ['Blue Hat, Green Hat', 12, 'en', '颜色幽默', '看看那只总穿错的小火鸡，每页故意停顿等宝宝发现，再指认帽子、外套和袜子。'],
+  ['But Not the Hippopotamus', 12, 'en', '接纳情绪', '读到河马犹豫时放慢语速，最后为它鼓掌；问问宝宝什么时候也想加入大家。'],
+  ['Dear Zoo', 9, 'en', '动物认知', '翻开每个箱子前先猜里面是谁，翻开后一起做动物动作，最后找到最合适的宠物。'],
+  ["Where's Spot?", 9, 'en', '空间观察', '跟着狗妈妈找小玻，每翻开一处先问“在里面吗”，让宝宝自己掀翻页。'],
+  ["Maisy's Bathtime", 12, 'en', '生活习惯', '看看波波洗澡要准备什么，读完带宝宝去浴室认一认毛巾、浴缸和小鸭子。'],
+  ['Hooray for Fish!', 12, 'en', '颜色与想象', '指认各种形状颜色的鱼，学它们游动的样子，最后找到“最爱的鱼”并抱抱宝宝。'],
+  ['Dinosaur Roar!', 12, 'en', '对比概念', '用高低快慢不同的声音读反义词，再和宝宝一起做大恐龙和小恐龙的动作。'],
+  ["That's Not My Puppy...", 6, 'en', '触觉探索', '摸一摸每页不同材质，说“软软的”“毛茸茸的”，再找家里相似的布料。'],
+  ['Time for Bed', 9, 'en', '睡前安抚', '用越来越轻的声音读每一对动物母子，最后学书里的节奏轻拍宝宝说晚安。'],
+  ['Orange Pear Apple Bear', 12, 'en', '食物与颜色', '指着橙子、梨、苹果和小熊，让宝宝找一找、数一数，再拿出对应颜色的大号安全玩具。'],
+  ['Peepo!', 12, 'en', '日常观察', '每页先找躲藏的小细节，再用“宝宝看到了什么”的句式说出画面里的事。'],
+  ['Each Peach Pear Plum', 18, 'en', '观察童谣', '边读押韵句子边在图中找人物，先让宝宝指，再一起数找到了几个。'],
+  ['Ten, Nine, Eight', 12, 'en', '倒数数数', '从十倒数到一，每页数一数房间里的物品，最后关灯轻声说晚安。'],
+  ['Owl Babies', 18, 'en', '分离焦虑', '学三只小猫头鹰不同的语气，读到妈妈回来时张开手臂抱宝宝，聊聊等待的感觉。'],
+  ['The Snowy Day', 18, 'en', '自然探索', '看看彼得在雪里做了什么，读完用干净纸巾团成大纸团，模拟踩雪和堆雪人。'],
+  ['Little Blue Truck', 12, 'en', '互助友爱', '学小蓝卡车和各种动物的叫声，读到陷车时一起喊加油，体会帮忙的快乐。'],
+  ["Giraffes Can't Dance", 24, 'en', '自信尝试', '学长颈鹿转圈、猩猩拍胸，再告诉宝宝每个人都有自己的节奏；动作幅度按宝宝能力调整。'],
+  ['The Pout-Pout Fish', 24, 'en', '情绪转变', '学小鱼嘟嘴的表情，再一起把嘴角扬起来；问问宝宝不开心时可以找谁抱抱。'],
+  ["We're Going on a Bear Hunt", 18, 'en', '声音想象', '跟着一家人穿过草地、河水、泥地，用拍腿、搓手、跺脚做音效，最后快快跑回家。'],
+  ['Chicka Chicka Boom Boom', 18, 'en', '字母韵律', '用拍手节奏念字母，读到椰子树被撞时一起夸张地“哎呀”，不用急着认全字母。'],
+  ['Goodnight, Goodnight, Construction Site', 24, 'en', '睡前认知', '用越来越慢的声音读工程车收工，每页说一句晚安，再让宝宝和自己的玩具车道晚安。'],
+  ["Little Owl's Night", 18, 'en', '夜晚自然', '跟着小猫头鹰拜访夜里的动物，读完关灯看看窗外，听听夜晚的声音。'],
+  ['A Color of His Own', 18, 'en', '颜色与自我', '看看变色龙怎样随环境变色，用家里不同颜色的大块布或纸遮一遮玩具，玩变色游戏。'],
+  ['Frederick', 24, 'en', '想象与分享', '田鼠们收集阳光、颜色和词语，读完问问宝宝今天收集到了什么开心的事。'],
+  ['Inch by Inch', 24, 'en', '测量比较', '用手掌或大纸条量一量身边的东西，像小尺蠖一样一寸一寸爬；纸条由成人拿着，不入口。'],
+  ['Swimmy', 24, 'en', '合作与勇气', '看看小红鱼们怎样游成一条大鱼，读完全家手拉手围成圈，再一起学小鱼游一游。'],
+  ['The Rainbow Fish', 24, 'en', '分享与友谊', '摸摸书上的闪光鳞片，聊聊分享后的心情，再挑一件大玩具和大人轮流玩。'],
+  ['Peace at Last', 18, 'en', '睡前幽默', '学熊爸爸被各种声音吵醒的样子，每页让宝宝猜猜接下来会听到什么，最后安静下来。'],
+  ['Whatever Next!', 24, 'en', '想象游戏', '把大纸箱放在地上当成火箭，和宝宝坐进去学小熊“飞”去野餐；不站上去，不攀爬家具，全程由大人扶着。'],
+  ['Monkey Puzzle', 24, 'en', '动物观察', '跟着小猴子找妈妈，每遇到一只动物就说说它和猴子哪里不同，最后抱抱宝宝。'],
+  ['Room on the Broom', 24, 'en', '分享与合作', '数数扫帚上来了几位乘客，学女巫念一句自编咒语；读完坐在抱枕上轻轻摇，不站起来保持平衡。'],
+  ['The Gruffalo', 24, 'en', '勇气与想象', '每次小老鼠遇到动物就猜它怕不怕咕噜牛，最后学小老鼠挺起胸膛走一走，大人陪在身边。'],
+  ['The Smartest Giant in Town', 24, 'en', '助人与分享', '看看巨人把衣物送给了谁，读完找找家里可以分享给家人的东西，如围巾或大袜子。'],
+  ['Stick Man', 24, 'en', '家庭归属', '跟着树枝人一路回家，遇到不同角色时做相应动作，最后抱抱家人说“我回来了”。'],
+  ['The Paper Dolls', 24, 'en', '想象与记忆', '看看纸娃娃去了哪些地方，读完一起张开手臂在屋里“飞”一圈；纸娃娃由成人做大，不剪小碎片，不入口。'],
+];
+
+return module.exports})();
+modules['./toys']=(()=>{const module={};
+'use strict';
+
+// 每项：[玩具或家庭道具名称, 最低建议月龄（月）, 能力类别, 中文玩法与安全提醒]
+module.exports = [
+  // 0–6 个月：感官、追视与亲密互动
+  ['黑白卡追视', 0, '视觉启蒙', '把大张黑白卡放在宝宝眼前约20–30厘米，缓慢左右移动，每次几秒；宝宝转头或烦躁就停，卡片由成人拿稳，不贴到脸上。'],
+  ['红色大球慢滚', 3, '视觉追踪', '用直径大于15厘米的软球在宝宝视线内慢慢滚过，再轻轻滚回；全程成人在旁，球不压到口鼻，不留在婴儿床边。'],
+  ['摇铃听声寻源', 3, '听觉定位', '在宝宝侧面约20厘米处轻摇大柄软摇铃，停一下等宝宝转头找；声音要轻、不贴耳，摇铃无脱落小件，由成人握持。'],
+  ['俯卧抬头看玩具', 3, '颈背力量', '宝宝清醒时趴在平坦软垫上，成人趴在对面用大号笑脸玩具吸引他抬头；每次1–2分钟，全程看护，累了或烦躁立即抱起。'],
+  ['大软球触感滚压', 3, '触觉感知', '用表面光滑的大软球从宝宝手心、脚心轻轻滚过，说出“软软的、凉凉的”；避开眼睛和口鼻，力度要轻，成人全程托护。'],
+  ['面对面表情模仿', 3, '社会情感', '成人靠近宝宝做张嘴、伸舌、微笑等慢动作，等他尝试回应；保持轻松，不捏脸不挠痒过度，宝宝移开视线就休息。'],
+  ['抚触儿歌', 3, '触觉与依恋', '成人先洗手搓暖双手，边念自编儿歌边轻柔抚触宝宝手臂和腿；避开肚脐和皮肤破损处，宝宝抗拒或打挺就停。'],
+  ['抓握大圆环', 3, '抓握练习', '把直径大于10厘米、无接缝的软胶圆环碰到宝宝手心，让他自己握住再松开；成人扶着圆环，不强行掰手指，不悬挂在床边。'],
+  ['音乐轻摇', 3, '听觉与平衡', '成人抱着宝宝随舒缓音乐轻轻左右摇摆，或让他躺在成人臂弯里听片刻；托稳头颈，不抛举、不快速旋转。'],
+  ['镜子里的宝宝', 3, '自我认知', '成人抱着宝宝照安全镜，或让宝宝趴在镜前，指着镜中宝宝轻声说话；镜子固定牢靠，全程陪护，不拿易碎镜片。'],
+  ['不同材质大布书', 3, '触觉探索', '选无小零件的大布书，让宝宝摸一摸、拍一拍不同纹理；成人拿着书，避免宝宝啃咬脱线处，脏了及时清洁。'],
+  ['洗澡大块海绵', 6, '感官与自理', '成人用大块海绵蘸温水在宝宝手心挤水，让他感受水流；水温先由成人手背试过，全程托住宝宝，别让海绵或水进入口鼻。'],
+
+  // 6–12 个月：抓握、客体永存与爬站探索
+  ['大布积木对敲', 6, '手眼协调', '给两块边长大于6厘米的布积木，成人示范互相敲击，让宝宝模仿；积木不能有可拆小件，宝宝只想啃咬时换成干净牙胶，全程陪护。'],
+  ['抽纸盒取大布巾', 9, '客体永存', '成人把大块薄棉巾半塞进空纸巾盒，让宝宝拉出来再塞回去；只用整块大布巾，不用纸巾碎片，盒子无锐边，全程陪玩。'],
+  ['杯中藏大球', 9, '客体永存', '成人当着宝宝的面把大软球盖进不透明大杯，让他掀开找；杯口大于球且不易碎，不用玻璃杯，找到后及时鼓励。'],
+  ['敲倒软胶杯塔', 9, '因果认知', '用大号软胶杯叠两层，成人示范轻轻推倒，再让宝宝推或敲；杯子无锐边，成人扶稳宝宝坐好，不让他站起扑倒。'],
+  ['爬行追大球', 9, '大运动', '把大号软球慢慢滚在前方，吸引宝宝俯身爬着追；清空地面硬物，铺防滑垫，成人在旁护住，不让球滚向台阶或门槛。'],
+  ['扶站够大布偶', 9, '下肢力量', '把大号布偶放在稳固矮凳上，吸引宝宝扶着站起伸手够；高度不超过宝宝胸口，成人双手护在身侧，只在地上玩，不借家具向上够。'],
+  ['大积木换手', 9, '双手协调', '成人递给宝宝一块大积木，再递第二块，看他怎样倒手；积木边长大于6厘米且无小零件，成人在旁看护，不让两块同时塞入口中。'],
+  ['手掌躲猫猫', 6, '客体永存', '成人用手挡住自己的脸，再打开说“找到啦”，让宝宝期待下一次；不遮住宝宝口鼻，动作轻柔，宝宝转头就停。'],
+  ['大鼓拍拍', 9, '节奏听觉', '把大号手鼓放在宝宝面前，成人示范用手掌拍两下，再让宝宝拍；鼓面完好无裂口，音量适中，不让宝宝用鼓槌，全程陪着。'],
+  ['大号套杯叠放', 12, '空间大小', '成人用大号套杯示范把小的放进大的，或叠两层，让宝宝练习放和取；杯子直径大于6厘米且无锐边，倒了不责备，不强迫。'],
+  ['推大纸箱学步', 12, '行走平衡', '在空纸箱里放几本厚书增加重量，让宝宝双手推着在地面慢走；箱子无钉无锐边，只在平地玩，成人跟在后方护住，不坐进箱子。'],
+  ['投大球进洗衣篮', 12, '手眼协调', '把大软球或大布偶投进低矮洗衣篮，让宝宝坐着或站着扔；篮子放低，球要够大不能吞，成人扶稳篮子，不让宝宝钻进去。'],
+  ['浅盆舀水倒水', 12, '感官与手部', '在浅水盆里放两个大号塑料杯，让宝宝舀水、倒水；水深不超过5厘米，成人手臂不离宝宝，全程看护，玩完立即倒空。'],
+  ['粗杆蜡笔涂鸦', 12, '手部与创造', '成人用粗杆可水洗蜡笔先示范画线，让宝宝在大纸上随意涂画；蜡笔粗到无法吞咽，纸不揉成团，画后洗手，不让宝宝吃蜡笔。'],
+  ['大泡沫积木搭高', 12, '空间建构', '用边长大于8厘米的软泡沫积木搭两三层，让宝宝加上或推倒；积木无破损掉屑，不在高处搭，成人坐旁陪护，防止啃咬。'],
+  ['动物大图卡找声音', 9, '语言启蒙', '成人拿三四张真实动物大图卡，学叫声并指图，让宝宝找“汪汪”在哪；卡片要厚实够大，不覆膜成小片，宝宝不想看就换游戏。'],
+
+  // 12–18 个月：行走、手眼协调与最初假装游戏
+  ['大号套圈叠叠乐', 12, '精细动作', '用底座固定的大号套圈，成人示范把圈套回柱子，让宝宝取放；圈直径大于7厘米，套柱粗短且固定，成人陪玩防摔倒。'],
+  ['大形状配对盒', 12, '形状认知', '用只有圆形、方形两块的大号形状盒，成人示范放入后让宝宝尝试；零件大于6厘米，盒角圆润，不催不纠正，卡住由成人帮忙。'],
+  ['大球敲击台', 12, '手眼协调', '成人用大号圆头木槌示范把直径大于6厘米的球敲进洞里，再让宝宝取球；选无漆脱落、球够大的款式，不让宝宝挥槌打人，全程在旁。'],
+  ['钻爬大纸箱隧道', 12, '大运动', '把无钉大纸箱两端打通做成短隧道，成人在另一端呼唤宝宝爬过来；箱体不叠高，内部无钉无小件，出口敞开，成人守在旁边不堵住。'],
+  ['大毛巾摇篮运球', 12, '平衡与合作', '两个成人各拉毛巾一端，把大软球放中间轻轻左右摇，让宝宝看球滚动；毛巾不绕颈，动作慢，宝宝想抓就停下让他摸球。'],
+  ['手指谣拍手游戏', 12, '语言节奏', '成人边念简单自编儿歌边做拍手、点手心、藏手动作，让宝宝模仿最后一个动作；动作放慢，不强行拉手指，全程陪玩。'],
+  ['大滚筒推球前行', 12, '大运动', '用大号塑料桶或纸箱推着大球沿直线走，转弯时成人帮忙扶方向；通道清空无障碍，不在楼梯边玩，成人在后面护住。'],
+  ['窗边看天气', 12, '自然认知', '成人抱着宝宝看窗外，说“太阳亮亮的”“下雨滴答”，让他指认；不探身窗外，窗户有防护，避开强光直射眼睛，时间不宜过久。'],
+  ['大块水果分类', 18, '认知分类', '成人准备真实大块水果或大号仿真水果，把香蕉、苹果、橘子分进两个大碗；只做观察不喂食，避开整颗葡萄、坚果等呛噎食物，全程陪护并洗手。'],
+  ['大勺舀大布绒球', 12, '精细动作', '用大勺把直径大于7厘米的布绒球从盆里舀到另一个盆，成人先示范；绒球无脱落小毛球，不让宝宝把绒球放嘴边，全程陪玩。'],
+  ['撕大张彩纸', 12, '手部力量', '给宝宝大张旧挂历纸，成人示范撕成长条再揉成大纸团；纸条要及时收走，不撕成入口小片，玩后检查地面并洗手。'],
+  ['大块海绵印章画', 12, '艺术探索', '成人用大号海绵蘸可水洗颜料，在白纸上按出圆点，让宝宝自由按压；颜料可水洗无毒，海绵够大不脱落，不让入口，画后洗手。'],
+  ['锅碗瓢盆乐队', 12, '听觉节奏', '给宝宝一把大木勺和两个塑料碗，成人示范敲出快慢节奏，再轮流敲；只用圆润大件餐具，声音别太大，不拿筷子或易碎瓷碗，全程陪玩。'],
+  ['大车推拉运货', 12, '大运动与想象', '让宝宝推大号玩具车，把大布偶或大积木运到指定垫子上；车轮稳固无小零件，不骑坐，不沿楼梯推，成人在旁护着。'],
+  ['给小熊喂饭', 12, '假装游戏', '成人拿大勺假装给大布熊喂饭，再让宝宝喂一口、擦擦嘴；只用大件玩具餐具，不塞小食物到玩偶嘴里，全程陪玩，结束一起洗手。'],
+  ['大镜子指五官', 12, '自我认知', '成人抱着宝宝照安全镜，边说边指鼻子、眼睛、嘴巴，再让宝宝指自己的；镜子固定不晃动，不敲打镜面，宝宝失去兴趣就离开。'],
+  ['大脚丫踩纸板', 12, '触觉平衡', '把几张不同纹理的大块纸板或地垫铺在地上，让宝宝扶着成人的手赤脚踩过；地面防滑无尖角，纸板不滑动，全程牵手防摔。'],
+  ['户外追大泡泡', 12, '追视与大运动', '成人在户外或宽敞地面吹大泡泡，让宝宝看、追、伸手碰；泡泡液不入口不接触眼睛，不在湿滑地面跑，玩后给宝宝洗手。'],
+  ['大布偶躲猫猫', 12, '客体永存与语言', '成人用大布偶遮住自己再露出，配以“找到了”的惊喜语气，让宝宝找；布偶无纽扣珠子等小附件，不盖住宝宝脸，全程互动。'],
+  ['小推车运大积木', 18, '行走与平衡', '让宝宝双手扶着大号稳固推车，把大积木从客厅这头运到那头；推车有防滑和限速，不载人，不在不平地面玩，成人始终在一臂内。'],
+
+  // 18–24 个月：分类、模仿、语言与规则萌芽
+  ['大积木颜色分类', 18, '颜色认知', '成人把红黄蓝大积木混在一起，示范把同色放进对应大碗，再让宝宝试；积木够大不掉漆，碗不易碎，不把积木堆高，玩后一起收。'],
+  ['大号木质拼图嵌入', 18, '形状与专注', '选两到四块的大号木质拼图，成人示范放一块，留一块给宝宝完成；拼图块大于6厘米、无毛刺，不按宝宝的手催促，卡住由成人帮忙。'],
+  ['过家家喝下午茶', 18, '社交语言', '成人摆好大号玩具茶具，轮流“倒茶、吹一吹、干杯”，让宝宝招待玩偶；杯子无小配件，不用真热水，不把玩具凑到口里咬，全程陪玩。'],
+  ['大纸箱小汽车', 18, '想象游戏', '把无钉大纸箱放在地上当小汽车，成人在旁边慢慢推，让宝宝坐稳扶好；不把箱子抬高或从台阶推下，车速慢，随时可停。'],
+  ['大球滚过矮桥', 18, '空间预测', '用一块宽平木板搭在低矮软垫上当小桥，让大球从上面滚过，宝宝在终点接；桥面离地不超过10厘米，成人扶住木板，不让宝宝站上去。'],
+  ['大勺捞大塑料球', 18, '手腕控制', '用大勺把直径大于6厘米的塑料球从浅水盆捞到另一个碗，成人扶着盆；水深不超过5厘米，全程看护，球不能放入口中，玩完倒水收球。'],
+  ['大团面团捏压', 24, '触觉创造', '成人给一大团自制面团，示范搓长、压扁、团成球，让宝宝自由捏压；面团不添加小装饰，不让入口，全程陪玩，结束后洗手。'],
+  ['大纸盘贴纸画', 18, '精细动作', '撕大张可移贴纸贴在纸盘上，成人先揭开一角让宝宝撕下；只用大张贴纸，不用小圆点，贴完检查手指和地面，及时洗手。'],
+  ['大积木当电话', 18, '语言表达', '成人拿起大积木贴在耳边假装打电话，说“喂，宝宝在家吗”，等宝宝回应；积木不放嘴边啃，不扔向人，成人和宝宝轮流说短句。'],
+  ['大毛巾擦桌子', 18, '自理与模仿', '给宝宝一块拧干的大毛巾，成人示范擦矮桌和玩具箱，让他跟着擦；只用清水打湿，地面不积水防滑，成人陪着不离开。'],
+  ['软垫小路走走', 18, '大运动', '把沙发靠垫平铺成一条矮矮的小路，让宝宝在垫子上走、跨过空隙；垫子不叠高，不从沙发往下跳，周围清空硬物，成人牵手护着。'],
+  ['大纸袋装玩具', 18, '分类与语言', '把大软积木和大布偶混在大纸袋里，让宝宝一样一样拿出来并说出名字；纸袋没有提带、无钉，不套头上，成人在旁看着。'],
+  ['音乐停停走走', 18, '听觉控制', '成人拍手或唱歌，宝宝跟着走，声音一停就站住；地面防滑无障碍，不要求快速奔跑，成人在旁护着，也可坐着拍手。'],
+  ['大积木搭小桥', 18, '空间与耐心', '成人用大积木搭桥墩，把长条积木放上去，让宝宝递积木或推小车过桥；积木边长大于6厘米，不搭超过宝宝胸口，倒了就重来，不责备。'],
+  ['大图卡找细节', 18, '观察与语言', '在大图卡上找“小狗的尾巴”“红色的花”，让宝宝先指，成人再描述；选大号厚实卡书，边缘圆润，不让宝宝啃咬破损卡片。'],
+  ['给娃娃盖大被子', 18, '自理与共情', '成人用大块方巾给大布娃娃盖肚子，哄它睡觉，再让宝宝给小熊盖；方巾不盖宝宝口鼻，玩偶无小配件，全程轻声陪玩。'],
+
+  // 24–36 个月：想象创造、合作与自理
+  ['大颗粒积木搭房子', 24, '建构创造', '用大颗粒积木搭墙和屋顶，让宝宝加一块门或窗，再推倒重搭；只用大颗粒且无破损，不混入小颗粒，不搭到高处，成人在旁陪玩。'],
+  ['大彩纸撕贴画', 24, '艺术创造', '成人先撕好大块彩纸，扶着宝宝的手涂胶棒，再把纸片贴成大太阳或小花；只用大纸片，胶棒盖由成人保管，不入口，玩后洗手。'],
+  ['给小熊看病', 24, '角色扮演与共情', '成人用大号玩具听诊器轮流给小熊和宝宝“听心跳”，说“别怕，我陪着你”；玩具无小零件、无真针头，不吓唬宝宝，全程陪玩后收好。'],
+  ['大纸箱停车场', 24, '规则与空间', '成人先在纸箱里画几个大车位，让宝宝把大玩具车停进对应颜色车位；纸箱不叠高，颜料干透再玩，车无小零件，不推车撞人。'],
+  ['大球撞大瓶保龄球', 24, '手眼协调', '成人把三个去掉瓶盖和标签的大号空塑料瓶摆在前方，让宝宝滚大软球去撞倒；瓶子不装小物，球够大，清空易碎物，全程陪护，不扔瓶。'],
+  ['浅水盆捞大积木', 24, '触觉与分类', '在装浅水的大盆里放入大号塑料积木，让宝宝捞起并按颜色放篮；水深不超过5厘米，成人在旁，积木无小孔，玩完立刻倒水。'],
+  ['大印章盖图案', 24, '艺术与精细', '成人用大号海绵印章蘸可水洗颜料，让宝宝在旧报纸上盖图案；印章块够大不脱落，颜料不入口，不在脸上盖，全程陪玩，画后洗手。'],
+  ['两步指令做动作', 24, '语言理解与倾听', '玩“摸摸鼻子、拍拍手、蹲下来”的两步小指令，成人先示范，再让宝宝做；每次不超过两步，做对就鼓励，不强迫表演。'],
+  ['大碗掂积木比轻重', 24, '科学思维', '成人用两个大碗和手掂一掂，引导宝宝比较装三块积木和一块积木哪边更重；不用小砝码或硬币，碗放稳，全程陪玩，不把积木放入口中。'],
+  ['大绒球按颜色回家', 24, '颜色分类', '把直径大于7厘米的布绒球按红黄蓝放进对应大碗，成人先示范；绒球不掉毛、无小珠，不放入口中，收好后再换游戏。'],
+  ['大纸画身体轮廓', 24, '身体认知', '让宝宝躺在大纸上，成人快速描出外轮廓，再一起指认头、手和脚；画笔和笔帽由成人保管，画完检查地面，全程陪玩。'],
+  ['大纸盒投大信封', 24, '精细动作', '成人在大纸盒上开一个宽口，让宝宝把大号旧信封或大卡片投进去，再倒出来；信封不剪成小片，盒子无锐边，不让宝宝钻进盒子，全程陪护。'],
+  ['小手话筒唱歌', 24, '语言与表达', '成人双手拢成话筒唱一句自编歌，再请宝宝唱，大家认真听并鼓掌；不用电子扩音玩具，声音适中，不扔东西。'],
+  ['大布袋摸宝', 24, '触觉判断', '在大布袋里放大积木、大布球和大勺子，让宝宝伸手摸并猜是什么；布袋没有提带、无钉，不套头，摸完倒出来核对，成人全程陪护。'],
+  ['矮纸板斜坡滚车', 24, '科学探索', '成人用一块大纸板靠在矮沙发边做小斜坡，让大玩具车滚下，宝宝在下面接；坡度低、纸板防滑，周围清空，全程陪护，宝宝只在平地接车，不站到沙发上。'],
+  ['家庭大扫除过家家', 30, '自理与合作', '给宝宝一块拧干的大抹布，成人带着一起擦大玩具、摆靠垫、把大积木送回家；只用清水，地面及时擦干防滑，不碰清洁剂和电器，全程陪着完成。'],
+];
+
+return module.exports})();
+modules['./kitchen']=(()=>{const module={};
+const F=require('./food')
+const {check}=require('./model')
+module.exports=h=>{
+ const {q,s,io,row,button:b,tabs,save,read,admin,toggle,uid}=h
+ const f=read('food',F.blank(false))
+ const edit=(title,fn,active)=>admin&&b(title,fn,active)
+ const commit=async()=>{await save('food',f)}
+ const recipes=F.catalog(f)
+ const get=id=>recipes.find(x=>x.id===id)
+ const start=q.week||F.monday(s.date)
+ const warn='仅供家长排餐参考。先确认进食准备和食材，遵循随访医嘱。全程坐直看护，避免硬、圆、黏和带刺食物。'
+ const pages=['一周食谱','菜谱','食材','采购','冰箱','偏好']
+ const tab=tabs('tab',pages)
+ function show(id){q.recipe=id;q.tab=1}
+ function fail(){q.recipe='';q.slot='';q.page=0}
+ function rate(r,key){
+   return h.write&&b('记用餐',async()=>{
+     const a=await io.ask('记录用餐',[['value','实吃量、喜好与反应',''],['date','日期',key?key.slice(0,10):s.date,'date']])
+     if(!a)return
+     check(a.value&&a.date<=s.date,'请核对日期与内容')
+     await h.log('用餐',r.title+' · '+a.value,a.date)
+     io.toast('已记入成长报告')
+   })
+ }
+ function week(){
+   row(start+' 至 '+F.offset(start,6),f.ready?'只推荐已确认的食材 · '+F.textures[f.texture]+' · '+['自动','自定','混合'][f.mode]:'请到偏好确认辅食准备，再到食材页标记已尝试。',[
+     b('上周',()=>{q.week=F.offset(start,-7)}),b('本周',()=>{q.week=F.monday(s.date)}),b('下周',()=>{q.week=F.offset(start,7)}),
+     f.mode!==1&&edit('生成本周',async()=>{F.generate(f,s,start,Date.now()%997);await commit();io.toast('已生成，锁定餐次保留')},true),
+     edit('复制到下周',async()=>{
+       if(!await io.confirm('覆盖下周未锁定的对应餐次？'))return
+       let count=0
+       for(let n=0;n<7;n++)for(let j=0;j<f.count;j++){
+         const k=F.offset(start,n)+'_'+j,d=F.offset(start,n+7)+'_'+j
+         if(!f.locked.includes(d)&&!F.reason(get(f.plan[k]),f,s)){f.plan[d]=f.plan[k];count++}
+       }
+       check(count,'没有可复制的餐次')
+       await commit();q.week=F.offset(start,7)
+     })])
+   if(!admin)row('共享周计划','管理员可修改安排，照护者可记用餐。'+(h.demo?'可在家庭页切换到妈妈（管理员）。':''))
+   if(!Object.keys(f.plan).some(k=>k>=start&&k.slice(0,10)<=F.offset(start,6)))row('本周还没有安排',warn,[edit('先看偏好',()=>q.tab=5),edit('选食材',()=>q.tab=2)])
+   const current=s.date>=start&&s.date<=F.offset(start,6)?Math.round((Date.parse(s.date)-Date.parse(start))/86400000):0
+   const d=tabs('weekday',Array.from('一二三四五六日'),current)
+   const date=F.offset(start,d)
+   row(date+'　周'+'一二三四五六日'[d],date===s.date?'今天':'',[],'heading')
+   for(let j=0;j<f.count;j++){
+     const k=date+'_'+j,r=get(f.plan[k]),lock=f.locked.includes(k),reason=F.reason(r,f,s)
+     row(F.slots[j]+'　'+(r?r.title:'待安排')+(lock?' · 已锁':''),
+       reason||r.parts.join('、')+' · '+r.minutes+' 分钟',[
+       r&&b('做法',()=>{q.slot='';show(r.id)}),r&&!reason&&rate(r,k),
+       !lock&&edit('选菜',()=>{fail();q.slot=k;q.tab=1;q.only=true;q.search=''}),
+       !lock&&f.mode!==1&&edit('换一道',async()=>{F.generate(f,s,start,Date.now()%997,k);await commit()}),
+       r&&edit(lock?'解锁':'锁定',async()=>{f.locked=toggle(f.locked,k);await commit()}),
+       r&&!lock&&edit('清空',async()=>{delete f.plan[k];await commit()})])
+   }
+   row('全周一览',Array.from('一二三四五六日',(n,d)=>'周'+n+'　'+F.slots.slice(0,f.count).map((_,j)=>{
+     const r=get(f.plan[F.offset(start,d)+'_'+j])
+     return !r?'—':F.reason(r,f,s)?'需核对':r.title
+   }).join(' / ')).join('\n'))
+ }
+ if(tab===0){week();return}
+ if(tab===1){
+   const selected=get(q.recipe)
+   const assign=r=>q.slot&&edit('放入该餐',async()=>{
+     check(!F.reason(r,f,s)&&!f.locked.includes(q.slot),'该餐已锁定或食材受限')
+     f.plan[q.slot]=r.id;await commit();fail();q.tab=0
+   },true)
+   const fav=r=>edit(f.favorites.includes(r.id)?'取消收藏':'收藏',async()=>{f.favorites=toggle(f.favorites,r.id);await commit()})
+   if(selected){
+     const r=selected,why=F.reason(r,f,s)
+     row(r.title,why||F.textures[f.texture]+' · '+r.minutes+' 分钟',[b('返回菜谱',()=>{q.recipe=''}),fav(r),!why&&assign(r),!why&&rate(r)])
+     row('备料参考 · 非进食定量',r.parts.map((x,i)=>x+' '+r.grams[i]+' g'+(F.allergies(x)?' · 含'+F.allergies(x):'')).join('\n'))
+     row('做法',r.steps+'\n'+['按家长确认的质地处理成均匀细泥，检查无硬块。','充分压软并切碎，检查无长纤维或硬块。','只保留可以轻松压烂的小颗粒，按咀嚼能力调整。'][f.texture]+'\n'+warn)
+     row('出餐前核对','备料重量仅用于估算采购。检查配料表和交叉接触风险，现做现吃，吃剩的部分不再留用。自建菜谱须由家长审核。')
+     return
+   }
+   if(q.slot)row('正在选菜 · '+q.slot.slice(0,10)+' '+F.slots[Number(q.slot.slice(-1))],'仅可选用当前符合条件的组合。',[b('取消选菜',()=>{fail();q.tab=0})])
+   row('家庭菜谱 · '+recipes.length+' 道','内置为食材搭配模板，按已确认质地加工。自建菜谱请完整填写所有配料，包括辅料。',[
+    edit('自建菜谱',async()=>{
+      const a=await io.ask('自建菜谱',[['title','菜名',''],['parts','食材，用空格分开',''],['grams','对应克数，用空格分开',''],['minutes','分钟','30','number'],['steps','制作步骤','','textarea']])
+      if(!a)return
+      const parts=F.split(a.parts),grams=F.split(a.grams).map(Number)
+      check(a.title&&a.steps&&+a.minutes>0&&parts.length>0&&parts.every(x=>F.foods.includes(x))&&grams.length===parts.length&&grams.every(x=>x>0&&x<10000),'须使用食材库名称并逐项填写克数')
+      check(!/蜂蜜|整粒坚果|整颗坚果|生鸡蛋/.test(a.title+a.steps),'请核对安全性，不能加入该食材或做法')
+      check(await io.confirm('已核对全部配料、过敏原和制作步骤，并确认适合宝宝当前进食能力？'),'未添加菜谱')
+      f.custom.unshift({...a,parts,grams,minutes:+a.minutes,id:uid()});await commit();q.only=false;q.fav=false;q.search='';q.page=0
+    }),b('仅收藏',()=>{q.fav=!q.fav;q.page=0},q.fav),b('可安排',()=>{q.only=!q.only;q.page=0},q.only)])
+   const term=h.search()
+   const arr=recipes.filter(r=>(!q.fav||f.favorites.includes(r.id))&&(!(q.only||q.slot)||!F.reason(r,f,s))&&(r.title+r.parts.join(' ')).includes(term))
+   for(const r of h.pages(arr))row(r.title,F.reason(r,f,s)||r.parts.join(' · '),[b('查看做法',()=>show(r.id)),fav(r),assign(r)])
+   return
+ }
+ if(tab===2){
+   row('食材档案 · '+F.foods.length+' 项','登记项不代表适合当前月龄。疑似或确诊过敏先暂停并咨询专业人员。档案备注不参与自动识别，请逐项标记禁忌。',[b(q.flag?'全部食材':'只看已标记',()=>{q.flag=!q.flag;q.page=0})])
+   const word=h.search()
+   for(const name of h.pages(F.foods.filter(n=>n.includes(word)&&(!q.flag||f.tried[n])))){
+     const status=f.tried[name]||'未尝试'
+     const hist=f.history.filter(x=>x.name===name)
+     row(name+' · '+status,hist.length?'首次记录 '+hist[hist.length-1].date+' · '+hist.length+' 条\n'+hist.slice(0,3).map(x=>x.date+' '+x.note).join('\n'):'',[
+       edit('更新状态',async()=>{
+        const a=await io.ask(name,[['status','状态',status,F.statuses],['note','试吃反应或备注','']])
+        if(!a)return
+        if(['疑似过敏','禁用'].includes(status)&&!['疑似过敏','禁用'].includes(a.status)&&!await io.confirm('解除限制前请确认已获专业指导。继续吗？'))return
+        f.tried[name]=a.status;f.history.unshift({name,status:a.status,date:s.date,note:a.note,by:s.name});await commit()
+       }),edit('禁用',async()=>{f.tried[name]='禁用';await commit()})])
+   }
+   return
+ }
+ if(tab===3){
+   const items=F.shopping(f,s,start).map(([n,g])=>n+' · '+g+' g').concat(f.extra)
+   row('采购清单 · '+start,'合并可用餐次，扣除足够覆盖本周的库存。过敏冲突的餐次不计入。',[
+     edit('加一项',async()=>{const d=await io.ask('采购',[['name','物品和数量','']]);if(d&&d.name){f.extra.push(d.name);await commit()}})])
+   if(!items.length)row('暂时无需采购','可先生成周食谱或手动添加。')
+   for(const name of items){const k=start+name,on=f.bought.includes(k);row((on?'✓ ':'')+name,'',[edit(on?'取消购买':'买到了',async()=>{f.bought=toggle(f.bought,k);await commit()},on)])}
+   return
+ }
+ if(tab===4){
+   async function stock(n=''){
+    const old=f.stock[n]||{}
+    const d=await io.ask('登记库存',[['name','食材名',n],['grams','剩余克数',old.grams||'','number'],['expires','到期日期',old.expires||s.date,'date']])
+    if(!d)return
+    check(F.foods.includes(d.name)&&d.grams!==''&&+d.grams>=0&&+d.grams<100000&&d.expires,'请使用食材库名称，填写数量和日期')
+    f.stock[d.name]={grams:+d.grams,expires:d.expires};await commit()
+   }
+   row('家中食材','标记未来三天内到期的库存。',[edit('添加库存',()=>stock(),true)])
+   for(const [n,u] of Object.entries(f.stock))row(n+' · '+u.grams+' g',u.expires+(u.expires<s.date?' 已到期，请勿使用':u.expires<=F.offset(s.date,3)?' 即将到期':''),[edit('修改',()=>stock(n)),b('查菜谱',()=>{fail();q.search=n;q.tab=1})])
+   return
+ }
+ row('辅食设置',warn+'\n'+(f.ready?'家长已确认':'尚未确认')+' · '+F.textures[f.texture]+' · 每日 '+f.count+' 餐\n'+['自动','自定','混合'][f.mode]+'模式 · 最长 '+f.limit+' 分钟\n优先 '+(f.prefer||'不限')+'　避免 '+(f.avoid||'无额外设置'),[
+   edit('修改设置',async()=>{
+     const modes=['自动','完全自定','混合'],confirm=['暂不安排','已确认可开始']
+     const d=await io.ask('家长确认',[['ready','已结合医生建议和进食能力确认',confirm[+f.ready],confirm],['texture','可接受质地',F.textures[f.texture],F.textures],['mode','排餐模式',modes[f.mode],modes],['count','每天餐次',String(f.count),['1','2','3','4','5']],['limit','最长制作时间（分钟）',f.limit,'number'],['prefer','偏好，用空格分开',f.prefer],['avoid','额外禁用，用空格分开',f.avoid]])
+     if(!d)return
+     check(+d.limit>0&&+d.limit<=300,'请检查烹饪时间')
+     Object.assign(f,d,{ready:d.ready===confirm[1],mode:modes.indexOf(d.mode),texture:F.textures.indexOf(d.texture),limit:+d.limit,count:+d.count})
+     await commit()
+   },true)])
+ row('推荐规则','自动模式将在首次打开未安排的本周时生成，混合模式可手动生成并锁定。食材登记需逐项核对，遇到禁用冲突时不自动放宽条件。仅作为备餐灵感，不代替个体营养评估。')
+}
+
+return module.exports})();
+modules['./play']=(()=>{const module={};
+const books=require('./books')
+const toys=require('./toys')
+const {check}=require('./model')
+const {offset}=require('./food')
+const areas='大运动 精细动作 语言 认知 感官 社交 音乐 自理'.split(' ')
+const skills=[
+ '抬头 转头 翻身 支撑坐 独坐 爬行 扶站 独站 走路 跑步',
+ '伸手 抓握 换手 对敲 放下 取物 翻页 叠杯 涂画 拼合',
+ '听声音 咿呀回应 听名字 模仿声音 理解再见 指认物品 有意呼唤 说单词 两词组合 简短表达',
+ '追视 寻声 找人 找玩具 理解因果 认识五官 物品配对 颜色分类 比较大小 简单排序',
+ '看对比图 追光影 听人声 感受布料 触摸图案 听节奏 区分软硬 辨别声音 看远近 辨认形状',
+ '注视人脸 微笑回应 认出亲人 回应名字 主动互动 挥手 模仿动作 轮流 分享 表达感受',
+ '听哼唱 关注旋律 寻找声源 听停顿 跟随律动 拍手 敲击节奏 模仿高低 跟唱 自编动作',
+ '配合穿衣 伸手要物 尝试抓勺 配合洗手 尝试喝水 拿杯子 收拾玩具 擦手 穿脱鞋 表达需要'
+].flatMap((line,i)=>line.split(' ').map(title=>({title,area:areas[i]})))
+const prompts=[
+ ['一起找一找','只摆出今天的道具，先示范，再停下来等宝宝用目光、声音或动作回应。'],
+ ['轮到谁啦','家长先玩一轮，边做边说动作名称，再等宝宝选择模仿或交还，轮流两次。'],
+ ['再来一次吗','重复宝宝最喜欢的环节，然后暂停询问是否继续。宝宝移开目光就结束。']
+]
+const games=toys.flatMap(([title,age,tag,body],i)=>prompts.slice(0,i<10?1:2).map(([p,instruction],j)=>
+  [p+' · '+title,age,tag,body+'\n'+instruction]))
+function fresh(){return {done:[],liked:[],owned:[],custom:[],notes:{},skills:{},hidden:[],count:3,rotate:0,lang:'zh',swaps:{}}}
+function getList(c,type){
+ const library=(type==='book'?books.map(([title,min,lang,area,text])=>({title,min,lang,area,text})):(type==='toy'?toys:games).map(([title,min,area,text])=>({title,min,area,text})))
+ return c.custom.filter(x=>x.type===type).concat(library.map((v,i)=>({...v,id:type+i,type})))
+}
+function pick(c,type,age,date,n){
+ const seed=Math.floor(Date.parse(date)/86400000)
+ const canStand=!!(c.skills['扶站']||c.skills['独站']||c.skills['走路'])
+ const eligible=getList(c,type).filter(x=>x.min<=age&&(type!=='book'||x.lang===c.lang)&&!c.hidden.includes(x.id)&&
+    (type==='book'||((canStand||!/扶站|站立/.test(x.title))&&(c.skills['走路']||!/走走|慢走|行走|学步|走路|跨步/.test(x.title))&&(c.skills['爬行']||!/爬行|钻爬/.test(x.title)))))
+ const pool=eligible.map((x,i)=>({x,score:((i*37+seed*19)%Math.max(1,eligible.length))/Math.max(1,eligible.length)+
+  (c.owned.includes(x.id)?1:0)+(c.liked.includes(x.id)?0.3:0)-(c.done.some(d=>d.id===x.id&&d.date<date&&d.date>=offset(date,-2))?0.5:0)}))
+ pool.sort((a,b)=>b.score-a.score)
+ const start=(c.swaps[date+type]||0)%Math.max(1,pool.length)
+ return pool.slice(start).concat(pool.slice(0,start)).slice(0,n).map(z=>z.x)
+}
+function play(h){
+ const {q,s,io,row,button:b,tabs,read,save,toggle,uid,write}=h
+ const c=read('care',fresh())
+ const edit=(label,fn,on)=>write&&b(label,fn,on)
+ const commit=async()=>save('care',c)
+ const tab=tabs('tab',['今日安排','亲子活动','绘本','玩具','成长树','本周'])
+ const labels={game:'活动',book:'绘本',toy:'玩具'}
+ const flip=(key,id)=>async()=>{c[key]=toggle(c[key],id);await commit()}
+ function card(x,brief=false,future=false){
+   const {title,id,type,min,area,text}=x
+   const days=c.done.filter(d=>d.id===id)
+   const completed=days.some(d=>d.date===s.date)
+   const note=c.notes[id]||{}
+   const own=c.owned.includes(id)
+   const open=q.detail===id
+   row(title,area+' · '+min+' 月起参考'+(type==='game'?' · 约 3–5 分钟':'')+' · '+days.length+' 次'+(own?' · 家中已有':'')+(completed?' · 今日已完成':'')+
+     (open||brief?'\n'+text:'')+(open?'\n'+(note.value||'')+(days.length?'\n最近一次 '+days[0].date+' '+days[0].by:''):''),
+    [b(open?'收起':'详情',()=>q.detail=open?'':id),
+     !future&&edit(completed?'撤销今日':'完成打卡',async()=>{
+       if(completed)c.done=c.done.filter(d=>d.id!==id||d.date!==s.date)
+       else c.done.unshift({id,type,title,date:s.date,by:s.name})
+       await commit()
+     },completed),
+     edit(c.liked.includes(id)?'已喜欢':'喜欢',flip('liked',id),c.liked.includes(id)),
+     open&&type!=='game'&&edit(own?'移出家中':'标记家中已有',flip('owned',id)),
+     open&&edit(c.hidden.includes(id)?'恢复推荐':'不再推荐',flip('hidden',id)),
+     open&&type!=='game'&&edit(type==='book'?'上传封面':'上传照片',async()=>{
+       const file=await io.pick('image')
+       if(file){c.notes[id]={...note,photo:await io.persist(file)};await commit()}
+     }),
+     open&&edit('写备注',async()=>{
+       const d=await io.ask('记录'+labels[type],[['value',type==='toy'?'收纳地点、清洁时间或玩法':type==='book'?'想买、喜欢的页面和词语':'兴趣与观察',note.value||'','textarea']])
+       if(d){c.notes[id]={...note,...d};await commit()}
+     })],'card',note.photo)
+ }
+ if(tab===0||tab===5){
+   const day=tab===0?s.date:offset(s.date,tabs('ahead',['今天','明天','后天','第4天','第5天','第6天','第7天']))
+   row(day+' · 亲子时光','按矫正月龄、家中已有和喜好筛选。先核对宝宝实际能力及产品年龄标识。全程近身看护，不用可吞咽小件。',[
+    edit('每日设置',async()=>{
+      const d=await io.ask('陪伴偏好',[['n','每天活动数',String(c.count),['1','2','3','4','5']],['lang','优先书架',c.lang==='zh'?'中文':'英文',['中文','英文']]])
+      if(d){c.count=+d.n;c.lang=d.lang==='中文'?'zh':'en';await commit()}
+    })])
+   for(const type of ['game','book','toy']){
+     row(labels[type]+(type==='book'?(c.lang==='zh'?' · 中文':' · 英文'):''),'',[edit('换一组',async()=>{const k=day+type;c.swaps[k]=(c.swaps[k]||0)+(type==='game'?c.count:1);await commit()})],'heading')
+     const options=pick(c,type,h.age,day,type==='game'?c.count:1)
+     if(!options.length)row('暂无合适内容','请核对档案或添加家庭自定义内容。')
+     for(const x of options)card(x,true,day!==s.date)
+   }
+   return
+ }
+ if(tab===4){
+   row('小宝的第一次','按家庭观察记录，年龄仅供参考，不打分、不诊断。已记录 '+Object.keys(c.skills).length+' 项。')
+   const i=tabs('area',areas)
+   for(const x of skills.filter(x=>x.area===areas[i])){
+     const a=c.skills[x.title]
+     row((a?'✓ ':'')+x.title,a?a.date+' · '+a.by+' '+a.note:'',[edit(a?'修改':'记第一次',async()=>{
+       const d=await io.ask(x.title,[['date','完成日期',a?a.date:s.date,'date'],['note','观察',a?a.note:'']])
+       if(!d)return
+       check(d.date&&d.date<=s.date&&d.date>=s.baby.birthday,'请核对日期')
+       c.skills[x.title]={...d,by:s.name};await commit()
+     }),a&&edit('撤销',async()=>{if(await io.confirm('撤销这条能力记录？')){delete c.skills[x.title];await commit()}})])
+   }
+   return
+ }
+ const type=['','game','book','toy'][tab]
+ const lang=type==='book'?['zh','en'][tabs('lang',['中文书架','英文书架'],c.lang==='zh'?0:1)]:''
+ const filter=tabs('filter',['全部','适合当前','喜欢','家中已有','自建'])
+ const term=h.search()
+ let arr=getList(c,type).filter(x=>(!lang||x.lang===lang)&&[true,x.min<=h.age,c.liked.includes(x.id),c.owned.includes(x.id),c.custom.some(v=>v.id===x.id)][filter]&&(x.title+x.area+x.text).toLowerCase().includes(term))
+ row(labels[type]+'库 · '+arr.length+' 项','月龄为家庭筛选参考，实际需结合兴趣和能力。',[
+   edit('添加'+labels[type],async()=>{
+     const a=await io.ask('自建'+labels[type],[['title','名称',''],['min','参考起始月龄',String(Math.max(h.age,0)),'number'],['area','主题或能力','家庭'],['text','共读建议或玩法','','textarea']])
+     if(!a)return
+     check(a.title&&Number.isInteger(+a.min)&&+a.min>=0&&+a.min<=120,'请填写名称和月龄')
+     c.custom.unshift({...a,id:uid(),min:+a.min,type,lang});q.filter=0;q.page=0;q.search='';await commit()
+   }),
+   type==='toy'&&b('本周轮换',()=>{q.rotation=!q.rotation},q.rotation)])
+ if(type==='toy'&&q.rotation){
+   const owned=arr.filter(t=>c.owned.includes(t.id))
+   const index=(Math.floor(Date.parse(s.date)/604800000)*3)%Math.max(1,owned.length)
+   arr=owned.slice(index).concat(owned.slice(0,index)).filter(x=>x.min<=h.age).slice(0,3)
+   if(!arr.length)row('先标记家中已有的玩具','打开玩具详情，选择「家中已有」。')
+ }
+ for(const x of h.pages(arr,6))card(x)
+}
+module.exports=Object.assign(play,{games,skills,getList,pick,fresh})
+
+return module.exports})();
+modules['./growth']=(()=>{const module={};
+const {check,day}=require('./model')
+const {offset}=require('./food')
+const store=require('./store')
+const categories=['身高 cm','体重 kg','头围 cm','饮水 ml','户外 分钟','睡眠 分钟','体温 ℃','换尿布','洗澡','出牙','纪念日','观察']
+function summary(s,from,to){
+ const month=d=>d>=from&&d<=to
+ const {logs=[],care={},tasks=[],media=[]}=s.space
+ const days=[...s.records,...(s.history||[])].filter(x=>month(day(x.time)))
+ const count=kind=>days.filter(x=>x.kind===kind).length
+ const amount=days.filter(x=>x.kind==='milk').reduce((a,x)=>a+parseFloat(x.value),0)
+ const done=(care.done||[]).filter(x=>month(x.date))
+ const tally=k=>done.filter(x=>x.type===k).length
+ const selected=logs.filter(x=>month(x.day))
+ const sum=k=>selected.filter(x=>x.kind===k).reduce((a,x)=>a+(parseFloat(x.text)||0),0)
+ const top=type=>{
+   const histogram=new Map()
+   for(const x of done.filter(x=>x.type===type))histogram.set(x.title,(histogram.get(x.title)||0)+1)
+   return [...histogram].sort((a,b)=>b[1]-a[1])[0]?.[0]
+ }
+ const first=Object.entries(care.skills||{}).filter(([,v])=>month(v.date)).map(([k])=>k)
+ return ['喝奶 '+(amount?amount+' ml':'未记录')+' · 辅食 '+(count('meal')+selected.filter(x=>x.kind==='用餐').length||'未记录'),
+  '睡眠 '+(sum('睡眠 分钟')?sum('睡眠 分钟')+' 分钟':count('sleep')?count('sleep')+' 笔，未统计时长':'未记录')+' · 户外 '+(sum('户外 分钟')?sum('户外 分钟')+' 分钟':'未记录'),
+  '绘本 '+(tally('book')||'未记录')+' · 亲子活动 '+(tally('game')+count('play')||'未记录')+' · 玩具 '+(tally('toy')||'未记录'),
+  top('book')?'常读的书 · '+top('book'):'',top('toy')?'常玩 · '+top('toy'):'',
+  first.length?'学会了 '+first.join('、'):'',
+  '照片及视频 '+(media.filter(x=>month(x.day)).length||'未记录')+' · 完成任务 '+(tasks.filter(t=>t.done&&month(t.done)).length||'未记录')].filter(Boolean).join('\n')
+}
+function growth(h){
+ const {s,q,io,row,button:b,tabs,read,save,write,admin,uid}=h
+ const edit=(label,fn,active)=>write&&b(label,fn,active)
+ const tab=tabs('tab',['成长记录','家庭交接','纪念册','报告','更多'])
+ if(tab===0){
+   const logs=read('logs',[])
+   const prefs=h.prefs
+   const enabled=categories.filter(x=>!(prefs.hide||[]).includes(x))
+   row('记录成长','数值只作记录，不做发育或疾病判断。',enabled.map((kind,i)=>edit(kind,async()=>{
+     const numeric=categories.indexOf(kind)<7
+     const d=await io.ask('记录'+kind,[['date','日期',s.date,'date'],['value',kind,'',numeric?'decimal':'textarea'],['note','备注','']])
+     if(!d)return
+     check(d.date&&d.date<=s.date&&d.date>=s.baby.birthday&&d.value&&(!numeric||(+d.value>=0&&isFinite(+d.value))),'请检查日期和记录值')
+     logs.unshift({kind,text:d.value+(d.note?' · '+d.note:''),by:s.name,day:d.date,time:Date.now()})
+     await save('logs',logs)
+   })))
+   const word=h.search()
+   const history=logs.concat([...s.records,...(s.history||[])].map(r=>({kind:require('./model').types.find(x=>x.id===r.kind)?.label||r.kind,text:r.value,day:day(r.time),time:r.time,by:r.by}))).sort((a,b)=>b.day.localeCompare(a.day)||b.time-a.time)
+   for(const r of h.pages(history.filter(r=>(r.kind+r.text+r.day).toLowerCase().includes(word))))row(r.kind+' · '+r.text,r.day+'　'+r.by,[admin&&logs.includes(r)&&b('撤回',async()=>{if(await io.confirm('撤回此条记录？')){logs.splice(logs.indexOf(r),1);await save('logs',logs)}})])
+ }else if(tab===1){
+   const tasks=read('tasks',[])
+   const today=s.date
+   const form=async(item)=>{
+     const a=await io.ask('照护日程',[['title','任务或提醒',item?item.title:''],['date','日期',item?item.date:today,'date'],['clock','时间',item?item.clock:'09:00','time'],['owner','负责人',item?item.owner:'全家',['全家',...s.members.map(m=>m.name)]],['type','类别',item?item.type:'交接',['交接','体检','疫苗预约','生日','喂养','阅读','户外','自定义']]])
+     if(!a)return
+     check(a.title&&a.date&&a.clock,'请补充日期时间和内容')
+     if(item)Object.assign(item,a,{seen:[]})
+     else tasks.unshift({...a,id:uid(),by:s.name,seen:[]})
+     await save('tasks',tasks)
+   }
+   row('家庭待办','打开小程序查看到期事项。提醒只在应用内显示。',[edit('新增提醒',()=>form(),true)])
+   tasks.sort((a,b)=>Number(!!a.done)-Number(!!b.done)||Number(!!b.pin)-Number(!!a.pin)||(a.date+a.clock).localeCompare(b.date+b.clock))
+   for(const t of h.pages(tasks)){
+     const change=async v=>{Object.assign(t,v);await save('tasks',tasks)}
+     row((t.pin?'置顶 · ':'')+(t.done?'已完成 · ':t.date<today?'已逾期 · ':'')+t.title,
+       t.type+' · '+t.owner+' · '+t.date+' '+t.clock+'\n'+t.by+' 创建 · '+t.seen.length+' 人已读'+(t.done?' · '+t.finishedBy+' 完成':''),
+       [edit(t.done?'重新打开':'完成',()=>change({done:t.done?'':today,finishedBy:s.name}),!t.done),
+        !t.seen.includes(s.me)&&edit('已读',()=>change({seen:[...t.seen,s.me]})),
+        edit(t.pin?'取消置顶':'置顶',()=>change({pin:!t.pin})),edit('编辑',()=>form(t))])
+   }
+ }else if(tab===2){
+   const media=read('media',[])
+   const used=media.filter(x=>x.type==='video').reduce((n,x)=>n+x.size,0)
+   const cap=h.prefs.cap||500
+   const upload=type=>async()=>{
+     const file=await io.pick(type)
+     if(!file)return
+     check(file.size>0&&file.size<=20971520,'单个文件最多 20 MB')
+     if(type==='video')check(used+file.size<=cap*1048576,'视频空间不足')
+     const a=await io.ask('成长纪念',[['title','纪念时刻',''],['date','日期',s.date,'date'],['note','想对宝宝说的话','','textarea']])
+     if(!a)return
+     check(a.date&&a.date<=s.date&&a.title,'请确认日期及标题')
+     const asset=await io.persist(file)
+     media.unshift({...asset,id:uid(),title:a.title,day:a.date,note:a.note,type,by:s.name})
+     await save('media',media)
+   }
+   row('成长纪念册','视频已用 '+(used/1048576).toFixed(1)+' / '+cap+' MB · 单个文件上限 20 MB。演示空间还受设备限制。',[edit('添加照片',upload('image'),true),edit('添加视频',upload('video'))])
+   for(const m of h.pages(media.slice().sort((a,b)=>b.day.localeCompare(a.day)),5)){
+     row(m.title,m.day+' · '+m.by+'\n'+m.note,[b(m.type==='image'?'查看照片':'播放视频',()=>io.show(m)),admin&&b('移出相册',async()=>{
+       if(await io.confirm('从相册移出？已保存的原文件不会被覆盖。'))await save('media',media.filter(x=>x.id!==m.id))
+     })],'card',m)
+   }
+ }else if(tab===3){
+   const n=tabs('period',['日','近七日','本月'])
+   const from=n===2?s.date.slice(0,8)+'01':offset(s.date,n===1?-6:0)
+   const report=summary(s,from,s.date)
+   row(s.baby.name+'的成长报告',from+' 至 '+s.date+'\n\n'+report,[b('保存报告图片',()=>io.report(s.baby.name+'的成长报告',from+' 至 '+s.date+'\n'+report))])
+   row('统计口径','仅按家人录入的数据汇总。手写的睡眠备注不折算为分钟，请使用「睡眠 分钟」。没有记录的项目不能推断为零。')
+ }else{
+   row('切换宝宝','每位宝宝有独立的档案、日程、记录和歌单。',s.children.map(x=>b(x.name,async()=>{
+     io.player().reset()
+     await store.send('selectChild',{target:x.id});h.s=await store.send();q.tab=0
+   },x.id===s.child)))
+   if(admin){
+     row('家庭设置','大字模式适用于吃饭、陪伴、音乐和成长页面。默认实际年龄满两岁后按实际月龄筛选，可按随访建议继续使用矫正月龄。',[
+       b('新增宝宝',async()=>{
+         const a=await io.ask('新增宝宝',[['name','昵称',''],['birthday','出生日期',s.date,'date'],['earlyDays','提前天数','0','number']])
+         if(!a)return
+         io.player().reset()
+         h.s=await store.send('newChild',{baby:{...a,earlyDays:+a.earlyDays}});q.tab=0
+       }),b('长辈大字',()=>save('prefs',{...h.prefs,large:!h.prefs.large}),h.prefs.large),
+       b('满两岁继续矫正',()=>save('prefs',{...h.prefs,keepCorrected:!h.prefs.keepCorrected}),h.prefs.keepCorrected),
+       b('视频总额度',async()=>{
+         const a=await io.ask('视频空间',[['n','1 至 500 MB',h.prefs.cap||500,'number']])
+         if(!a)return
+         check(+a.n>=1&&+a.n<=500,'请输入 1 至 500')
+         await save('prefs',{...h.prefs,cap:+a.n})
+       })])
+     row('成长记录入口','高亮表示开启。隐藏不会删除历史。',categories.map(n=>b(n,()=>save('prefs',{...h.prefs,hide:h.toggle(h.prefs.hide||[],n)}),!(h.prefs.hide||[]).includes(n))))
+     if(h.demo)row('本机备份','导出所有演示档案与记录，不包含媒体原件。备份含私人资料，请妥善保管。恢复只适用于本机演示。',[
+       b('导出备份',io.backup),b('恢复备份',async()=>{if(await io.confirm('将用选中的演示备份替换本机记录，继续吗？')){await io.restore();io.player().reset();h.s=await store.send()}})])
+   }
+ }
+}
+module.exports=Object.assign(growth,{summary,categories})
+
+return module.exports})();
+modules['./melody']=(()=>{const module={};
+// Two short original waltzes, synthesized locally as mono PCM.
+const tunes=[
+ {name:'窗边第一缕光',step:0.46,notes:[64,67,72,76,74,71,69,72,76,79,76,72,67,69,74,77,74,71,72,67,64,60,null,null],bass:[48,43,45,40,41,43,48,48]},
+ {name:'月亮的小纸船',step:0.62,notes:[69,72,76,74,72,67,65,69,72,71,67,64,62,65,69,67,64,62,60,64,67,60,null,null],bass:[45,40,41,40,38,43,48,48]}
+]
+function wav(index){
+ const {step,notes,bass}=tunes[index]
+ const hz=16000,n=Math.ceil((notes.length*step+1.4)*hz)
+ const samples=new Float32Array(n)
+ function voice(pitch,start,gain,decay){
+   if(pitch==null)return
+   const omega=2*Math.PI*440*Math.pow(2,(pitch-69)/12)
+   const begin=Math.round(start*hz)
+   for(let j=0;j<3*hz&&begin+j<n;j++){
+     const t=j/hz
+     const env=(1-Math.exp(-t*48))*Math.exp(-t*decay)*Math.min(1,3-t)
+     samples[begin+j]+=gain*env*(Math.sin(t*omega)+0.17*Math.sin(2.001*t*omega)*Math.exp(-t*3)+0.05*Math.sin(3*t*omega))
+   }
+ }
+ notes.forEach((p,i)=>voice(p,i*step,0.18,2.7))
+ bass.forEach((p,i)=>{voice(p,i*step*3,0.09,1.9);voice(p+7,i*step*3+step,0.05,2.3)})
+ const out=new ArrayBuffer(44+2*n),v=new DataView(out)
+ const str=(i,s)=>{for(let j=0;j<s.length;j++)v.setUint8(i+j,s.charCodeAt(j))}
+ str(0,'RIFF');str(8,'WAVEfmt ');str(36,'data')
+ for(const [i,num] of [[4,n*2+36],[16,16],[24,hz],[28,2*hz],[40,n*2]])v.setUint32(i,num,true)
+ for(const [i,num] of [[20,1],[22,1],[32,2],[34,16]])v.setUint16(i,num,true)
+ samples.forEach((x,i)=>v.setInt16(44+2*i,x*Math.min(1,(n-i)/hz)*32767,true))
+ return out
+}
+const tracks=tunes.map((t,i)=>({id:'tune'+i,ref:'sample-'+i,sample:i,type:'audio',title:t.name,lang:'zh',tags:[i?'晚安':'起床']}))
+module.exports={wav,tracks}
+
+return module.exports})();
+modules['./music']=(()=>{const module={};
+const {check}=require('./model')
+const modes=['顺序播放','单曲循环','列表循环','随机播放']
+const scenes=['全部','喜欢','起床','儿歌','游戏','午睡','晚安','故事','英语启蒙','家人录音']
+function music(h){
+ const {s,io,q,button:b,row,read,save,tabs,write,uid,toggle}=h
+ const p=io.player()
+ const state=p.status()
+ const m=read('music',{items:h.demo?require('./melody').tracks:[],lists:[],fav:[]})
+ const commit=async()=>{await save('music',m)}
+ const edit=(label,fn,on)=>write&&b(label,fn,on)
+ const all=scenes.concat(m.lists)
+ const lang=['','zh','en'][tabs('language',['所有语言','中文','英文'])]
+ const category=all[tabs('scene',all)]||'全部'
+ const arr=m.items.filter(a=>(!lang||lang===a.lang)&&(category==='全部'||(category==='喜欢'?m.fav.includes(a.id):a.tags.includes(category))))
+ const active=state.active
+ const key=s.child+'-'+s.me
+ row(active?active.title:'选一首喜欢的声音',active?'使用下方进度条定位':h.demo?'已备好两段原创纯音乐，可直接试听。':'仅导入有权分享的音频，也可录制家人的声音。',[
+   active&&b('上一首',()=>p.next(-1)),active&&b('播放 / 暂停',()=>p.toggle(),true),active&&b('下一首',()=>p.next()),
+   arr.length&&b(io.recall('resume-'+key)?'继续上次':'播放歌单',()=>p.play(arr,0,key,true))],'player')
+ row('播放设置',state.until===-1?'播完列表停止':state.until>0?'定时停止 · '+new Date(state.until).toTimeString().slice(0,5):'未开启定时',[
+  ...modes.map((label,i)=>b(label,()=>p.mode(i),state.mode===i)),
+  b('定时停止',async()=>{
+    const a=await io.ask('定时停止',[['end','方式','按分钟',['按分钟','播完列表','取消定时']],['n','分钟','30','number']])
+    if(!a)return
+    if(a.end==='按分钟')check(+a.n>0&&+a.n<=600,'时长需在 0 到 600 分钟之间')
+    p.timer(a.end==='取消定时'?0:a.end==='播完列表'?-1:+a.n)
+  })])
+ async function info(old,file){
+   const d=await io.ask('音频资料',[['title','曲名',old?old.title:file.name],['lang','语言',(old?old.lang:lang)==='en'?'英文':'中文',['中文','英文']],['tag','歌单',old?old.tags[0]:category==='全部'||category==='喜欢'?'儿歌':category,all.slice(2)]])
+   if(!d)return
+   check(d.title,'请填写名称')
+   if(!old){
+     check(file.size>0&&file.size<=20*1048576,'请选择 20 MB 以内的文件')
+     const asset=await io.persist(file)
+     old={id:uid(),...asset};m.items.splice(m.items.filter(x=>x.sample===undefined).length,0,old)
+   }
+   Object.assign(old,{title:d.title,lang:d.lang==='英文'?'en':'zh',tags:[d.tag]})
+   await commit();q.scene=0;q.language=0
+ }
+ row('家庭音频 · '+arr.length+' 首',h.demo?'音频仅保存在当前设备，进度随本机身份保存。':'家人共用歌单，播放互不影响。',[
+   edit('导入音频',async()=>{const file=await io.pick('audio');if(file)await info(null,file)},true),
+   edit('录音',async()=>{const file=await io.record();if(file)await info(null,file)}),
+   edit('新建歌单',async()=>{const d=await io.ask('创建歌单',[['name','名称','']]);if(!d)return;check(d.name&&!all.includes(d.name),'请换个名称');m.lists.push(d.name);await commit();q.scene=all.length})])
+ for(const a of h.pages(arr,12)){
+   const ix=arr.indexOf(a)
+   function move(dir){
+     const i=m.items.indexOf(a),j=m.items.indexOf(arr[ix+dir])
+     if(j<0)return
+     m.items[i]=m.items[j];m.items[j]=a
+     return commit()
+   }
+   row(a.title,(a.lang==='en'?'英文':'中文')+' · '+a.tags.join(' / '),[
+     b('播放',()=>p.play(arr,ix,key),active&&active.id===a.id),
+     edit(m.fav.includes(a.id)?'已喜欢':'喜欢',async()=>{m.fav=toggle(m.fav,a.id);await commit()}),
+     edit('编辑',()=>info(a)),ix>0&&edit('上移',()=>move(-1)),ix<arr.length-1&&edit('下移',()=>move(1)),
+     edit('封面',async()=>{const f=await io.pick('image');if(f){a.cover=await io.persist(f);await commit()}}),
+     h.admin&&edit('移出',async()=>{if(await io.confirm('从家庭音乐库移出这首音频？')){p.reset();m.items=m.items.filter(x=>x.id!==a.id);await commit()}})
+   ],'card',a.cover)
+ }
+}
+module.exports=music
+
+return module.exports})();
+modules['./player']=(()=>{const module={};
+function createPlayer(driver){
+ let queue=[],i=-1,timer,progress=0,duration=0,mode=0,until=0,playing=false
+ let notify=()=>{},ended=false,context='',generation=0
+ const player=driver.audio()
+ function signal(){notify(status())}
+ function status(){return {active:queue[i]||null,playing,mode,until,progress,duration,context}}
+ function stash(){
+   if(queue[i])driver.remember('resume-'+context,{id:queue[i].id,seconds:progress,mode})
+ }
+ async function choose(index,start=0){
+   if(!queue.length)return
+   const current=++generation
+   i=(index+queue.length)%queue.length
+   ended=false
+   progress=start;duration=0
+   const url=await driver.url(queue[i])
+   if(current!==generation)return
+   player.load(url,start)
+   await player.play()
+   playing=true;stash();signal()
+ }
+ function next(step=1){
+   let idx=i+step
+   if(mode===3&&queue.length>1)idx=i+1+Math.floor(Math.random()*(queue.length-1))
+   return choose(idx)
+ }
+ function pause(){player.pause();playing=false;stash();signal()}
+ function reset(){generation++;pause();queue=[];i=-1;progress=0;duration=0;clearTimeout(timer);until=0;signal()}
+ player.listen({
+   time(t,d){progress=Number.isFinite(t)?t:0;duration=Number.isFinite(d)?d:0;if(Math.floor(progress)%5===0)stash();signal()},
+   pause(){playing=false;signal()},play(){playing=true;signal()},
+   error(){playing=false;driver.toast('未能播放，请核对文件格式和访问权限');signal()},
+   end(){
+     if(!queue.length)return
+     progress=0
+     if(until===-1&&i===queue.length-1||mode===0&&i===queue.length-1){
+       playing=false;ended=true;until=0;clearTimeout(timer);stash();signal();return
+     }
+     const move=until===-1?choose(i+1):mode===1?choose(i):next()
+     move.catch(()=>driver.toast('下一首无法播放'))
+   }
+ })
+ return {status,reset,pause,next,choose,
+   attach(fn){notify=fn;signal()},
+   async play(items,index,key,restore=false){
+     const last=driver.recall('resume-'+key)
+     queue=items;context=key
+     const found=restore&&last?items.findIndex(x=>x.id===last.id):-1
+     if(found>=0)mode=last.mode
+     await choose(found>=0?found:index,found>=0?last.seconds:0)
+   },
+   async toggle(){if(playing)pause();else if(ended)await choose(0);else if(queue[i])await player.play()},
+   seek(n){player.seek(n);progress=n;stash();signal()},
+   mode(n){mode=n;stash();signal()},
+   timer(n){clearTimeout(timer);until=n>0?Date.now()+n*60000:n
+     if(n>0)timer=setTimeout(()=>{until=0;pause()},n*60000)
+     signal()}
+ }
+}
+module.exports=createPlayer
+
+return module.exports})();
+modules['./backup']=(()=>{const module={};
+const {check}=require('./model')
+const {ages}=require('./age')
+const {day}=require('./model')
+const KEY='morning.demo.v1'
+function backup(wx){return JSON.stringify({version:1,data:wx.getStorageSync(KEY)})}
+function restore(wx,raw){
+  check(raw.length<=2000000,'备份文件过大')
+  const {version,data}=JSON.parse(raw)
+  const f=data&&data.family
+  check(version===1&&f&&Array.isArray(f.members)&&f.members.length===3&&data.days&&f.children&&f.children.length,'请选择本机演示备份')
+  check(['a','b','c'].every((id,i)=>f.members[i].id===id&&f.members[i].role===['admin','carer','viewer'][i]),'成员资料无效')
+  for(const c of f.children){
+    check(typeof c.baby.name==='string'&&typeof c.baby.note==='string'&&c.space&&typeof c.space==='object','无效档案')
+    ages(c.baby.birthday,c.baby.earlyDays,day())
+  }
+  check(Object.values(data.days).every(list=>Array.isArray(list)&&list.every(r=>Number.isFinite(r.time)&&require('./model').types.some(t=>t.id===r.kind))),'日记录格式错误')
+  const previous=wx.getStorageSync(KEY)
+  wx.setStorageSync(KEY+'.previous',previous)
+  wx.setStorageSync(KEY,data)
+}
+module.exports={backup,restore}
+
+return module.exports})();
+modules['./hub']=(()=>{const module={};
+const store=require('./store')
+const {day,check}=require('./model')
+const food=require('./food')
+const kitchen=require('./kitchen')
+const play=require('./play')
+const growth=require('./growth')
+const music=require('./music')
+const clone=v=>JSON.parse(JSON.stringify(v))
+const names={eat:'吃饭',play:'陪伴',music:'音乐',growth:'成长与交接'}
+function hub(io){
+  let callbacks=[],busy=false
+  const h={io,q:{},section:'eat',s:null,lines:[],demo:store.demo}
+  function button(label,fn,active=false){
+    if(!fn)return null
+    const id=callbacks.push(fn)-1
+    return {label,id,active}
+  }
+  function row(title='',body='',actions=[],style='card',media=''){
+    h.lines.push({title:String(title),body:String(body),actions:actions.filter(Boolean),style,media})
+  }
+  const tabs=(field,labels,init=0)=>{
+    if(h.q[field]===undefined)h.q[field]=init
+    row('','',labels.map((label,i)=>button(label,()=>{
+      if(field==='tab'){h.q.filter=0;h.q.detail='';h.q.rotation=false;h.q.slot='';h.q.recipe=''}
+      h.q[field]=i;h.q.page=0;h.q.search=''
+    },h.q[field]===i)),'tabs')
+    return h.q[field]
+  }
+  function pages(items,size=10){
+    const count=Math.max(1,Math.ceil(items.length/size))
+    const p=h.q.page=Math.min(count-1,Math.max(h.q.page||0,0))
+    if(!items.length)row('没有符合条件的内容','试试其他关键词或筛选条件。')
+    if(count>1)row('','',[p>0&&button('上一页',()=>{h.q.page--}),button((p+1)+' / '+count+' 页',()=>{h.q.page=0}),p<count-1&&button('下一页',()=>{h.q.page++})],'tabs')
+    return items.slice(p*size,p*size+size)
+  }
+  function search(){
+    row(h.q.search?'筛选 · '+h.q.search:'','',[button('搜索',async()=>{
+      const d=await io.ask('输入关键词',[['word','关键词',h.q.search||'']])
+      if(d){h.q.search=d.word;h.q.page=0}
+    }),h.q.search&&button('清除',()=>{h.q.search='';h.q.page=0})],'tabs')
+    return (h.q.search||'').toLowerCase()
+  }
+  const save=async(key,value)=>{
+    check(h.write,'当前身份仅可查看')
+    const s=await store.send('saveSpace',{child:h.s.child,version:h.s.version,key,value:clone(value),history:h.section==='growth'})
+    h.s=s
+    return s
+  }
+  const read=(key,def)=>clone(h.s.space[key]||def)
+  const log=async(kind,text,date=h.s.date)=>{
+    const logs=read('logs',[])
+    logs.unshift({kind,text,day:date,by:h.s.name,time:Date.now()})
+    await save('logs',logs)
+  }
+  Object.assign(h,{button,row,tabs,pages,search,save,read,log,
+    uid:()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+    toggle:(arr,id)=>arr.includes(id)?arr.filter(x=>x!==id):[...arr,id],
+    remind:()=>io.toast('已保存')})
+  function view(s){
+    h.s=s;h.lines=[];callbacks=[]
+    if(s.status!=='ready'){
+      row('请先在家庭页完成加入','等管理员批准后即可查看。')
+    }else{
+      h.admin=s.role==='admin';h.write=s.role!=='viewer'
+      h.age=food.months(s)
+      h.prefs=read('prefs',{})
+      row(s.baby.name+' · '+names[h.section],(h.age<0?'请核对宝宝档案':'参考月龄 '+h.age+' 个月')+'　'+s.name+' · '+require('./model').roles[s.role]+(h.demo?' · 演示':''),[],'banner')
+      ;({eat:kitchen,play,growth,music})[h.section](h)
+    }
+    io.display(h.lines,!!(h.prefs&&h.prefs.large))
+  }
+  async function open(section,reset=true){
+    if(reset||section!==h.section){h.q={};h.section=section}
+    let s=await store.send('read',{history:section==='growth'})
+    if(s.status==='ready'&&s.role==='admin'&&section==='eat'){
+      const f=s.space.food||food.blank(false)
+      const start=food.monday(s.date)
+      const empty=!Object.keys(f.plan).some(k=>k>=start&&k.slice(0,10)<=food.offset(start,6))
+      if(empty&&f.ready&&f.mode===0){
+        try{food.generate(f,s,start);s=await store.send('saveSpace',{key:'food',value:f})}
+        catch(e){io.toast(e.message||'请核对辅食设置')}
+      }
+    }
+    view(s)
+  }
+  async function hit(id){
+    if(busy||!callbacks[id])return
+    busy=true
+    try{await callbacks[id]();if(h.s.status==='ready')view(h.s)}
+    catch(e){
+      io.toast(e.message||'操作未完成，请重试')
+      try{view(await store.send())}catch{io.display([{title:'无法刷新，请重新进入',style:'card',actions:[]}])}
+    }finally{busy=false}
+  }
+  return {hit,open,refresh:()=>{if(h.s&&!busy)view(h.s)}}
+}
+module.exports=hub
+
+return module.exports})();
 modules['./views']=(()=>{const module={};
 module.exports=function views({assets,types,roles,ages}){
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -425,23 +1565,30 @@ function home(state){
   const age=ages(baby.birthday,baby.earlyDays,date)
   const dateText=new Date(date+'T00:00Z').toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long',timeZone:'UTC'})
   const tiles=types.filter(t=>enabled.includes(t.id)).map(t=>btn('add:'+t.id,`<span class="symbol" style="background:${t.color}"><img alt="" src="${assets[t.id]}"></span>${t.label}`,'tile')).join('')
-  return `<div class="row"><span class="muted">${dateText}</span>${btn('family',name+' · 切换身份  ›','chip')}</div>
+  const tasks=(state.space.tasks||[]).filter(t=>!t.done&&(t.pin||t.date<=date))
+  const f=state.space.food
+  const meal=f&&require('./food').catalog(f).find(r=>f.plan[date+'_0']===r.id)
+  return `<div class="row"><span class="muted">${dateText}</span>${btn('family',esc(name)+' · 切换身份  ›','chip')}</div>
   <div class="hero" data-act="profile" aria-label="宝宝档案" role="button" tabindex="0">
     <img class="scene" alt="" src="${assets.morning}">
     <div class="info"><div class="name-row"><span class="title">${esc(baby.name)}</span><span class="profile-link">宝宝档案 ›</span></div><div class="small">矫正月龄</div><div class="number">${age.corrected}</div><div class="actual">实际月龄　${age.actual}</div></div>
   </div>
   ${baby.note?'<div class="note" data-act="profile"><span class="em">照护提醒　</span>'+esc(baby.note)+'</div>':''}
+  <div class="panel">${line('今日安排',btn('growth','成长与交接 ›'))}
+  ${tasks.slice(0,2).map(t=>'<div class="muted">'+esc(t.clock+' '+t.title+' · '+t.owner)+'</div>').join('')}
+  <div class="actions">${btn('eat',meal&&!require('./food').reason(meal,f,state)?'早餐 · '+esc(meal.title):'本周食谱','')}${btn('play','今日陪伴','')}${btn('music','家庭音乐','')}</div></div>
   <div class="section">记一笔 ${btn('family',role==='admin'?'记录开关  ›':'查看身份  ›')}</div>
   ${role==='viewer'?'<div class="panel muted">当前身份只能查看记录。</div>':tiles?'<div class="grid">'+tiles+'</div>':'请在家庭页开启快捷入口'}
   <div class="section">今日记录<span class="muted">共 ${records.length} 条</span></div>
   <div class="panel">${records.map((r,i)=>`<div class="line record"><span class="stamp">${r.stamp}</span><div class="grow"><div class="em">${types.find(t=>t.id===r.kind).label} · ${esc(r.by)}</div><div class="copy">${esc(r.value)}</div></div>${r.canUndo?btn('undo:'+i,'撤回'):''}</div>`).join('')||'<div class="empty muted">今天还没有记录</div>'}</div>`
 }
 function family(state){
-  return `<div class="title">${state.name}的家庭</div>
+  return `<div class="title">${esc(state.name)}的家庭</div>
   <div class="intro">本机演示 · 仅用虚拟资料，未连接微信云端。</div>
   <div class="panel">${line(esc(state.baby.name),btn('profile','宝宝档案  ›'))}</div>
+  <div class="panel">${line('成长记录与报告',btn('growth','成长与交接 ›'))}</div>
   <div class="section">切换演示身份</div>
-  <div class="panel">${state.members.map(m=>line(m.name+'<div class="muted">'+roles[m.role]+'</div>',m.id===state.me?'<span class="chip">当前身份</span>':btn('switch:'+m.id,'切换  ›'))).join('')}</div>
+  <div class="panel">${state.members.map(m=>line(esc(m.name)+'<div class="muted">'+roles[m.role]+'</div>',m.id===state.me?'<span class="chip">当前身份</span>':btn('switch:'+m.id,'切换  ›'))).join('')}</div>
   <div class="section">记录开关</div>
   <div class="panel switches">${types.map(t=>line(t.label,`<input aria-label="${t.label}" type="checkbox" data-kind="${t.id}" ${state.enabled.includes(t.id)?'checked':''} ${state.role==='admin'?'':'disabled'}>`)).join('')}</div>
   <div class="muted">只有管理员能调整入口，关闭后保留原记录。</div>`
@@ -462,8 +1609,174 @@ return {home,family,profile,btn}
 }
 
 return module.exports})();
+function browserIO(){
+  const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+  const cache=new Map()
+  const audio=new Audio()
+  let player=null,toastTimer
+  const dialog=document.createElement('dialog')
+  document.body.appendChild(dialog)
+  const msg=document.createElement('div')
+  msg.className='pop'
+  document.body.appendChild(msg)
+  function toast(text){
+    msg.textContent=text;msg.hidden=false;clearTimeout(toastTimer)
+    toastTimer=setTimeout(()=>{msg.hidden=true},3600)
+  }
+  msg.hidden=true
+  function ask(title,fields){
+    return new Promise(resolve=>{
+      dialog.innerHTML='<form method="dialog"><h2>'+esc(title)+'</h2>'+fields.map(([key,label,value,type])=>{
+        const content=esc(value)
+        const field=Array.isArray(type)?'<select name="'+key+'">'+type.map(v=>'<option '+(v===value?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select>':
+          type==='textarea'?'<textarea name="'+key+'" maxlength="500">'+content+'</textarea>':
+          '<input maxlength="140" type="'+(type==='decimal'?'number':type||'text')+'" step="any" name="'+key+'" value="'+content+'">'
+        return '<label>'+esc(label)+field+'</label>'
+      }).join('')+'<footer><button type="button">取消</button><button class="solid">确定</button></footer></form>'
+      dialog.querySelector('button').onclick=()=>dialog.close()
+      dialog.querySelector('form').onsubmit=e=>{
+        e.preventDefault()
+        const values=Object.fromEntries(new FormData(e.target))
+        for(const k in values)values[k]=values[k].trim()
+        resolve(values);dialog.close()
+      }
+      dialog.onclose=()=>resolve(null)
+      dialog.showModal()
+    })
+  }
+  function pick(type){
+    return new Promise(resolve=>{
+      const el=document.createElement('input')
+      el.type='file'
+      el.accept=type==='backup'?'.json':type+'/*'
+      el.oncancel=()=>resolve(null)
+      el.onchange=()=>{
+        const data=el.files[0]
+        if(!data)return resolve(null)
+        if(type!=='backup'&&!data.type.startsWith(type+'/')){toast('请选择对应格式的文件');return resolve(null)}
+        resolve({data,name:data.name,size:data.size,type})
+      }
+      el.click()
+    })
+  }
+  async function file(key,value){
+    const db=await new Promise((resolve,reject)=>{
+      const req=indexedDB.open('morning-media',1)
+      req.onupgradeneeded=()=>req.result.createObjectStore('data')
+      req.onsuccess=()=>resolve(req.result)
+      req.onerror=()=>reject(Error('浏览器无法打开本地媒体库'))
+    })
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('data',value?'readwrite':'readonly')
+      const store=tx.objectStore('data')
+      const op=value?store.put(value,key):store.get(key)
+      tx.oncomplete=()=>{db.close();resolve(op.result)}
+      tx.onabort=()=>{db.close();reject(Error('媒体读取或保存失败，请检查空间'))}
+    })
+  }
+  async function url(asset){
+    if(!cache.has(asset.ref)){
+      const blob=[0,1].includes(asset.sample)?new Blob([require('./melody').wav(asset.sample)],{type:'audio/wav'}):await file(asset.ref)
+      if(!blob)throw Error('此设备找不到媒体原件')
+      cache.set(asset.ref,URL.createObjectURL(blob))
+    }
+    return cache.get(asset.ref)
+  }
+  function download(name,blob){
+    const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(blob);a.click()
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+  }
+  function clock(n){return Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')}
+  function progress(st){
+    const slot=document.querySelector('#now-playing')
+    if(!slot)return
+    slot.querySelector('strong').textContent=st.active?st.active.title:'选一首喜欢的声音'
+    slot.querySelector('output').textContent=(st.playing?'播放中':'暂停')+' · '+clock(st.progress)+' / '+clock(st.duration)
+    const range=slot.querySelector('input')
+    if(range&&range!==document.activeElement){range.max=st.duration||1;range.value=st.progress}
+  }
+  const io={
+    toast,ask,pick,confirm:async text=>confirm(text),
+    persist:async f=>{
+      if(temporary)throw Error('保存媒体需要开启本机存储')
+      const ref=Date.now().toString(36)+Math.random().toString(36).slice(2)
+      await file(ref,f.data)
+      return {ref,type:f.type,size:f.size}
+    },
+    url,
+    async show(asset){
+      const src=await url(asset)
+      dialog.innerHTML=(asset.type==='image'?'<img alt="照片">':'<video controls playsinline></video>')+'<button>关闭</button>'
+      const el=dialog.firstChild
+      el.src=src
+      dialog.onclose=()=>{if(el.pause)el.pause();dialog.innerHTML=''}
+      dialog.querySelector('button').onclick=()=>dialog.close()
+      dialog.showModal()
+    },
+    async record(){
+      if(!navigator.mediaDevices||!window.MediaRecorder)throw Error('此浏览器不能录音，可导入录制好的文件')
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true})
+      return new Promise((resolve,reject)=>{
+        const media=new MediaRecorder(stream)
+        const parts=[]
+        const finish=()=>stream.getTracks().forEach(x=>x.stop())
+        let discard=false
+        media.ondataavailable=e=>parts.push(e.data)
+        media.onstop=()=>{
+          finish()
+          const data=new Blob(parts,{type:media.mimeType})
+          resolve(discard?null:{data,name:'家人录音',size:data.size,type:'audio'})
+        }
+        media.onerror=e=>{finish();reject(e.error)}
+        media.start()
+        dialog.innerHTML='<h2>正在录音</h2><p>最长 3 分钟</p><button class="solid">结束录音</button><button>取消</button>'
+        const timer=setTimeout(()=>dialog.close('ok'),180000)
+        dialog.returnValue=''
+        dialog.querySelector('.solid').onclick=()=>dialog.close('ok')
+        dialog.lastChild.onclick=()=>dialog.close('cancel')
+        dialog.onclose=()=>{clearTimeout(timer);discard=dialog.returnValue!=='ok';if(media.state!=='inactive')media.stop();else finish()}
+        dialog.showModal()
+      })
+    },
+    backup(){download('早安呀-演示备份.json',new Blob([require('./backup').backup(wx)],{type:'application/json'}))},
+    async restore(){const f=await pick('backup');if(f)require('./backup').restore(wx,await f.data.text())},
+    report(title,text){
+      const lines=text.split('\n').flatMap(x=>x.match(/.{1,22}/gu)||[''])
+      const c=document.createElement('canvas');c.width=880;c.height=240+lines.length*62
+      const g=c.getContext('2d');g.fillStyle='#fff5e3';g.fillRect(0,0,c.width,c.height)
+      g.fillStyle='#a3411e';g.font='bold 44px sans-serif';g.fillText(title,46,85,790)
+      g.fillStyle='#48342a';g.font='32px sans-serif';lines.forEach((l,i)=>g.fillText(l,46,173+62*i,790))
+      c.toBlob(blob=>download('成长报告.png',blob))
+    },
+    recall:k=>wx.getStorageSync(k),remember:(k,v)=>wx.setStorageSync(k,v),
+    audio:()=>({
+      load(src,t){audio.src=src;audio.currentTime=t},play:()=>audio.play(),pause:()=>audio.pause(),seek:t=>audio.currentTime=t,
+      listen(fn){audio.ontimeupdate=()=>fn.time(audio.currentTime,audio.duration);audio.onended=fn.end;audio.onpause=fn.pause;audio.onplay=fn.play;audio.onerror=fn.error}
+    }),
+    player(){
+      if(!player){player=require('./player')(io);player.attach(progress)}
+      return player
+    },
+    display(lines,large){
+      const y=window.scrollY
+      app.classList.toggle('large',large)
+      app.innerHTML=lines.map((r,i)=>'<section class="unit '+r.style+'">'+(r.media&&r.media.type==='image'?'<img class="photo" alt="" data-image="'+i+'">':'')+
+        (r.style==='player'?'<div id="now-playing"><strong></strong><output></output><input aria-label="进度" type="range" min="0" value="0"></div>':r.title?'<strong>'+esc(r.title)+'</strong>':'')+
+        (r.body?'<p>'+esc(r.body)+'</p>':'')+
+        (r.actions.length?'<div class="actions">'+r.actions.map(a=>'<button type="button" data-hub="'+a.id+'" class="'+(a.active?'solid':'')+'">'+esc(a.label)+'</button>').join('')+'</div>':'')+'</section>').join('')
+      for(const img of app.querySelectorAll('[data-image]'))url(lines[+img.dataset.image].media).then(src=>img.src=src).catch(()=>img.alt='本机无原件')
+      const range=document.querySelector('#now-playing input')
+      if(range){range.onchange=()=>io.player().seek(+range.value);progress(io.player().status())}
+      window.scrollTo(0,y)
+    }
+  }
+  return io
+}
+
 const store=require('./store'), {types,roles}=require('./model'), {ages}=require('./age')
 const app=document.querySelector('#app'),editor=document.querySelector('#editor')
+const io=browserIO()
+const feature=require('./hub')(io)
 const {home,family,profile,btn}=require('./views')({assets,types,roles,ages})
 let current='home',state,returnTo='home'
 function recalc(){
@@ -476,11 +1789,17 @@ function recalc(){
   }catch{document.querySelector('#ages').textContent='请检查日期和提前天数'}
 }
 async function render(page=current){
+  const changed=page!==current
   state=await store.send()
   if(page!==current)window.scrollTo(0,0)
   current=page
   editor.innerHTML=''
-  app.innerHTML=({home,family,profile})[page](state,returnTo)
+  app.classList.toggle('large',!!state.space.prefs?.large)
+  if(['eat','play','music','growth'].includes(page)){
+    document.querySelector('.pop').hidden=true
+    if(changed)app.innerHTML=''
+    await feature.open(page,changed)
+  }else app.innerHTML=({home,family,profile})[page](state,returnTo)
   document.querySelector('main').classList.add('ready')
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.act===page))
   recalc()
@@ -495,13 +1814,20 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.classList.contains('hero'))e.target.click()
 })
 document.addEventListener('click',async e=>{
+  const hubAction=e.target.closest('[data-hub]')
+  if(hubAction){
+    const top=hubAction.closest('.tabs')
+    await feature.hit(+hubAction.dataset.hub)
+    if(top)window.scrollTo(0,0)
+    return
+  }
   const el=e.target.closest('[data-act]')
   if(!el)return
   const [action,id]=el.dataset.act.split(':')
   if(action==='close'){editor.innerHTML='';return}
   if(action==='profile'&&current!=='profile')returnTo=current
-  if(['profile','home','family'].includes(action))return render(action)
-  if(action==='switch'){await store.send('switch',{target:id});return render('home')}
+  if(['profile','home','family','eat','play','music','growth'].includes(action))return render(action)
+  if(action==='switch'){io.player().reset();await store.send('switch',{target:id});return render('home')}
   if(action==='undo'&&confirm('撤回这条记录？')){
     const r=state.records[id]
     await store.send('undo',{id:r.id,author:r.author})
@@ -516,6 +1842,7 @@ document.addEventListener('click',async e=>{
   }
 })
 document.addEventListener('submit',async e=>{
+  if(e.target.id!=='baby'&&e.target.id!=='add')return
   e.preventDefault()
   const f=e.target,d=Object.fromEntries(new FormData(f))
   const submit=f.querySelector('.primary')

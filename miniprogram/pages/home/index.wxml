@@ -21,6 +21,15 @@
       </view>
     </view>
     <view wx:if="{{s.baby.note}}" class="note" bindtap="profile"><text class="em">照护提醒　</text>{{s.baby.note}}</view>
+    <view class="panel plan">
+      <view class="row"><text class="em">今日安排</text><text class="link" bindtap="growth">成长与交接 ›</text></view>
+      <view class="muted" wx:for="{{tasks}}" wx:key="id" bindtap="growth">{{item.clock}} {{item.title}} · {{item.owner}}</view>
+      <view class="row quick">
+        <text class="chip" bindtap="section" data-page="eat">{{breakfast||'本周食谱'}}</text>
+        <text class="chip" bindtap="section" data-page="play">今日陪伴</text>
+        <text class="chip" bindtap="section" data-page="music">家庭音乐</text>
+      </view>
+    </view>
     <view class="section"><text>记一笔</text><text class="link" bindtap="family">{{s.role==='admin'?'记录开关':'查看身份'}}  ›</text></view>
     <view class="panel muted" wx:if="{{s.role==='viewer'}}">当前为只读成员，可查看家人的记录。</view>
     <view class="panel muted" wx:elif="{{!shortcuts.length}}" bindtap="family">快捷入口已隐藏，可在家庭页开启。</view>

@@ -1,0 +1,23 @@
+.unit{background:#fffefd;border:2rpx solid #f0e2d4;border-radius:32rpx;margin:20rpx 0;padding:30rpx;word-break:break-all}
+.unit.banner,.unit.player{background:linear-gradient(125deg,#ffebc7,#ffdda1);border:0}
+.unit.tabs,.unit.heading{background:transparent;border:none;padding:0}
+.head{font-size:33rpx;font-weight:650}
+.banner .head{font-size:40rpx}
+.detail{font-size:28rpx;white-space:pre-line;color:#725344;margin-top:10rpx}
+.actions{display:flex;gap:12rpx;flex-wrap:wrap;margin-top:18rpx}
+.pill{color:#793d1d;background:#fbefde;padding:17rpx 22rpx;border-radius:22rpx;font-size:27rpx}
+.big .pill,.big .detail{font-size:35rpx}
+.big .head{font-size:40rpx}
+.solid{background:#ad4822;color:white}
+.fade{opacity:.75}
+.banner+.tabs .actions{display:grid;grid-template-columns:repeat(3,1fr)}
+.banner+.tabs .pill{text-align:center;padding:18rpx 6rpx}
+.unit.heading{display:flex;align-items:center;justify-content:space-between}
+.unit.heading .actions{margin-top:0}
+.mask{background:rgba(53,29,15,.4);position:fixed;top:0;left:0;right:0;bottom:0;z-index:99;display:flex;align-items:center;justify-content:center}
+.dialog{background:#fffaf2;border-radius:36rpx;padding:36rpx;width:600rpx}
+.fields{max-height:58vh}
+.field{margin-top:24rpx}
+.input{display:block;width:100%;height:90rpx;box-sizing:border-box;padding:18rpx 20rpx;background:white;border:1rpx solid #edd9c5;border-radius:18rpx;margin-top:8rpx}
+.input.area{height:180rpx}
+.photo{width:100%;height:320rpx;border-radius:22rpx}

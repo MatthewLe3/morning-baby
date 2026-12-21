@@ -1,5 +1,5 @@
 {
-  "pages": ["pages/home/index", "pages/family/index", "pages/profile/index"],
+  "pages": ["pages/home/index","pages/eat/index","pages/play/index","pages/music/index","pages/family/index","pages/profile/index","pages/growth/index"],
   "window": {
     "navigationBarTitleText": "早安呀~",
     "navigationBarBackgroundColor": "#FFF9EF",
@@ -10,6 +10,9 @@
     "color": "#876D5D", "selectedColor": "#B54E25", "backgroundColor": "#FFFDF9", "borderStyle": "white",
     "list": [
       {"pagePath":"pages/home/index","text":"今日"},
+      {"pagePath":"pages/eat/index","text":"吃饭"},
+      {"pagePath":"pages/play/index","text":"陪伴"},
+      {"pagePath":"pages/music/index","text":"音乐"},
       {"pagePath":"pages/family/index","text":"家庭"}
     ]
   },

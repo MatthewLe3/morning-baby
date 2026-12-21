@@ -1,0 +1,36 @@
+<view class="wrap {{large?'big':''}}">
+ <view wx:if="{{failed}}" class="unit">{{failed}}</view>
+ <view wx:for="{{lines}}" wx:for-item="r" wx:key="index" class="unit {{r.style}}">
+  <image wx:if="{{r.img}}" mode="aspectFill" class="photo" src="{{r.img}}"/>
+  <block wx:if="{{r.style==='player'}}">
+   <view class="head">{{current||r.title}}</view>
+   <view class="detail">{{playing}}</view>
+   <slider min="0" max="{{length}}" value="{{position}}" bindchange="seek" block-size="18" activeColor="#b64a21"/>
+  </block>
+  <view wx:elif="{{r.title}}" class="head">{{r.title}}</view>
+  <view class="detail" wx:if="{{r.body}}">{{r.body}}</view>
+  <view class="actions" wx:if="{{r.actions.length}}">
+   <view class="pill {{a.active?'solid':''}}" wx:for="{{r.actions}}" wx:for-item="a" wx:key="id" bindtap="hit" data-id="{{a.id}}" data-tabs="{{r.style==='tabs'}}" hover-class="fade">{{a.label}}</view>
+  </view>
+ </view>
+</view>
+<view class="mask" wx:if="{{fields.length||recording}}">
+ <view class="dialog" wx:if="{{recording}}">
+  <view class="head">正在录音 · 最长 3 分钟</view>
+  <view class="actions"><view class="pill" bindtap="finish" data-cancel="{{true}}">取消</view><view class="pill solid" bindtap="finish">结束录音</view></view>
+ </view>
+ <view class="dialog" wx:else>
+  <view class="head">{{formTitle}}</view>
+  <scroll-view scroll-y class="fields">
+   <view class="field" wx:for="{{fields}}" wx:key="name">
+    <view>{{item.label}}</view>
+    <picker wx:if="{{item.type==='select'}}" range="{{item.options}}" value="{{item.index}}" data-index="{{index}}" bindchange="field"><view class="input">{{item.value}}　⌄</view></picker>
+    <picker wx:elif="{{item.type==='date'||item.type==='time'}}" mode="{{item.type}}" value="{{item.value}}" data-index="{{index}}" bindchange="field"><view class="input">{{item.value}}　⌄</view></picker>
+    <textarea class="input area" wx:elif="{{item.type==='textarea'}}" maxlength="500" value="{{item.value}}" data-index="{{index}}" bindinput="field"/>
+    <input class="input" wx:else type="{{item.type==='decimal'?'digit':item.type}}" value="{{item.value}}" data-index="{{index}}" maxlength="140" bindinput="field"/>
+   </view>
+  </scroll-view>
+  <view class="actions"><view class="pill" bindtap="cancel">取消</view><view class="pill solid" bindtap="submit">确定</view></view>
+ </view>
+</view>
+<canvas type="2d" id="report" style="position:fixed;top:-2200px;left:-1200px;width:800px;height:1600px"/>

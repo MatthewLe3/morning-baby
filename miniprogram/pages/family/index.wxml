@@ -17,6 +17,7 @@
   <view class="title">{{s.name}}的家庭</view>
   <view class="intro">{{demo?'本机演示 · 仅用虚拟资料，未连接微信云端。':'下拉刷新可查看家人的最新记录。'}}</view>
   <view class="panel" bindtap="profile"><view class="line"><text class="grow em">{{s.baby.name}}</text><text class="link">宝宝档案  ›</text></view></view>
+  <view class="panel" bindtap="growth"><view class="line"><text class="grow">纪念册与报告</text><text class="link">成长与交接  ›</text></view></view>
   <view class="section">{{demo?'切换演示身份':'家庭成员'}}</view>
   <view class="panel">
    <view class="line" wx:for="{{members}}" wx:key="id">

@@ -14,6 +14,7 @@ Page({
   async change(e){
     const target=e.currentTarget.dataset.id
     if(this.data.demo){
+      require('../../utils/wechat').closePlayer()
       if(await this.action('switch',{target}))wx.switchTab({url:'/pages/home/index'})
       return
     }

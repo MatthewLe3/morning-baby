@@ -8,4 +8,5 @@ project.private.config.json
 .DS_Store
 cloudfunctions/family/age.js
 cloudfunctions/family/model.js
+cloudfunctions/family/space.js
 dist/

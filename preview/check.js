@@ -10,7 +10,7 @@ async function main(){
    page.setDefaultTimeout(5500)
    page.on('pageerror',e=>errors.push(e.message))
    page.on('console',e=>{if(e.type()==='error')errors.push(e.text())})
-   const go=key=>page.locator('nav [data-act="'+key+'"]').click()
+   const go=key=>key==='profile'?page.locator('.hero').click():page.locator('nav [data-act="'+key+'"]').click()
    const shot=key=>page.screenshot({path:'docs/'+key+'.png'})
    await page.goto(file)
    await page.waitForSelector('main.ready')
@@ -42,7 +42,6 @@ async function main(){
    assert.equal(await page.locator('.record').count(),7)
    console.log('PASS: six actions, reload and withdrawal')
    await go('family')
-   await shot('family')
    await page.locator('[data-kind=milk]').uncheck()
    await go('home')
    assert.equal(await page.locator('.tile').count(),5)
@@ -62,7 +61,7 @@ async function main(){
    await page.click('#add button.primary')
    await page.getByText('桌面测试').waitFor()
    await page.setViewportSize({width:320,height:600})
-   for(const p of ['home','family','profile']){
+   for(const p of ['home','profile','family']){
      await go(p)
      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
    }

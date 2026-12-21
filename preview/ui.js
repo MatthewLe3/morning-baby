@@ -1,5 +1,7 @@
 const store=require('./store'), {types,roles}=require('./model'), {ages}=require('./age')
 const app=document.querySelector('#app'),editor=document.querySelector('#editor')
+const io=browserIO()
+const feature=require('./hub')(io)
 const {home,family,profile,btn}=require('./views')({assets,types,roles,ages})
 let current='home',state,returnTo='home'
 function recalc(){
@@ -12,11 +14,17 @@ function recalc(){
   }catch{document.querySelector('#ages').textContent='请检查日期和提前天数'}
 }
 async function render(page=current){
+  const changed=page!==current
   state=await store.send()
   if(page!==current)window.scrollTo(0,0)
   current=page
   editor.innerHTML=''
-  app.innerHTML=({home,family,profile})[page](state,returnTo)
+  app.classList.toggle('large',!!state.space.prefs?.large)
+  if(['eat','play','music','growth'].includes(page)){
+    document.querySelector('.pop').hidden=true
+    if(changed)app.innerHTML=''
+    await feature.open(page,changed)
+  }else app.innerHTML=({home,family,profile})[page](state,returnTo)
   document.querySelector('main').classList.add('ready')
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.act===page))
   recalc()
@@ -31,13 +39,20 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.classList.contains('hero'))e.target.click()
 })
 document.addEventListener('click',async e=>{
+  const hubAction=e.target.closest('[data-hub]')
+  if(hubAction){
+    const top=hubAction.closest('.tabs')
+    await feature.hit(+hubAction.dataset.hub)
+    if(top)window.scrollTo(0,0)
+    return
+  }
   const el=e.target.closest('[data-act]')
   if(!el)return
   const [action,id]=el.dataset.act.split(':')
   if(action==='close'){editor.innerHTML='';return}
   if(action==='profile'&&current!=='profile')returnTo=current
-  if(['profile','home','family'].includes(action))return render(action)
-  if(action==='switch'){await store.send('switch',{target:id});return render('home')}
+  if(['profile','home','family','eat','play','music','growth'].includes(action))return render(action)
+  if(action==='switch'){io.player().reset();await store.send('switch',{target:id});return render('home')}
   if(action==='undo'&&confirm('撤回这条记录？')){
     const r=state.records[id]
     await store.send('undo',{id:r.id,author:r.author})
@@ -52,6 +67,7 @@ document.addEventListener('click',async e=>{
   }
 })
 document.addEventListener('submit',async e=>{
+  if(e.target.id!=='baby'&&e.target.id!=='add')return
   e.preventDefault()
   const f=e.target,d=Object.fromEntries(new FormData(f))
   const submit=f.querySelector('.primary')

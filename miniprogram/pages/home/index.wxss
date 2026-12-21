@@ -14,6 +14,8 @@
 .symbol{width:78rpx;height:78rpx;margin:0 auto 9rpx;border-radius:30rpx;display:flex;align-items:center;justify-content:center}
 .symbol image{width:48rpx;height:48rpx}
 .pressed{opacity:.72}
+.wrap .plan{margin-top:24rpx;padding:20rpx 26rpx}
+.quick{flex-wrap:wrap;gap:10rpx;margin-top:10rpx}
 .wrap .record{align-items:flex-start}
 .stamp{font-size:27rpx;color:#92512f;margin:4rpx 27rpx 0 0}
 .copy{font-size:28rpx;margin-top:7rpx;color:#745949;white-space:pre-wrap;word-break:break-all}

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
 <title>早安呀~ · 家庭照护演示</title>
 <style>
 /*style*/
@@ -49,6 +49,44 @@ fieldset{min-width:0}
 .switches input:checked:after{left:21px}
 .switches input:disabled{opacity:.65;cursor:default}
 :focus-visible{outline:3px solid #9b5825}
+.unit{background:#fffefd;border:1px solid #f0e2d4;border-radius:18px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
+.unit strong{font-size:1.08em;line-height:1.4}
+.unit p{font-size:.93em;margin:7px 0 0;white-space:pre-line;color:#725344}
+.unit.banner,.unit.player{background:linear-gradient(125deg,#ffebc7,#ffdda1);border:0}
+.unit.banner strong{font-size:1.28em}
+.unit.tabs,.unit.heading{background:transparent;padding:0;border:none}
+.unit.heading{margin-top:25px}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.actions button,dialog button{background:#fbefde;border-radius:13px;color:#7b401f;font-size:14px;padding:9px 12px;font-weight:550}
+.actions .solid,dialog .solid{background:#ad4822;color:#fff}
+.unit.tabs .actions{margin-top:0}
+.banner+.tabs .actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.banner+.tabs .actions button{padding:10px 4px}
+.unit.heading{display:flex;justify-content:space-between;align-items:center}
+.unit.heading p,.unit.heading .actions{margin:0}
+.unit.tabs button{padding:8px 11px}
+.unit.tabs .actions:has(:nth-child(7):last-child){display:grid;grid-template-columns:repeat(7,1fr)}
+.unit.tabs .actions:has(:nth-child(7):last-child) button{padding:9px 0}
+.unit.card .actions button{padding:9px 10px}
+.unit.card p{line-height:1.68}
+.unit.banner{position:relative;overflow:hidden}
+.unit.banner:after{content:"";position:absolute;right:-16px;bottom:-24px;width:96px;height:96px;border-radius:50%;background:#fff9ef6e;box-shadow:0 0 0 12px #fff9ef40;pointer-events:none}
+.unit.banner p{max-width:85%}
+.wrap .plan-actions{margin:6px 0}
+.wrap .plan-actions button{flex:1;padding:10px 0}
+.large,.large .actions button{font-size:19px}
+.pop{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);padding:12px 16px;background:#523c30;color:#fff;border-radius:15px;z-index:8;width:max-content;max-width:80vw}
+dialog{max-width:min(92vw,410px);width:100%;max-height:84dvh;border:0;background:#fffaf2;color:#48342a;padding:22px;border-radius:24px}
+dialog::backdrop{background:#44281260}
+dialog h2{margin:0 0 14px;font-size:21px}
+dialog input,dialog select,dialog textarea{display:block;width:100%;padding:12px;background:white;border:1px solid #ead9c6;border-radius:12px;font:inherit;margin-top:6px}
+dialog footer{display:flex;justify-content:flex-end;gap:12px;margin-top:18px}
+dialog img,dialog video,.photo{width:100%;max-height:55vh;object-fit:contain;border-radius:14px}
+.photo{max-height:192px;object-fit:cover}
+#now-playing output,#now-playing input{width:100%;display:block;margin:12px 0;accent-color:#b64a21}
+nav{z-index:2}
+nav button{font-size:15px}
+.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 </style>
 <main>
 <header>早安呀~</header>
@@ -57,7 +95,7 @@ fieldset{min-width:0}
   <div class="alert">静态样例 · 可展开下方页面查看。请用浏览器打开本地 HTML 文件进行操作。</div>
   <!--sample-->
 </div>
-<nav aria-label="主菜单"><button data-act="home">今日</button><button data-act="profile">宝宝档案</button><button data-act="family">家庭</button></nav>
+<nav aria-label="主菜单"><button data-act="home">今日</button><button data-act="eat">吃饭</button><button data-act="play">陪伴</button><button data-act="music">音乐</button><button data-act="family">家庭</button></nav>
 </main>
 <div id="editor"></div>
 <script>
@@ -81,7 +119,7 @@ const wx={
         const raw=localStorage.getItem(key)
         if(!raw)return null
         const data=JSON.parse(raw)
-        if(!data?.family?.members?.some(m=>m.id===data.id)||!data.days)throw Error()
+        if(key==='morning.demo.v1'&&(!data?.family?.members?.some(m=>m.id===data.id)||!data.days))throw Error()
         return data
       }catch{fallback()}
     }
