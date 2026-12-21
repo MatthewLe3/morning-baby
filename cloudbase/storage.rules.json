@@ -1,0 +1,4 @@
+{
+  "read": false,
+  "write": "auth != null && auth.openid != null && resource.openid == auth.openid && /^morning\\/[a-f0-9]{24}\\/[a-f0-9]{24}\\.[a-z0-9]{1,8}$/.test(resource.path)"
+}

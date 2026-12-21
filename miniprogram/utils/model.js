@@ -10,10 +10,20 @@ const types = [
 ].map(([id,label,hint,color])=>({id,label,hint,color}))
 function day(time=Date.now()) {return new Date(time+28800000).toISOString().slice(0,10)}
 function clock(time) {return new Date(time+28800000).toISOString().slice(11,16)}
-function check(ok,msg) { if (!ok) throw new Error(msg) }
+function check(ok,msg) {
+  if (!ok) {
+    const error = new Error(msg)
+    // 业务校验错误可原样提示；未标记的异常由云函数统一脱敏。
+    error.expose = true
+    throw error
+  }
+}
 function clean(v,max,optional=false) {
-  check(typeof v==='string' && v.trim().length<=max && (optional||v.trim()),'请检查填写内容和长度')
-  return v.trim()
+  if(v==null&&optional)return ''
+  check(typeof v==='string','请检查填写内容和长度')
+  const text=v.trim()
+  check(text.length<=max&&(optional||text),'请检查填写内容和长度')
+  return text
 }
 function create(id,name) {
   return {baby:{name:'小宝',birthday:'',earlyDays:0,note:''},version:0,
@@ -29,7 +39,7 @@ function update(f,records,uid,cmd,now=Date.now()) {
   const admin=who.role==='admin'
   check(admin||who.role==='carer','当前为只读成员')
   if (cmd.op==='add') {
-    check(/^[a-z0-9-]{8,60}$/.test(cmd.id)&&typeof cmd.id==='string','请重试')
+    check(typeof cmd.id==='string'&&/^[a-z0-9-]{8,60}$/.test(cmd.id),'请重试')
     if(records.some(r=>r.id===cmd.id&&r.author===uid))return
     check(types.some(t=>t.id===cmd.kind)&&f.enabled.includes(cmd.kind),'这类记录已关闭')
     let value=clean(cmd.value,140)
@@ -42,7 +52,8 @@ function update(f,records,uid,cmd,now=Date.now()) {
     return
   }
   if (cmd.op==='undo') {
-    const r=records.find(r=>r.id===cmd.id&&r.author===cmd.author)
+    check(typeof cmd.id==='string','请重试')
+    const r=records.find(x=>x.id===cmd.id&&(cmd.author?x.author===cmd.author:admin))
     check(r&&(admin||r.author===uid),'只能撤回自己的记录')
     r.hidden=true
     return
@@ -50,19 +61,22 @@ function update(f,records,uid,cmd,now=Date.now()) {
   check(admin,'仅管理员可操作')
   check(cmd.version===f.version,'家庭信息有更新，请刷新后再试')
   if(cmd.op==='baby'){
+    check(cmd.baby&&typeof cmd.baby==='object'&&!Array.isArray(cmd.baby),'请检查填写内容和长度')
     const {name,birthday,earlyDays,note}=cmd.baby
     ages(birthday,earlyDays,day(now))
     f.baby={name:clean(name,20),birthday,earlyDays,note:clean(note,300,true)}
   }else if(cmd.op==='toggle'){
+    check(typeof cmd.on==='boolean','参数无效')
     check(types.some(t=>t.id===cmd.kind),'找不到该入口')
     f.enabled=f.enabled.filter(k=>k!==cmd.kind)
-    if(cmd.on===true) f.enabled.push(cmd.kind)
+    if(cmd.on) f.enabled.push(cmd.kind)
   }else if(cmd.op==='manage'){
+    check(typeof cmd.target==='string'&&cmd.target,'角色无效')
     const target=member(f,cmd.target)
     check(target.role!=='admin'&&['carer','viewer','remove'].includes(cmd.role),'角色无效')
     if(cmd.role==='remove') f.members=f.members.filter(m=>m!==target)
     else target.role=cmd.role
-  }else throw new Error('未知操作')
+  }else check(false,'未知操作')
   f.version++
 }
 function view(f,records,id,now=Date.now()){

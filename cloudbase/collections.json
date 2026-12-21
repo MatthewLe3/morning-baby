@@ -1,0 +1,22 @@
+[
+  {
+    "name": "morning_users",
+    "description": "微信身份与所属家庭、家庭内成员标识"
+  },
+  {
+    "name": "morning_families",
+    "description": "家庭档案、成员、待审批申请、入口偏好与宝宝空间"
+  },
+  {
+    "name": "morning_invites",
+    "description": "一次性家庭邀请码及到期时间"
+  },
+  {
+    "name": "morning_days",
+    "description": "按家庭、宝宝与北京时间日期分组的记录和跨天摘要"
+  },
+  {
+    "name": "morning_assets",
+    "description": "媒体上传预约与核验许可"
+  }
+]

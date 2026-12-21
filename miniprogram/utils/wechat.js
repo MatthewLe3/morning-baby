@@ -18,6 +18,21 @@ function audio(){
  }
 }
 function closePlayer(){if(shared)shared.reset()}
+function readBinary(path){
+ return new Promise((resolve,reject)=>{
+   wx.getFileSystemManager().readFile({filePath:path,success:r=>resolve(r&&r.data),fail:()=>reject(Error('读取文件失败'))})
+ })
+}
+function putBinary(url,path,contentType){
+ return readBinary(path).then(data=>{
+   if(!data)throw Error('读取文件失败')
+   return new Promise((resolve,reject)=>{
+     wx.request({url,method:'PUT',data,header:{'content-type':contentType||'application/octet-stream'},timeout:120000,
+       success:r=>r&&r.statusCode>=200&&r.statusCode<300?resolve(r):reject(Error('upload status')),
+       fail:()=>reject(Error('upload fail'))})
+   })
+ })
+}
 const fmt=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0')
 function progress(page){
  if(!shared)return
@@ -72,16 +87,18 @@ function ioFor(page){
      if(store.demo){
        const saved=await call(fs.saveFile.bind(fs),{tempFilePath:f.path})
        ref=saved.savedFilePath
-     }else{
-       const ext=(f.path.match(/\.([a-z0-9]+)$/i)||[])[1]||'bin'
-       const child=store.getState().child
-       const plan=await wx.cloud.callFunction({name:'family',data:{op:'reserve',type:f.type,ext,child}})
-       check(plan.result.ok,'无法取得上传许可')
-       const result=await wx.cloud.uploadFile({cloudPath:plan.result.data.path,filePath:f.path})
-       ref=result.fileID
-       const verified=await wx.cloud.callFunction({name:'family',data:{op:'verify',ref,child}})
-       check(verified.result.ok&&verified.result.data.size===f.size,'上传文件校验失败')
-     }
+    }else{
+      const ext=(f.path.match(/\.([a-z0-9]+)$/i)||[])[1]||'bin'
+      const child=store.getState().child
+      check(child,'请先刷新页面后重试')
+      const plan=await store.callCloud('reserve',{type:f.type,ext,child})
+      check(plan&&typeof plan.uploadUrl==='string'&&plan.uploadUrl&&typeof plan.ref==='string'&&plan.ref,'无法取得上传许可')
+      try{await putBinary(plan.uploadUrl,f.path,plan.mime)}
+      catch(e){console.warn('upload',e&&e.message);throw Error('文件上传失败，请检查网络后重试')}
+      ref=plan.ref
+      const verified=await store.callCloud('verify',{ref,child})
+      check(verified&&verified.size===f.size,'上传文件校验失败')
+    }
      return {type:f.type,size:f.size,ref}
    },
    async url(asset){
@@ -94,9 +111,9 @@ function ioFor(page){
        check(typeof asset.ref==='string'&&/^(wxfile:\/\/|https?:\/\/(usr|store)\/)/.test(asset.ref),'原件暂不可用')
        return asset.ref
      }
-     const result=await wx.cloud.callFunction({name:'family',data:{op:'mediaUrl',ref:asset.ref}})
-     check(result.result.ok,'无法读取媒体')
-     return result.result.data.url
+    const data=await store.callCloud('mediaUrl',{ref:asset.ref})
+    check(data&&typeof data.url==='string'&&data.url,'无法读取媒体')
+    return data.url
    },
    async show(asset){
      const src=await io.url(asset)

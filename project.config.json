@@ -32,5 +32,11 @@
     "ignore": [],
     "include": []
   },
-  "editorSetting": {}
+  "editorSetting": {
+    "tabIndent": "insertSpaces",
+    "tabSize": 2
+  },
+  "libVersion": "3.18.3",
+  "srcMiniprogramRoot": "miniprogram/",
+  "condition": {}
 }

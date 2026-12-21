@@ -34,12 +34,17 @@
 
 ## 微信云端联调准备
 
-当前默认离线。以下为联调步骤，尚未做云端和真机验证。
+仓库默认使用游客 AppID，为离线演示；使用真实 AppID 时自动走云函数，云端失败会明确提示，不回退演示数据。以下为联调步骤；模拟器与单账号云端实测已通过，体验版双账号真机验收待完成。
 
 1. 在本机配置开发者工具中的个人小程序 AppID 和自己的微信云开发环境。真实账号配置不进入仓库。
-2. 创建 morning_users、morning_families、morning_invites、morning_days、morning_assets 五个集合，关闭客户端直读直写，仅通过云函数操作。云存储应为私有，上传限定到授权路径，禁止客户端公开读、覆盖或删除已上传文件。先用测试资料按 [CloudBase 存储安全规则](https://docs.cloudbase.net/storage/security-rules) 验证权限。
-3. 在项目根目录执行 `node prepare-cloud.js`，上传部署 family 云函数并在云端安装依赖。将 miniprogram/utils/store.js 中 ENV 的空字符串在本机替换成对应环境 ID，不提交本地改动。
-4. 先用虚拟资料验证授权、申请、审批、记录与撤权。微信公众平台仅添加家人为体验成员，使用体验版，不提交正式发布。确认环境计费和额度后再存真实资料。
+2. 目标环境为 PostgreSQL 模式（`pgdoc` 文档库 + PG 存储桶）与云函数 V2，仅支持 `Nodejs24.11`。`cloudbase/` 下的集合、索引与规则文件以及 `cloudbase/init.js` 仅适用于传统文档型环境：`node cloudbase/init.js --plan` 可离线预览并会提示 PG 不适用；正式执行会先读取环境信息，检测到 PostgreSQL 模式立即中止，不写任何集合、索引、权限或存储。PG 模式需在腾讯云侧云开发控制台（微信开发者工具云开发控制台暂不支持 PG 环境）完成：
+   - 创建 PG Document 集合 `morning_users`、`morning_families`、`morning_invites`、`morning_days`、`morning_assets`，按 `cloudbase/indexes.json` 的字段建立索引，集合权限设为最严格的“无权限”（仅云函数服务端访问；PG Document 仅支持集合级基础权限，不支持安全规则）。
+   - 创建 PG 存储桶 `morning-media`（环境不会自动创建），保持私有（`public=false`）且无需开放客户端 storage RLS；媒体上传由云函数按成员与上传许可签发单路径短期上传地址，客户端不直读写存储桶；云函数通过环境注入的 API Key（service_role）访问。具体参考步骤见 [数据与验收](docs/数据与验收.md)。
+   - 当前状态（2026-12-21）：5 个 PG Document 集合及等价索引已创建，集合权限均为 `ADMINONLY`（无权限，仅云函数/管理端可访问），当前五个集合文档数均为 0；私有存储桶 `morning-media` 已创建（`public=false`，单文件上限 20 MB），storage RLS 策略 0 条，当前对象数为 0；`family` 已开启 API Key 设置并注入非空 `CLOUDBASE_APIKEY`（不回显密钥），使用 `wx-server-sdk 5.0.1-beta.2` 兼容 PG 模式；已通过本地自动化双身份回归与单账号真实微信云端验证（创建家庭与宝宝、记录写入与冷启动读回、邀请生成与自邀拒绝、私有媒体签名上传/核验/读取、页面渲染），验证用临时数据已按精确标识全部清理，清理后真实上下文冷启动 `op:read` 返回 `status=new`。
+3. 在项目根目录执行 `node prepare-cloud.js`，按 `cloudbaserc.json` 上传部署 `family` 云函数并在云端安装依赖。`miniprogram/utils/store.js` 已配置环境 ID `morning-baby-d2gxs9pun5e0db88b`。`cloudfunctions/family` 使用 `wx-server-sdk 5.0.1-beta.2`（内嵌 `@cloudbase/node-sdk 4.2.2`）兼容 PG 模式；V2 不再自动下发临时密钥，需在函数配置中开启“API Key 设置”以注入 `CLOUDBASE_APIKEY`（当前已开启）；若关闭则数据库和存储访问会失败并提示重试。
+4. 媒体上传采用云函数签发的单路径短期上传地址：`reserve` 校验成员角色、当前宝宝与扩展名白名单后写入上传许可，并由云函数使用服务端 `CLOUDBASE_APIKEY` 向 PG 存储申请约 60 秒有效的签名上传 URL（只对应 `morning/<家庭>/<随机名>.<扩展名>` 单个对象，密钥不下发）；小程序用 `wx.request` PUT 上传后调用 `verify`，云函数通过 PG 存储签名下载接口读取对象并校验大小与许可，再由 `saveSpace` 绑定到宝宝空间。读取通过 `mediaUrl` 校验当前家庭空间引用后由云函数签发 300 秒临时链接；移出媒体会撤销对应上传许可，移出成员后拒绝访问。私有桶 `morning-media` 保持 `public=false`，storage RLS 仍为 0 条，客户端无直读写权限。上传签名地址与临时下载地址均使用同一主机 `https://morning-baby-d2gxs9pun5e0db88b.api.tcloudbasegateway.com`：已配置 **request 合法域名**，已实测 `wx.request` PUT 上传、GET 读取、页面 `<image>` 渲染与 `wx.previewMedia` 均正常；`wx.downloadFile` 仍需同主机的 **downloadFile 合法域名**（当前流程未使用，不阻塞；如后续使用再补充），无需 uploadFile 合法域名。原生 `wx.cloud.uploadFile` 在当前 0 条 RLS 下被拒绝（`-501000`），`wx.cloud.getTempFileURL`/`downloadFile` 对 PG 私有桶不可用，因此保持签名直传方案，不新增通用转发或降低安全性。
+5. 双账号闭环：A 在「家庭」页点「生成一次性邀请码」，可点「复制邀请码」或「分享给家人」；B 用另一个微信身份进入「家庭」页填写称呼和 16 位邀请码后点「申请加入」，等待管理员确认（可点「更新状态」、下拉刷新或「撤销申请」）；A 在「家庭 → 待审批申请」点「审核」选择设为照护成员/只读成员/拒绝申请；B 刷新后进入同一家庭，双方看到同一宝宝与记录。被拒绝或被移出会显示对应提示；已加入家庭或自己尝试加入会被服务端拒绝。邀请码 15 分钟有效、仅可使用一次。
+6. 先用虚拟资料验证授权、申请、审批、记录与撤权。微信公众平台仅添加家人为体验成员，使用体验版，不提交正式发布。确认环境计费和额度后再存真实资料。
 
 云函数授权后短时签发文件链接。已签发的链接与用户已下载的内容不能即时收回。媒体核验涉及服务端读取文件，请评估流量和函数资源。视频按有效记录计算，每个文件最高 20 MB，全家累计最高 500 MB，设备实际可用空间可能更少。大文件上传失败、孤立文件清理和真实多端权限在启用家庭云环境前仍需验收。
 

@@ -95,7 +95,7 @@ test('云端只对本家庭已校验的媒体发放访问许可，移除成员�
   const f=await req('a','manage',{target,version:a.version,role:'viewer'})
   await assert.rejects(req('b','reserve',{type:'image',ext:'png',child:'first'}))
   const {path}=await req('a','reserve',{type:'image',ext:'png',child:'first'})
-  const ref='cloud://demo.bucket/'+path
+  const ref='cloud://demo.morning-media/'+path
   const cmd={version:f.version,child:'first',key:'media',value:[{type:'image',size:55,ref}]}
   await assert.rejects(req('a','saveSpace',cmd))
   await req('a','verify',{ref})

@@ -1,0 +1,14 @@
+{
+  "envId": "{{env.TCB_ENV_ID}}",
+  "functionRoot": "cloudfunctions",
+  "functions": [
+    {
+      "name": "family",
+      "runtime": "Nodejs24.11",
+      "handler": "index.main",
+      "timeout": 20,
+      "memorySize": 1024,
+      "installDependency": true
+    }
+  ]
+}

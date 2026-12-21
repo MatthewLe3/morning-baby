@@ -5,6 +5,7 @@ function ensure(f){
     f.children=[{id:'first',baby:f.baby,space:{}}]
     f.selected={}
   }
+  if(!f.selected||typeof f.selected!=='object')f.selected={}
 }
 function child(f,id){
   ensure(f)
@@ -37,19 +38,89 @@ function safe(obj,depth=0){
     }
   }
 }
+const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v)
+const isStrArr=v=>Array.isArray(v)&&v.every(x=>typeof x==='string')
+const isAsset=(v,type)=>isObj(v)&&v.type===type&&typeof v.ref==='string'&&v.ref.length>0&&v.ref.length<=500&&Number.isSafeInteger(v.size)&&v.size>=0&&v.size<=20*1048576
+function validateMedia(v){
+  check(Array.isArray(v)&&v.every(m=>isObj(m)&&['video','image'].includes(m.type)&&Number.isSafeInteger(m.size)&&m.size>=0&&m.size<=20*1048576&&typeof m.ref==='string'&&m.ref.length>0&&m.ref.length<=500),'单个文件上限为20MB')
+  return v
+}
+function validateMusic(v){
+  check(isObj(v)&&Array.isArray(v.items)&&isStrArr(v.lists)&&isStrArr(v.fav),'无效资料')
+  check(v.lists.length<=100&&v.fav.length<=500,'无效资料')
+  check(v.items.length<=500,'无效资料')
+  for(const item of v.items){
+    check(isObj(item)&&typeof item.id==='string'&&item.id&&typeof item.title==='string'&&typeof item.ref==='string'&&item.ref&&item.type==='audio'&&['zh','en'].includes(item.lang)&&isStrArr(item.tags),'无效资料')
+    if(item.sample===undefined)check(Number.isSafeInteger(item.size)&&item.size>0&&item.size<=20*1048576,'单个文件上限为20MB')
+    if(item.cover!==undefined)check(isAsset(item.cover,'image'),'无效资料')
+  }
+}
+function validateCare(v){
+  check(isObj(v),'无效资料')
+  for(const k of ['done','liked','owned','custom','hidden'])check(Array.isArray(v[k])&&v[k].every(isObj),'无效资料')
+  check(isObj(v.notes)&&isObj(v.skills)&&isObj(v.swaps),'无效资料')
+  check(Number.isInteger(v.count)&&v.count>=1&&v.count<=5&&['zh','en'].includes(v.lang),'无效资料')
+  for(const note of Object.values(v.notes)){
+    check(isObj(note),'无效资料')
+    if(note.photo!==undefined)check(isAsset(note.photo,'image'),'无效资料')
+  }
+}
+function validateTasks(v){
+  check(Array.isArray(v)&&v.every(t=>isObj(t)&&typeof t.title==='string'&&t.title.trim()&&t.title.length<=200),'无效资料')
+  check(v.length<=300,'无效资料')
+  for(const t of v){
+    if(t.seen!==undefined)check(isStrArr(t.seen),'无效资料')
+    if(t.done!==undefined&&typeof t.done!=='string')check(false,'无效资料')
+  }
+}
+function validateLogs(v){
+  check(Array.isArray(v)&&v.length<=1000&&v.every(x=>isObj(x)&&typeof x.kind==='string'&&typeof x.text==='string'&&x.text.length<=1000),'无效资料')
+}
+function validatePrefs(v){
+  check(isObj(v),'无效资料')
+  if(v.large!==undefined)check(typeof v.large==='boolean','无效资料')
+  if(v.keepCorrected!==undefined)check(typeof v.keepCorrected==='boolean','无效资料')
+  if(v.cap!==undefined)check(Number.isInteger(v.cap)&&v.cap>=1&&v.cap<=500,'无效资料')
+  if(v.hide!==undefined)check(isStrArr(v.hide)&&v.hide.length<=100,'无效资料')
+}
+function validateFood(v){
+  check(isObj(v),'无效资料')
+  check(typeof v.ready==='boolean'&&Number.isInteger(v.texture)&&v.texture>=0&&v.texture<=2,'无效资料')
+  check(isObj(v.tried)&&Object.values(v.tried).every(x=>typeof x==='string'),'无效资料')
+  check(Array.isArray(v.custom)&&v.custom.every(isObj)&&v.custom.length<=100,'无效资料')
+  check(isStrArr(v.favorites)&&isStrArr(v.locked)&&isStrArr(v.bought)&&isStrArr(v.extra),'无效资料')
+  check(isObj(v.plan)&&Object.values(v.plan).every(x=>typeof x==='string'),'无效资料')
+  check(isObj(v.stock)&&Array.isArray(v.history)&&v.history.every(isObj),'无效资料')
+  check(Number.isInteger(v.mode)&&v.mode>=0&&v.mode<=2&&Number.isInteger(v.count)&&v.count>=1&&v.count<=5,'无效资料')
+  check(typeof v.limit==='number'&&v.limit>0&&v.limit<=300&&typeof v.prefer==='string'&&typeof v.avoid==='string','无效资料')
+}
+function validateSpaceValue(key,v,c,f){
+  if(key==='media'){
+    validateMedia(v)
+    check(v.filter(m=>m.type==='video').reduce((a,m)=>a+m.size,0)<=((c.space.prefs||{}).cap||500)*1048576,'宝宝视频空间已满')
+    const size=f.children.reduce((n,k)=>n+(k===c?v:k.space.media||[]).filter(m=>m.type==='video').reduce((a,m)=>a+m.size,0),0)
+    check(size<=500*1048576,'视频空间已满')
+  }else if(key==='music')validateMusic(v)
+  else if(key==='care')validateCare(v)
+  else if(key==='tasks')validateTasks(v)
+  else if(key==='logs')validateLogs(v)
+  else if(key==='prefs')validatePrefs(v)
+  else if(key==='food')validateFood(v)
+}
 function change(f,id,cmd,date){
   const who=f.members.find(m=>m.id===id)
   const c=child(f,id)
-  check(who&&cmd.version===f.version&&cmd.child===c.id,'家庭资料已变化，请刷新')
+  check(cmd&&typeof cmd==='object'&&who&&cmd.version===f.version&&cmd.child===c.id,'家庭资料已变化，请刷新')
   if(cmd.op==='selectChild'){
     check(f.children.some(x=>x.id===cmd.target),'未找到宝宝')
     f.selected[id]=cmd.target
   }else if(cmd.op==='newChild'){
     check(who.role==='admin'&&f.children.length<8,'仅管理员可新增，最多八位宝宝')
+    check(cmd.baby&&isObj(cmd.baby),'请检查填写内容和长度')
     const {birthday,earlyDays,name}=cmd.baby
     ages(birthday,earlyDays,date)
     const next='kid'+f.children.length
-    f.children.push({id:next,baby:{birthday,earlyDays,name:clean(name,20),note:''},space:{}})
+    f.children.push({id:next,baby:{birthday,earlyDays,name:clean(name,20),note:clean(cmd.baby.note,300,true)},space:{}})
     f.selected[id]=next
   }else{
     check(who.role!=='viewer','仅供查看')
@@ -59,12 +130,7 @@ function change(f,id,cmd,date){
     check(v&&typeof v==='object','无效资料')
     safe(v)
     if(cmd.key==='prefs'||cmd.key==='food')check(who.role==='admin','仅管理员可修改家庭设置或食谱')
-    if(cmd.key==='media'){
-      check(Array.isArray(v)&&v.every(m=>['video','image'].includes(m.type)&&Number.isSafeInteger(m.size)&&m.size>=0&&m.size<=20*1048576),'单个文件上限为20MB')
-      check(v.filter(m=>m.type==='video').reduce((a,m)=>a+m.size,0)<=((c.space.prefs||{}).cap||500)*1048576,'宝宝视频空间已满')
-      const size=f.children.reduce((n,k)=>n+(k===c?v:k.space.media||[]).filter(m=>m.type==='video').reduce((a,m)=>a+m.size,0),0)
-      check(size<=500*1048576,'视频空间已满')
-    }
+    validateSpaceValue(cmd.key,v,c,f)
     c.space[cmd.key]=v
     check(JSON.stringify(f.children).length<235000,'资料较多，请先导出备份并整理')
   }

@@ -15,14 +15,21 @@ function utcDate(year, monthIndex, day) {
   return date;
 }
 
+function fail(ErrorType, message) {
+  const error = new ErrorType(message);
+  // 标记为可向用户展示的校验错误；云函数据此区分业务提示与内部异常。
+  error.expose = true;
+  return error;
+}
+
 function parseDate(value, label) {
   if (typeof value !== 'string') {
-    throw new TypeError(`${label} 必须是 YYYY-MM-DD 格式的字符串`);
+    throw fail(TypeError, `${label} 必须是 YYYY-MM-DD 格式的字符串`);
   }
 
   const match = DATE_PATTERN.exec(value);
   if (!match) {
-    throw new RangeError(`${label} 必须是 YYYY-MM-DD 格式的有效日期`);
+    throw fail(RangeError, `${label} 必须是 YYYY-MM-DD 格式的有效日期`);
   }
 
   const year = Number(match[1]);
@@ -35,7 +42,7 @@ function parseDate(value, label) {
     date.getUTCMonth() !== month - 1 ||
     date.getUTCDate() !== day
   ) {
-    throw new RangeError(`${label} 不是有效的公历日期`);
+    throw fail(RangeError, `${label} 不是有效的公历日期`);
   }
 
   return date;
@@ -94,11 +101,11 @@ function ages(birthday, earlyDays, today) {
     earlyDays < 0 ||
     earlyDays > MAX_EARLY_DAYS
   ) {
-    throw new RangeError('提前天数必须是 0–180 的整数');
+    throw fail(RangeError, '提前天数必须是 0–180 的整数');
   }
 
   if (current.getTime() < birth.getTime()) {
-    throw new RangeError('今天日期不能早于出生日期');
+    throw fail(RangeError, '今天日期不能早于出生日期');
   }
 
   const actual = calendarDuration(birth, current);

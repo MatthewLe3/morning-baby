@@ -1,0 +1,22 @@
+{
+  "morning_users": {
+    "read": false,
+    "write": false
+  },
+  "morning_families": {
+    "read": false,
+    "write": false
+  },
+  "morning_invites": {
+    "read": false,
+    "write": false
+  },
+  "morning_days": {
+    "read": false,
+    "write": false
+  },
+  "morning_assets": {
+    "read": false,
+    "write": false
+  }
+}

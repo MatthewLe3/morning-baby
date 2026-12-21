@@ -69,41 +69,60 @@ function local(cmd) {
     .reduce((a,k)=>a.concat(data.days[k].filter(r=>!r.hidden)),[])
   return space.snapshot(data.family,data.id,result)
 }
+function callFailure(e){
+  const text=(e&&(e.errMsg||e.message))||''
+  return /FUNCTIONS_NOT_FOUND|-505005|FunctionName parameter could not be found/i.test(text)?
+    '家庭服务正在准备中，请稍后重试':'暂时无法连接家庭服务，请检查网络后重试'
+}
+async function request(data){
+  if(typeof wx==='undefined'||!wx.cloud){
+    throw new Error('当前微信版本不支持云服务，请升级微信后重试')
+  }
+  try{init()}
+  catch(e){throw new Error('云服务初始化失败，请稍后重试')}
+  let res
+  try{
+    res=await wx.cloud.callFunction({name:'family',data})
+  }catch(e){
+    console.warn('family',e&&e.errCode)
+    throw new Error(callFailure(e))
+  }
+  if(!res||!res.result||!res.result.ok){
+    throw new Error((res&&res.result&&res.result.message)||'连接失败，请刷新')
+  }
+  if(!res.result.data||typeof res.result.data!=='object'){
+    throw new Error('家庭服务返回异常，请稍后重试')
+  }
+  return res.result.data
+}
 let queue=Promise.resolve()
 function send(op='read',data={}){
   const cmd={version:state.version,child:state.child,...data,op}
   const work=async()=>{
-    if(demo)state=local(cmd)
-    else {
-      if(!wx.cloud){
-        state={status:'error'}
-        throw new Error('当前微信版本不支持云服务，请升级微信后重试')
-      }
-      try{init()}
-      catch(e){state={status:'error'};throw new Error('云服务初始化失败，请稍后重试')}
-      let res
-      try{
-        res=await wx.cloud.callFunction({name:'family',data:cmd})
-      }catch(e){
-        state={status:'error'}
-        console.warn('family',e&&e.errCode)
-        const text=(e&&(e.errMsg||e.message))||''
-        throw new Error(/FUNCTIONS_NOT_FOUND|-505005|FunctionName parameter could not be found/i.test(text)?
-          '家庭服务正在准备中，请稍后重试':'暂时无法连接家庭服务，请检查网络后重试')
-      }
-      if(!res||!res.result||!res.result.ok){
-        state={status:'error'}
-        throw new Error((res&&res.result&&res.result.message)||'连接失败，请刷新')
-      }
-      state=res.result.data
+    if(demo){
+      state=local(cmd)
+      return state
     }
-    return state
+    try{
+      const next=await request(cmd)
+      if(typeof next.status!=='string')throw new Error('家庭服务返回异常，请稍后重试')
+      state=next
+      return state
+    }catch(e){
+      state={status:'error'}
+      throw e
+    }
   }
   const next=queue.then(work)
   queue=next.catch(()=>{})
   return next
 }
+// 供媒体上传/读取等非家庭快照操作使用：复用同一初始化与错误映射，不改写页面状态。
+async function callCloud(op,data={}){
+  if(demo)throw new Error('演示模式不连接云端')
+  return request({...data,op})
+}
 function getState(){return state}
 function add(kind,value,id){return send('add',{kind,value,id})}
 function saveBaby(baby){return send('baby',{baby})}
-module.exports={init,getState,send,saveBaby,add,demo,today}
+module.exports={init,getState,send,callCloud,saveBaby,add,demo,today}

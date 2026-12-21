@@ -1,0 +1,66 @@
+{
+  "morning_users": [
+    {
+      "IndexName": "idx_users_family",
+      "MgoKeySchema": {
+        "MgoIsUnique": false,
+        "MgoIndexKeys": [
+          {
+            "Name": "payload.family",
+            "Direction": "1"
+          }
+        ]
+      }
+    }
+  ],
+  "morning_families": [],
+  "morning_invites": [
+    {
+      "IndexName": "idx_invites_family_expires",
+      "MgoKeySchema": {
+        "MgoIsUnique": false,
+        "MgoIndexKeys": [
+          {
+            "Name": "payload.family",
+            "Direction": "1"
+          },
+          {
+            "Name": "payload.expires",
+            "Direction": "1"
+          }
+        ]
+      }
+    }
+  ],
+  "morning_days": [],
+  "morning_assets": [
+    {
+      "IndexName": "idx_assets_family_child",
+      "MgoKeySchema": {
+        "MgoIsUnique": false,
+        "MgoIndexKeys": [
+          {
+            "Name": "payload.family",
+            "Direction": "1"
+          },
+          {
+            "Name": "payload.child",
+            "Direction": "1"
+          }
+        ]
+      }
+    },
+    {
+      "IndexName": "idx_assets_expires",
+      "MgoKeySchema": {
+        "MgoIsUnique": false,
+        "MgoIndexKeys": [
+          {
+            "Name": "payload.expires",
+            "Direction": "1"
+          }
+        ]
+      }
+    }
+  ]
+}

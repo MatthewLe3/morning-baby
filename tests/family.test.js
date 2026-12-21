@@ -41,7 +41,7 @@ test('申请与审批分离，邀请码一次有效，不能伪造角色',async(
   const a=await request('one',{op:'read'})
   assert.equal(a.records[0].value,'90 ml')
   await manage('remove')
-  assert.deepEqual(await request('two',{op:'read'}),{status:'new'})
+  assert.deepEqual(await request('two',{op:'read'}),{status:'new',notice:'removed'})
   await assert.rejects(request('two',add))
 })
 test('过期邀请不能加入，不同家庭数据隔离',async()=>{

@@ -96,7 +96,7 @@ function growth(h){
  }else{
    row('切换宝宝','每位宝宝有独立的档案、日程、记录和歌单。',s.children.map(x=>b(x.name,async()=>{
      io.player().reset()
-     await store.send('selectChild',{target:x.id});h.s=await store.send();q.tab=0
+     await store.send('selectChild',{target:x.id,history:true});h.s=await store.send('read',{history:true});q.tab=0
    },x.id===s.child)))
    if(admin){
      row('家庭设置','大字模式适用于吃饭、陪伴、音乐和成长页面。默认实际年龄满两岁后按实际月龄筛选，可按随访建议继续使用矫正月龄。',[
@@ -104,7 +104,7 @@ function growth(h){
          const a=await io.ask('新增宝宝',[['name','昵称',''],['birthday','出生日期',s.date,'date'],['earlyDays','提前天数','0','number']])
          if(!a)return
          io.player().reset()
-         h.s=await store.send('newChild',{baby:{...a,earlyDays:+a.earlyDays}});q.tab=0
+         h.s=await store.send('newChild',{baby:{...a,earlyDays:+a.earlyDays},history:true});q.tab=0
        }),b('长辈大字',()=>save('prefs',{...h.prefs,large:!h.prefs.large}),h.prefs.large),
        b('满两岁继续矫正',()=>save('prefs',{...h.prefs,keepCorrected:!h.prefs.keepCorrected}),h.prefs.keepCorrected),
        b('视频总额度',async()=>{
@@ -115,7 +115,7 @@ function growth(h){
        })])
      row('成长记录入口','高亮表示开启。隐藏不会删除历史。',categories.map(n=>b(n,()=>save('prefs',{...h.prefs,hide:h.toggle(h.prefs.hide||[],n)}),!(h.prefs.hide||[]).includes(n))))
      if(h.demo)row('本机备份','导出所有演示档案与记录，不包含媒体原件。备份含私人资料，请妥善保管。恢复只适用于本机演示。',[
-       b('导出备份',io.backup),b('恢复备份',async()=>{if(await io.confirm('将用选中的演示备份替换本机记录，继续吗？')){await io.restore();io.player().reset();h.s=await store.send()}})])
+       b('导出备份',io.backup),b('恢复备份',async()=>{if(await io.confirm('将用选中的演示备份替换本机记录，继续吗？')){await io.restore();io.player().reset();h.s=await store.send('read',{history:true})}})])
    }
  }
 }

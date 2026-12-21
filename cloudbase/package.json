@@ -1,0 +1,13 @@
+{
+  "name": "morning-baby-cloudbase",
+  "version": "1.0.0",
+  "private": true,
+  "description": "早安呀家庭小程序 CloudBase 初始化配置与幂等脚本",
+  "scripts": {
+    "plan": "node init.js --plan",
+    "init": "node init.js"
+  },
+  "dependencies": {
+    "@cloudbase/manager-node": "^5.10.9"
+  }
+}
