@@ -7,11 +7,11 @@
     <button class="primary" bindtap="family">前往家庭</button>
   </view>
   <block wx:else>
-    <view class="row"><text class="muted">{{dateLabel}}</text><text class="chip" bindtap="family">{{s.name}} · {{demo?'本机演示':'我的家庭'}}  ›</text></view>
+    <view class="row"><text class="muted">{{dateLabel}}</text><text class="chip" bindtap="family">{{s.name}} · {{demo?'切换演示身份':'我的家庭'}}  ›</text></view>
     <view class="hero" bindtap="profile" hover-class="pressed">
       <image class="scene" src="/assets/morning.svg" />
       <view class="info">
-        <view class="title">{{s.baby.name}}  ›</view>
+        <view class="name-row"><text class="title">{{s.baby.name}}</text><text class="profile-link">宝宝档案 ›</text></view>
         <block wx:if="{{age}}">
           <view class="small">矫正月龄</view>
           <view class="number">{{age.corrected}}</view>
@@ -21,7 +21,7 @@
       </view>
     </view>
     <view wx:if="{{s.baby.note}}" class="note" bindtap="profile"><text class="em">照护提醒　</text>{{s.baby.note}}</view>
-    <view class="section"><text>记一笔</text><text class="link" bindtap="family">{{s.role==='admin'?'调整入口':'查看身份'}}  ›</text></view>
+    <view class="section"><text>记一笔</text><text class="link" bindtap="family">{{s.role==='admin'?'记录开关':'查看身份'}}  ›</text></view>
     <view class="panel muted" wx:if="{{s.role==='viewer'}}">当前为只读成员，可查看家人的记录。</view>
     <view class="panel muted" wx:elif="{{!shortcuts.length}}" bindtap="family">快捷入口已隐藏，可在家庭页开启。</view>
     <view class="grid" wx:else>

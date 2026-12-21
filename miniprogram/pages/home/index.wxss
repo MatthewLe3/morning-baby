@@ -1,6 +1,8 @@
 .hero{position:relative;overflow:hidden;background:linear-gradient(112deg,#ffebc7,#ffdda1);border-radius:40rpx;margin-top:26rpx}
 .scene{position:absolute;bottom:0;right:0;width:315rpx;height:315rpx}
-.info{position:relative;padding:36rpx;min-height:239rpx;width:55%}
+.info{position:relative;padding:36rpx;min-height:239rpx;width:53%}
+.name-row{display:flex;align-items:center;white-space:nowrap}
+.profile-link{margin-left:12rpx;color:#843715;background:#fff9ed;border-radius:32rpx;font-size:26rpx;padding:6rpx 16rpx;flex:none}
 .info .title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .small{color:#86532f;font-size:25rpx;margin-top:25rpx}
 .number{font-size:43rpx;line-height:1.35;font-weight:700;margin:4rpx 0 10rpx}

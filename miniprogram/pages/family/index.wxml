@@ -32,7 +32,7 @@
     <view class="line" wx:for="{{s.pending}}" wx:key="id">{{item.name}}<text class="link" data-id="{{item.id}}" data-pending="{{true}}" bindtap="change">审核申请  ›</text></view>
    </view>
   </block>
-  <view class="section">快捷记录</view>
+  <view class="section">记录开关</view>
   <view class="panel">
     <view wx:for="{{options}}" wx:key="id" class="line">
       <text>{{item.label}}</text><switch checked="{{item.on}}" disabled="{{s.role!=='admin'||busy}}" color="#B64A21" data-id="{{item.id}}" bindchange="toggle"/>

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<title>早安呀~ · 家庭照护演示</title>
+<style>
+/*style*/
+*{box-sizing:border-box}
+:root{--unit:min(.133333vw,.57px)}
+body{margin:0;background:#f3ebde;color:#48342a;font:16px/1.55 system-ui,'Microsoft YaHei',sans-serif}
+main{max-width:428px;min-height:100dvh;margin:auto;background:#fff9ef;box-shadow:0 0 70px #78521c15;padding-bottom:74px}
+button,input,textarea{color:inherit;font:inherit;border:0}
+button{cursor:pointer;background:none;padding:0}
+button:hover{filter:brightness(.965)}
+header,nav{display:flex;align-items:center;justify-content:center;font-weight:650}
+header{padding:18px 0 4px;font-size:18px}
+nav{position:fixed;bottom:0;background:#fffcf7;border-top:1px solid #f1e4d4;width:min(428px,100vw);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:15px 0;color:#755648;font-size:16px}
+nav button.active{color:#a3411e}
+nav button.active:before{content:'';display:inline-block;border-radius:100%;width:7px;height:7px;margin:0 7px 3px 0;background:#e68c48}
+.hero,.note{cursor:pointer}
+.wrap .panel{margin:12px 0}
+.wrap .primary,.sheet .primary{padding:12px}
+.sheet{max-width:428px;margin:0 auto}
+.sheet textarea,.wrap textarea{min-height:110px}
+label{display:block;font-size:15px;margin-top:12px}
+label .box{display:block}
+input[type=checkbox]{accent-color:#b64a21;width:23px;height:23px}
+.agebox{border-radius:18px;background:#ffe8bd;padding:18px;margin:16px 0;font-weight:600}
+#editor:empty{display:none}
+.sheet{align-self:flex-end}
+.shade{justify-content:center}
+.alert{margin:12px 18px;padding:12px 16px;border-radius:14px;background:#ffe6bd;color:#754024;font-size:14px}
+.alert[hidden],main:not(.ready) nav{display:none}
+.sample summary{cursor:pointer;font-weight:650;padding:12px 0;color:#95411f}
+.sample+section{margin-top:12px}
+.sample .wrap{padding-bottom:18px}
+.sample #ages:empty{display:none}
+.wrap .name-row{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.profile-link{font-size:14px;color:#843715;background:#fff9ede8;border-radius:16px;padding:4px 10px;flex:none}
+.wrap .info{width:63%}
+.wrap .intro{font-size:15px}
+.wrap .profile-actions{display:flex;align-items:center;justify-content:space-between}
+fieldset{min-width:0}
+.wrap .switches input{appearance:none;position:relative;margin:0;width:46px;height:28px;background:#ddd5cb;border-radius:20px;cursor:pointer}
+.switches input:after{content:'';display:block;width:22px;height:22px;background:#fff;border-radius:50%;position:absolute;left:3px;top:3px}
+.switches input:checked{background:#b64a21}
+.switches input:checked:after{left:21px}
+.switches input:disabled{opacity:.65;cursor:default}
+:focus-visible{outline:3px solid #9b5825}
+</style>
+<main>
+<header>早安呀~</header>
+<div id="notice" class="alert" role="status" hidden></div>
+<div id="app" class="wrap">
+  <div class="alert">静态样例 · 可展开下方页面查看。请用浏览器打开本地 HTML 文件进行操作。</div>
+  <!--sample-->
+</div>
+<nav aria-label="主菜单"><button data-act="home">今日</button><button data-act="profile">宝宝档案</button><button data-act="family">家庭</button></nav>
+</main>
+<div id="editor"></div>
+<script>
+;(function(){
+const modules={},require=id=>modules[id]
+const notice=text=>{
+  const area=document.querySelector('#notice')
+  area.hidden=false
+  area.textContent=text
+}
+let temporary=false
+const memory=new Map()
+function fallback(){
+  temporary=true
+  notice('临时演示 · 本窗口无法保存本地资料，刷新后会恢复示例。')
+}
+const wx={
+  getStorageSync(key){
+    if(!temporary){
+      try{
+        const raw=localStorage.getItem(key)
+        if(!raw)return null
+        const data=JSON.parse(raw)
+        if(!data?.family?.members?.some(m=>m.id===data.id)||!data.days)throw Error()
+        return data
+      }catch{fallback()}
+    }
+    return memory.has(key)?JSON.parse(memory.get(key)):null
+  },
+  setStorageSync(key,data){
+    const raw=JSON.stringify(data)
+    memory.set(key,raw)
+    if(!temporary)try{localStorage.setItem(key,raw)}catch{fallback()}
+  }
+}
+/*code*/
+})()
+</script>
+</html>
