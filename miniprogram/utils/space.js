@@ -57,12 +57,24 @@ function validateMusic(v){
 }
 function validateCare(v){
   check(isObj(v),'无效资料')
-  for(const k of ['done','liked','owned','custom','hidden'])check(Array.isArray(v[k])&&v[k].every(isObj),'无效资料')
+  // done/custom 保存对象；liked/owned/hidden 保存条目 ID 字符串（修复此前字符串数组无法通过校验的问题）。
+  for(const k of ['done','custom'])check(Array.isArray(v[k])&&v[k].every(isObj),'无效资料')
+  for(const k of ['liked','owned','hidden'])check(isStrArr(v[k]),'无效资料')
   check(isObj(v.notes)&&isObj(v.skills)&&isObj(v.swaps),'无效资料')
   check(Number.isInteger(v.count)&&v.count>=1&&v.count<=5&&['zh','en'].includes(v.lang),'无效资料')
+  if(v.stash!==undefined)check(isStrArr(v.stash)&&v.stash.length<=200,'无效资料')
+  if(v.off!==undefined)check(isStrArr(v.off)&&v.off.every(x=>['game','book','toy','audio','outdoor'].includes(x)),'无效资料')
+  if(v.minutes!==undefined)check([5,10,20].includes(v.minutes),'无效资料')
   for(const note of Object.values(v.notes)){
     check(isObj(note),'无效资料')
     if(note.photo!==undefined)check(isAsset(note.photo,'image'),'无效资料')
+    if(note.place!==undefined)check(typeof note.place==='string'&&note.place.length<=40,'无效资料')
+    if(note.cleanAt!==undefined)check(typeof note.cleanAt==='string'&&note.cleanAt.length<=10,'无效资料')
+  }
+  for(const sk of Object.values(v.skills)){
+    check(isObj(sk),'无效资料')
+    if(sk.state!==undefined)check(['try','mastered'].includes(sk.state),'无效资料')
+    if(sk.liked!==undefined)check([0,1,2].includes(sk.liked),'无效资料')
   }
 }
 function validateTasks(v){
