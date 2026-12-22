@@ -65,12 +65,12 @@ function music(h){
    const prevAct=active?b('上一首',()=>p.next(-1)):null
    const playAct=active?b(state.playing?'暂停':'播放',()=>p.toggle(),!!state.playing):null
    const nextAct=active?b('下一首',()=>p.next()):null
-   block('player',{active:!!active,title:active?active.title:'选一首喜欢的声音',subtitle:sub,
+   block('player',{activeId:active&&active.id||'',active:!!active,title:active?active.title:'选一首喜欢的声音',subtitle:sub,
      badge:active&&active.bedtime?'睡前歌单':(active?(active.book?'绘本 · '+active.book:'家庭音频'):''),
      media:cover,defaultCover:'/assets/za005-moon.svg',
      progress:Number(state.progress)||0,duration:Number(state.duration)||0,length:Math.max(1,Number(state.duration)||1),position:Math.floor(Number(state.progress)||0),
-     elapsed:fmtTime(state.progress),total:state.duration?fmtTime(state.duration):'--:--',
-     playing:!!state.playing,modeLabel:modeLabel,timerLabel:timerLabel,
+     displayTime:fmtTime(state.progress).padStart(5,'0'),elapsed:fmtTime(state.progress),total:state.duration?fmtTime(state.duration):'--:--',
+     playing:!!state.playing,modeLabel,compactMode:['顺序','单曲','循环','随机'][mode],timerLabel:timerLabel,
      prevAct,playAct,nextAct,
      modeAct:b(modeLabel,setMode),timerAct:b('定时',setTimer),
      actions:[prevAct,playAct,nextAct,b('模式',setMode),b('定时',setTimer)].filter(Boolean)})
@@ -80,16 +80,15 @@ function music(h){
      if(resume)idleActions.push(b('继续上次',()=>p.play(m.items,0,key,true),true))
      if(m.items.length)idleActions.push(b('播放歌单',()=>p.play(m.items,0,key)))
      if(write){idleActions.push(b('导入音频',importAudio));idleActions.push(b('录音',recordAudio))}
-     if(idleActions.length)row(m.items.length?'从喜欢的声音开始':'音频库还是空的','仅导入有权分享的音频或录制家人声音；未播放时也可以继续上次的位置。',idleActions,'toolbar')
+     if(idleActions.length)block('idle',{actions:idleActions,body:m.items.length?'':'仅导入有权分享的声音'})
      else if(!write)row('还没有音频','等待家人导入声音后即可播放。')
    }
    const up=active?queueItems.slice(activeIndex+1,activeIndex+3):m.items.slice(0,2)
    if(up.length){
-     block('sectionhead',{title:'接下来',body:active?'播放队列中的下一首':'可以先听这两首',actions:[b('全部 '+m.items.length+' 首',()=>{q.mtab=2;q.page=0},false)]})
-     const startIndex=activeIndex+1
+     block('sectionhead',{title:'接下来',body:'',actions:[b('全部 '+m.items.length+' 首',()=>{q.mtab=2;q.page=0},false)]})
      up.forEach((a,i)=>{
        const idx=active?queueItems.indexOf(a):m.items.indexOf(a)
-       block('queue',{num:String(i+1).padStart(2,'0'),title:a.title,sub:(a.tags||[]).slice(0,2).join(' / ')+(a.lang==='en'?' · 英文':' · 中文'),
+       block('queue',{num:String(idx+1).padStart(2,'0'),time:a.duration>0?fmtTime(a.duration):'',details:b('更多',()=>{q.trackInfo=q.trackInfo===a.id?'':a.id}),expanded:q.trackInfo===a.id,title:a.title,sub:(a.tags||[]).slice(0,2).join(' / ')+(a.lang==='en'?' · 英文':' · 中文'),
          actions:[b('播放',()=>p.play(active?queueItems:m.items,Math.max(0,idx),key),active&&state.playing&&active.id===a.id)],media:a.cover&&a.cover.ref?a.cover:null})
      })
    }

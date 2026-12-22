@@ -43,7 +43,7 @@ function allergies(name){
 function split(v){return v.trim().split(/[,，、\s]+/).filter(Boolean)}
 function reason(recipe,f,s){
   if(!recipe)return '未安排'
-  if(!f.ready||months(s)<6)return '请先确认宝宝已适合辅食，并核对矫正月龄'
+  if(!f.ready||months(s)<6)return '请先确认宝宝已适合辅食，并核对纠正月龄'
   const ban=split(f.avoid).concat(Object.keys(f.tried).filter(x=>['疑似过敏','禁用'].includes(f.tried[x])))
   for(const part of recipe.parts){
     if(!foods.includes(part))return '食材需核对'

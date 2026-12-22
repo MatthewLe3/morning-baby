@@ -222,7 +222,7 @@ function growth(h){
      row(q.calDay+' · 当天事件 · '+events.length+' 条','每条按事件发生当天的双月龄显示；原始记录不改写。',[],'heading')
      if(!events.length)row('这一天没有更多事件','')
      for(const e of events){
-       row((e.stamp?e.stamp+' ':'')+e.title,e.text+(e.by?'\n记录人 '+e.by:'')+(e.age?' · 事件时矫正 '+e.age.corrected+' / 实际 '+e.age.actual:''),e.media?[b(e.media.type==='video'?'播放视频':'查看照片',()=>io.show(e.media))]:[], 'card')
+       row((e.stamp?e.stamp+' ':'')+e.title,e.text+(e.by?'\n记录人 '+e.by:'')+(e.age?' · 事件时纠正 '+e.age.corrected+' / 实际 '+e.age.actual:''),e.media?[b(e.media.type==='video'?'播放视频':'查看照片',()=>io.show(e.media))]:[], 'card')
      }
    }
    if(cal.trash.length){
@@ -466,14 +466,14 @@ function growth(h){
      await store.send('selectChild',{target:x.id,history:true});h.s=await store.send('read',{history:true,slip:true});q.group='records';q.sub=0;h.archive=null
    },x.id===s.child)))
    if(admin){
-     row('家庭设置','家庭默认大字适用于吃饭、陪伴、音乐和成长页面；每位成员可在首页「排序与大字」里只为自己开关大字。默认实际年龄满两岁后按实际月龄筛选，可按随访建议继续使用矫正月龄。',[
+     row('家庭设置','家庭默认大字适用于吃饭、陪伴、音乐和成长页面；每位成员可在首页「排序与大字」里只为自己开关大字。默认实际年龄满两岁后按实际月龄筛选，可按随访建议继续使用纠正月龄。',[
        b('新增宝宝',async()=>{
          const a=await io.ask('新增宝宝',[['name','昵称',''],['birthday','出生日期',s.date,'date'],['earlyDays','提前天数','0','number']])
          if(!a)return
          io.player().reset()
          h.s=await store.send('newChild',{baby:{...a,earlyDays:+a.earlyDays},history:true});q.group='records';q.sub=0;h.archive=null
        }),b('家庭默认大字',()=>save('prefs',{...h.prefs,large:!h.prefs.large}),h.prefs.large),
-       b('满两岁继续矫正',()=>save('prefs',{...h.prefs,keepCorrected:!h.prefs.keepCorrected}),h.prefs.keepCorrected),
+       b('满两岁继续纠正',()=>save('prefs',{...h.prefs,keepCorrected:!h.prefs.keepCorrected}),h.prefs.keepCorrected),
        b('视频总额度',async()=>{
          const a=await io.ask('视频空间',[['n','1 至 500 MB',h.prefs.cap||500,'number']])
          if(!a)return

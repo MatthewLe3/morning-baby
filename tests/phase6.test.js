@@ -148,7 +148,7 @@ test('第6期 首页描述：汇总未录入不显示零，下一餐按当前时
   assert.equal(page.activities[0].title,'躲猫猫')
   assert.equal(page.firsts[0].isToday,true)
   assert.equal(page.large,false,'默认不开启大字')
-  assert.deepEqual(page.order,['activities','nextMeal','messages','timeline'])
+  assert.deepEqual(page.order,['timeline','activities','nextMeal','messages'])
   // 下一餐随当前时间变化：早上是早餐，上午过点是午餐，晚上过了是明天早餐
   const f=F.blank(true);f.count=3
   F.generate(f,{date,baby},date,0)
@@ -168,11 +168,11 @@ test('第6期 每位成员自己的首页顺序与大字互不影响',()=>{
     assert.deepEqual(ui.get('A').order,ui.ORDER)
     assert.equal(ui.largeFor('A',{large:false}),false)
     let order=ui.move(ui.ORDER,'activities',1)
-    assert.deepEqual(order,['nextMeal','activities','messages','timeline'])
+    assert.deepEqual(order,['timeline','nextMeal','activities','messages'])
     ui.save('A',{order,large:true})
-    assert.deepEqual(ui.get('A').order,['nextMeal','activities','messages','timeline'])
+    assert.deepEqual(ui.get('A').order,['timeline','nextMeal','activities','messages'])
     assert.equal(ui.largeFor('A',{large:false}),true)
-    assert.deepEqual(ui.get('B').order,['activities','nextMeal','messages','timeline'],'B 的顺序不受 A 影响')
+    assert.deepEqual(ui.get('B').order,['timeline','activities','nextMeal','messages'],'B 的顺序不受 A 影响')
     assert.equal(ui.largeFor('B',{large:false}),false)
     assert.equal(ui.largeFor('B',{large:true}),true,'成员未设置时沿用家庭默认')
     ui.save('B',{large:false})
@@ -181,7 +181,7 @@ test('第6期 每位成员自己的首页顺序与大字互不影响',()=>{
     const clean=ui.sanitize({order:['timeline','timeline','unknown'],large:'yes'})
     assert.deepEqual(clean.order,['timeline','activities','nextMeal','messages'])
     assert.equal(clean.large,null)
-    assert.equal(ui.move(ui.ORDER,'activities',-1)[0],'activities')
+    assert.equal(ui.move(ui.ORDER,'timeline',-1)[0],'timeline')
   }finally{delete global.wx}
 })
 function dayOf(ms){return new Date(ms+TZ).toISOString().slice(0,10)}

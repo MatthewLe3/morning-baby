@@ -1,15 +1,15 @@
 /* 今天：375 参考；两侧 20px；底色 #FCFAF5 */
-.wrap.home{padding:10rpx 40rpx calc(190rpx + env(safe-area-inset-bottom));max-width:680px;margin:auto}
-.hello{display:flex;align-items:flex-start;justify-content:space-between;gap:18rpx;padding:12rpx 0 6rpx}
-.hello-main{flex:1;min-width:0;min-height:88rpx}
-.hello-name-row{display:flex;align-items:baseline;gap:10rpx}
-.hello-name{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:54rpx;line-height:1.25;font-weight:600;color:#372F29;word-break:break-all}
-.hello-chev{font-size:28rpx;color:#76695D;flex:none}
-.hello-sub{display:flex;flex-wrap:wrap;align-items:center;gap:8rpx;font-size:26rpx;line-height:1.5;color:#76695D;margin-top:12rpx}
+.wrap.home{padding:78rpx 40rpx calc(192rpx + env(safe-area-inset-bottom));max-width:680px;margin:auto}
+.hello{position:relative;padding:0 4rpx}
+.hello-main{min-height:134rpx}
+.hello-name-row{display:flex;align-items:center;gap:20rpx;margin-right:var(--capsule,110px);min-height:36px}
+.hello-name{font-family:"Songti SC","Noto Serif SC","SimSun",serif;font-size:52rpx;line-height:1.32;font-weight:600;word-break:break-all}
+.hello-chev{font-size:0;width:13rpx;height:13rpx;border:solid #372F29;border-width:0 3rpx 3rpx 0;transform:rotate(45deg);flex:none;margin-top:-5rpx}
+.hello-sub{margin-top:24rpx;font-size:26rpx;line-height:1.4;color:#76695D;margin-right:224rpx}
 .hello-date{font-size:24rpx;line-height:1.45;color:#76695D;margin-top:2rpx}
-.hello-care{flex:none;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;min-height:88rpx;max-width:44%}
-.hello-care-text{font-size:25rpx;color:#76695D;line-height:1.45;text-align:right;word-break:break-all}
-.hello-care-link{font-size:25rpx;color:#372F29;font-weight:600;line-height:1.4;margin-top:4rpx}
+.hello-care{position:absolute;right:4rpx;bottom:-15rpx;display:flex;align-items:center;justify-content:flex-end;max-width:222rpx;min-height:44px}
+.hello-care-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hello-care-link{white-space:pre;flex:none}
 .press{opacity:.72}
 .care-note{background:#F7E8D3;border-radius:26rpx;padding:18rpx 24rpx;margin-top:16rpx;font-size:27rpx;line-height:1.6;color:#5F4633;display:flex;flex-wrap:wrap}
 .care-note .em{color:#5F4633}
@@ -25,21 +25,22 @@
 .pill-btn.solid{background:#445E50;color:#FCFAF5}
 
 /* 睡眠卡片 */
-.sleep-card{position:relative;margin-top:22rpx;border-radius:42rpx;overflow:hidden;background:#F7E8D3;min-height:286rpx}
+.sleep-card{position:relative;margin:32rpx -6rpx 0;border-radius:44rpx;overflow:hidden;background:#F7E8D3;min-height:326rpx}
 .sleep-card.awake{background:#F7E8D3}
 .sleep-art{position:absolute;right:0;top:0;width:100%;height:100%;display:block;z-index:0}
-.sleep-art.nap{object-fit:cover}
+.sleep-art.nap{object-fit:cover;object-position:right center}
+.sleep-card.wide .sleep-art.nap{width:115%;right:0;left:auto}
+.sleep-card.wide .sleep-menu{font-size:28rpx;letter-spacing:2rpx}
+.sleep-card.wide .sleep-text{min-width:165px}
 .sleep-art.morning{width:290rpx;height:286rpx;right:10rpx;top:0;object-fit:contain;left:auto}
-.sleep-text{position:relative;z-index:1;padding:28rpx 0 24rpx 32rpx;width:64%;min-width:0}
+.sleep-text{position:relative;z-index:1;padding:38rpx 0 36rpx 36rpx;width:57%}
 .sleep-card.awake .sleep-text{width:58%}
-.sleep-start{font-size:26rpx;line-height:1.4;color:#5D4B3B}
-.sleep-elapsed{margin-top:8rpx;display:flex;flex-wrap:wrap;align-items:baseline;gap:8rpx;color:#372F29}
-.sleep-label{font-size:38rpx;font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-weight:600;line-height:1.3}
-.sleep-time{font-size:44rpx;font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-weight:700;line-height:1.25;word-break:break-word}
+.sleep-start{font-size:28rpx;color:#76695D;line-height:40rpx}
+.sleep-elapsed{display:flex;align-items:baseline;gap:12rpx;flex-wrap:wrap;min-height:98rpx;font-family:"Songti SC","Noto Serif SC","SimSun",serif;line-height:1.3;font-weight:600}
+.sleep-label{font-size:42rpx}
+.sleep-time{font-size:40rpx}
 .sleep-by{font-size:24rpx;line-height:1.5;color:#6E5B4A;margin-top:4rpx}
-.sleep-actions{display:flex;align-items:center;gap:16rpx;margin-top:16rpx}
-.btn-green{display:inline-flex;align-items:center;justify-content:center;min-height:84rpx;padding:0 34rpx;border-radius:999rpx;background:#445E50;color:#FCFAF5;font-size:29rpx;font-weight:600;line-height:1.2}
-.sleep-menu{display:inline-flex;align-items:center;justify-content:center;width:88rpx;height:84rpx;font-size:38rpx;color:#445E50;font-weight:700;letter-spacing:2rpx}
+.sleep-actions{display:flex;align-items:center;gap:12rpx;margin-top:26rpx}
 .sleep-muted{font-size:24rpx;color:#6E5B4A;line-height:1.5}
 /* 计时过长或大字：文字独立区，插画缩小/淡化靠右 */
 .sleep-card.compact{background:#F7E8D3;min-height:0;display:flex;align-items:center;gap:16rpx;padding:28rpx 24rpx 28rpx 32rpx}
@@ -47,30 +48,30 @@
 .sleep-card.compact .sleep-text{width:auto;flex:1;min-width:0;padding:0;order:1}
 
 /* 汇总一行 */
-.stats-row{display:flex;align-items:stretch;margin-top:26rpx;padding:8rpx 0 6rpx}
+.stats-row{display:flex;align-items:stretch;margin:50rpx -10rpx 0;padding-bottom:34rpx}
 .stat{flex:1;min-width:0;text-align:center;padding:0 6rpx}
-.stat-div{width:1rpx;background:#EAE4D9;margin:18rpx 0;flex:none}
-.stat-num{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:38rpx;font-weight:700;line-height:1.3;color:#372F29;word-break:break-word}
+.stat-div{width:1px;background:#EAE4D9;margin:12rpx 0}
+.stat-num{font:normal 48rpx/1.3 Georgia,"PingFang SC","Microsoft YaHei",sans-serif;word-break:normal;overflow-wrap:anywhere}
 .stat-num.small{font-size:34rpx}
-.stat-unit{font-size:23rpx;font-weight:500;color:#372F29}
-.stat-label{font-size:24rpx;color:#76695D;line-height:1.4;margin-top:6rpx}
+.stat-unit{font-size:26rpx;font-weight:400;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+.stat-label{font-size:26rpx;color:#76695D;line-height:1.4;margin-top:6rpx}
 
 /* 快捷记录 */
-.quick-row{display:flex;justify-content:space-between;gap:8rpx;margin-top:24rpx}
+.quick-row{display:flex;justify-content:space-between;gap:12rpx;margin:0 -6rpx;padding-top:38rpx;position:relative}
 .quick-item{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;min-height:132rpx;padding:4rpx 0}
-.q-icon{width:84rpx;height:84rpx;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#F7E8D3}
+.q-icon{width:88rpx;height:88rpx;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#F5E6D3}
 .q-icon.green{background:#E4EADF}
-.q-icon image{width:42rpx;height:42rpx;display:block}
+.q-icon image{width:48rpx;height:48rpx;display:block}
 .q-icon.more .dots{font-size:34rpx;color:#445E50;letter-spacing:1rpx;line-height:1}
-.q-label{font-size:25rpx;color:#372F29;margin-top:8rpx;line-height:1.35;text-align:center;white-space:nowrap}
+.q-label{font-size:26rpx;color:#372F29;margin-top:20rpx;line-height:1.5;text-align:center}
 .readonly-note{font-size:26rpx;color:#76695D;background:#F7E8D3;border-radius:24rpx;padding:18rpx 24rpx;margin-top:22rpx;line-height:1.55}
 
 /* 区块标题与卡片 */
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:16rpx;margin:34rpx 0 12rpx}
 .sec-title{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:35rpx;font-weight:600;line-height:1.35;color:#372F29}
 .sec-link{font-size:26rpx;color:#445E50;font-weight:600;min-height:88rpx;display:inline-flex;align-items:center;white-space:nowrap}
-.upcoming-card{display:flex;align-items:center;gap:16rpx;background:#E4EADF;border-radius:34rpx;padding:24rpx 24rpx 24rpx 26rpx;min-height:106rpx}
-.up-time{font-size:28rpx;color:#445E50;font-weight:600;flex:none}
+.upcoming-card{display:flex;align-items:center;gap:30rpx;background:#E4EADF;border-radius:32rpx;padding:20rpx 26rpx 20rpx 30rpx;min-height:128rpx}
+.up-time{font:normal 34rpx/1.4 Georgia,"Microsoft YaHei",sans-serif;color:#445E50;max-width:36%;flex:none}
 .up-title{flex:1;min-width:0;font-size:31rpx;font-weight:600;line-height:1.45;color:#372F29;word-break:break-word}
 .chev{font-size:34rpx;color:#445E50;flex:none;padding:0 4rpx}
 .empty-line{background:#F7F3EA;border-radius:26rpx;padding:22rpx 24rpx;font-size:27rpx;color:#76695D;line-height:1.55}
@@ -115,8 +116,8 @@
 .tl-more{font-size:26rpx;color:#445E50;font-weight:600;min-height:88rpx;display:flex;align-items:center}
 
 /* 底部弹层：半屏，圆角，关闭回原位置 */
-.shade{position:fixed;inset:0;top:0;bottom:0;left:0;right:0;background:rgba(55,47,41,.45);z-index:99;display:flex;align-items:flex-end}
-.sheet{background:#FCFAF5;padding:0 40rpx calc(30rpx + env(safe-area-inset-bottom));border-radius:44rpx 44rpx 0 0;width:100%;box-sizing:border-box;max-height:88vh;overflow-y:auto;display:block}
+.shade{position:fixed;inset:0;top:0;bottom:0;left:0;right:0;background:rgba(29,35,28,.35);z-index:99;display:flex;align-items:flex-end}
+.sheet{background:#FCFAF5;padding:0 40rpx calc(30rpx + env(safe-area-inset-bottom));border-radius:44rpx 44rpx 0 0;width:100%;box-sizing:border-box;max-height:84vh;overflow-y:auto;overscroll-behavior:contain;display:block}
 .handle{width:72rpx;height:8rpx;border-radius:4rpx;background:#D8CFC0;margin:16rpx auto 10rpx}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:16rpx;min-height:88rpx}
 .sheet-title{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:44rpx;font-weight:600;line-height:1.3;color:#372F29}
@@ -135,8 +136,8 @@
 .smenu-row .muted{font-size:25rpx;margin-top:4rpx}
 
 /* 更多记录面板（设计稿 3 右） */
-.more-sheet .more-sub{font-size:26rpx;color:#76695D;margin:2rpx 0 22rpx}
-.more-grid{display:grid;grid-template-columns:1fr 1fr;gap:16rpx}
+.more-sheet .more-sub{font-size:28rpx;color:#76695D;margin:10rpx 4rpx 36rpx}
+.more-grid{display:grid;grid-template-columns:1fr 1fr;gap:18rpx}
 .more-item{display:flex;align-items:center;justify-content:space-between;min-height:104rpx;padding:0 26rpx;border-radius:28rpx;background:rgba(247,232,211,.62);font-size:31rpx;color:#372F29;font-weight:500}
 .more-chev{font-size:32rpx;color:#76695D;margin-left:10rpx}
 .more-foot{display:flex;align-items:center;justify-content:space-between;gap:12rpx;margin-top:24rpx;padding-top:8rpx;border-top:1rpx solid #EAE4D9}
@@ -183,13 +184,13 @@
 .big .sleep-card{min-height:0;display:flex;align-items:center;gap:14rpx;padding:28rpx 24rpx 28rpx 32rpx}
 .big .sleep-art{position:static;flex:none;opacity:.85;order:2}
 .big .sleep-text{order:1}
-.big .sleep-art.nap{width:156rpx;height:156rpx;border-radius:24rpx;object-fit:cover}
+.big .sleep-card.wide .sleep-art.nap,.big .sleep-art.nap{width:156rpx;height:156rpx;border-radius:24rpx;object-fit:cover}
 .big .sleep-art.morning{width:156rpx;height:156rpx}
 .big .sleep-text,.big .sleep-card.awake .sleep-text{width:auto;flex:1;min-width:0;padding:0}
 .big .hello-date{font-size:30rpx}
 .big .btn-green,.big .pill-btn,.big .mini-btn,.big .pick-pill,.big .pick-chip{font-size:34rpx;min-height:96rpx}
 .big .sleep-menu{font-size:44rpx;width:96rpx;height:96rpx}
-.big .stat-num{font-size:44rpx}
+.big .stat-num{font-size:48rpx}
 .big .stat-num.small{font-size:38rpx}
 .big .stat-label,.big .q-label,.big .up-time,.big .tl-time,.big .tl-copy,.big .copy,.big .simple-row .em{font-size:31rpx}
 .big .sec-title{font-size:41rpx}
@@ -201,8 +202,53 @@
 .big .tl-row,.big .sort-row,.big .smenu-row{min-height:110rpx}
 
 /* 触控热区：至少 44×44px */
-.hello-main,.hello-care,.link,.sec-link,.quick-item,.tl-act,.mini-btn,.pill-btn,.pick-chip,.pick-pill,.more-item,.task-row,.sort-row,.child-chip{min-height:44px}
-.btn-green{min-height:44px;padding:0 20px}
-.sleep-menu{width:44px;height:44px;min-width:44px}
+.hello-care,.link,.sec-link,.quick-item,.tl-act,.mini-btn,.pill-btn,.pick-chip,.pick-pill,.more-item,.task-row,.sort-row,.child-chip{min-height:44px}
+.btn-green{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;min-width:190rpx;border-radius:999rpx;background:#445E50;color:white;font-size:28rpx;font-weight:600;white-space:nowrap}
+.sleep-menu{display:flex;align-items:center;justify-content:center;min-width:44px;height:44px;font-size:34rpx;letter-spacing:3rpx;color:#372F29;font-weight:700}
 .mini-btn{padding:0 12px}
 .tl-act{min-width:44px}
+
+.hello-care-text,.hello-care-link{color:#445E50;font-size:26rpx;line-height:1.4}
+.clock-number{font:normal 72rpx/1.3 Georgia,serif}
+.quick-row:before{position:absolute;top:0;left:10rpx;right:10rpx;height:1px;background:#EAE4D9;content:""}
+.q-icon.peach{background:#F8E5D7}
+.q-icon.more{background:#F3EFE6}
+.home .section-head{margin:26rpx 4rpx 4rpx;min-height:88rpx}
+.home .section-head{display:flex;align-items:center;justify-content:space-between}
+.home .sec-title{font:700 36rpx/1.4 "PingFang SC","Microsoft YaHei",sans-serif}
+.home .sec-link{font-weight:400}
+.home .upcoming-card+.section-head{margin-top:30rpx;margin-bottom:-6rpx}
+.record-line{display:flex;align-items:center;gap:28rpx;min-height:68rpx;padding:0 6rpx;font-size:30rpx}
+.record-time{width:82rpx;flex:none;color:#76695D;font-family:Georgia,serif}
+.record-point{width:14rpx;height:14rpx;border-radius:50%;background:#C7BBAC;position:relative;flex:none}
+.record-line:first-child .record-point{background:#445E50}
+.record-line+.record-line .record-point:before{content:"";position:absolute;left:50%;top:-58rpx;width:1px;height:52rpx;background:#EAE4D9}
+.record-line:first-child .record-time{color:#445E50}
+.record-summary{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.record-author{max-width:25%;font-size:26rpx;color:#76695D;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.more-sheet .more-item{min-height:106rpx;background:#F3EFE6;font-size:32rpx;padding:0 32rpx}
+.more-sheet .sheet-head{padding:0 4rpx;margin-top:24rpx}
+.more-sheet .link,.more-sheet .sec-link{font-weight:400}
+.more-sheet .more-foot{margin:30rpx 4rpx 0;padding-top:20rpx}
+.more-sheet .sheet-title{font-size:46rpx}
+.more-sheet{border-radius:52rpx 52rpx 0 0}
+.more-sheet .handle{background:#DACFC0;width:78rpx}
+.big .record-line,.big .record-author,.big .more-sheet .more-item{font-size:34rpx;min-height:96rpx}
+.big .hello-care{position:static;max-width:100%;justify-content:flex-start}
+.big .hello-sub{margin-right:0}
+.big .hello-care-text,.big .hello-care-link{font-size:32rpx}
+.home .record-line+.record-line{margin-bottom:16rpx}
+.home .record-line:first-child:last-child{min-height:44px}
+.home .hello-care{max-width:232rpx}
+.big.home .hello-care{max-width:100%}
+.big .sleep-actions{flex-wrap:wrap}
+.big .stat-unit{font-size:30rpx}
+.big .sec-title,.big.family .group-title{font-size:41rpx}
+@media (max-width:350px){.hello-sub,.hello-care-text,.hello-care-link,.stat-label,.q-label{font-size:12px}.hello-sub{margin-right:108px}.hello-care{max-width:106px}.sleep-actions{gap:0}.btn-green{min-width:0;padding:0 14px}.sleep-text{width:60%}.more-item{padding:0 18rpx}.big .sleep-art{display:none}.big .more-grid{grid-template-columns:1fr}}
+
+.sheet .sheet-head{flex-wrap:wrap;gap:6rpx}
+.sheet .sheet-head .link{display:inline-flex;align-items:center;justify-content:flex-end;min-width:44px}
+.sheet .sheet-title{word-break:break-word}
+.big .more-sheet .more-item{min-height:96rpx}
+.big .sheet .more-foot{flex-wrap:wrap}
+.big .sheet textarea.box{line-height:1.5}

@@ -1,9 +1,9 @@
 // 每个家庭成员各自的界面偏好：首页模块顺序与长辈大字。只保存界面设置，不保存家庭资料。
 const HOME_MODULES=[
+  {key:'timeline',label:'时间轴'},
   {key:'activities',label:'活动'},
   {key:'nextMeal',label:'下一餐'},
-  {key:'messages',label:'置顶留言'},
-  {key:'timeline',label:'时间轴'}
+  {key:'messages',label:'置顶留言'}
 ]
 const ORDER=HOME_MODULES.map(x=>x.key)
 function storage(){

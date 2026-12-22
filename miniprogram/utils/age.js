@@ -84,7 +84,7 @@ function calendarDuration(start, end) {
 }
 
 /**
- * 计算宝宝的实际月龄与矫正月龄。
+ * 计算宝宝的实际月龄与纠正月龄。
  *
  * @param {string} birthday 出生日期，格式 YYYY-MM-DD
  * @param {number} earlyDays 提前出生天数，0–180 的整数，足月填 0

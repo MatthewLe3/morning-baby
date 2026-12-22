@@ -2,10 +2,10 @@
 .wrap.family{padding:10rpx 40rpx calc(190rpx + env(safe-area-inset-bottom));max-width:680px;margin:auto}
 .page-title{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:52rpx;font-weight:600;line-height:1.3;color:#372F29;padding:16rpx 0 22rpx}
 .baby-card{display:flex;align-items:center;gap:22rpx;background:#F7E8D3;border-radius:40rpx;padding:26rpx 26rpx 26rpx 28rpx;min-height:150rpx}
-.baby-avatar{width:96rpx;height:96rpx;border-radius:50%;background:#FCFAF5;display:flex;align-items:center;justify-content:center;flex:none}
-.baby-avatar image{width:66rpx;height:66rpx}
+.baby-avatar{width:116rpx;height:116rpx;background:#FFFAED;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.baby-avatar image{width:78rpx;height:78rpx}
 .baby-name{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:40rpx;font-weight:600;line-height:1.35;color:#372F29;word-break:break-word}
-.baby-sub{font-size:25rpx;color:#76695D;line-height:1.5;margin-top:4rpx}
+.baby-sub{font-size:28rpx;color:#76695D;line-height:1.5;margin-top:14rpx}
 .baby-card .chev{color:#76695D}
 .child-strip{white-space:nowrap;margin-top:14rpx}
 .child-chips{display:inline-flex;gap:12rpx;padding:0 2rpx 6rpx}
@@ -35,3 +35,16 @@
 
 .baby-card,.menu-row,.child-chip{min-height:44px}
 .link{min-height:44px}
+
+.family .page-title{padding:0;margin:0 4rpx 56rpx;font-size:52rpx;min-height:36px;line-height:1.38}
+.family .baby-card{min-height:206rpx;margin:0 -4rpx;padding:32rpx 34rpx 32rpx 38rpx;gap:32rpx}
+.family .group-title{font:700 36rpx/1.4 "PingFang SC","Microsoft YaHei",sans-serif;margin:64rpx 4rpx 18rpx}
+.family .baby-card+.group-title{margin-top:60rpx}
+.family .menu{border:0}
+.family .menu-row{min-height:104rpx;border:0;margin:0 4rpx}
+.family .menu-row+.menu-row{border-top:1px solid #EAE4D9}
+.family .menu-row .chev{color:#76695D}
+.family .menu-right{gap:24rpx}
+.family .menu-sub{font-size:26rpx}
+.big.family .menu-sub{font-size:31rpx}
+.big.family .page-title{font-size:60rpx}

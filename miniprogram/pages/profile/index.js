@@ -82,7 +82,7 @@ function buildAgeView(birthday, earlyDays, today) {
   }
 
   try {
-    // 提前天数暂时无效时，仍用 0 计算实际月龄；矫正月龄保持待完善。
+    // 提前天数暂时无效时，仍用 0 计算实际月龄；纠正月龄保持待完善。
     const result = ages(birthday, parsedEarlyDays === null ? 0 : parsedEarlyDays, today);
 
     if (parsedEarlyDays === null) {
@@ -92,7 +92,7 @@ function buildAgeView(birthday, earlyDays, today) {
         corrected: '—',
         pending: false,
         correctedNote: '提前天数待完善',
-        hint: '提前天数请填写 0–180 的整数，矫正月龄才会显示。',
+        hint: '提前天数请填写 0–180 的整数，纠正月龄才会显示。',
       };
     }
 

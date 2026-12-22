@@ -47,8 +47,22 @@ const fmt=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0')
 function progress(page){
  if(!shared)return
  shared.attach(st=>{
-   const title=st.active?st.active.title:'选择要播放的音频'
-   page.setData({current:title,playing:(st.playing?'播放中':'暂停')+' · '+fmt(st.progress)+' / '+fmt(st.duration),length:Math.ceil(st.duration)||1,position:Math.floor(st.progress)})
+   const lines=page.data.lines||[]
+   const i=lines.findIndex(line=>line.style==='player')
+   if(i<0)return
+   const row=lines[i]
+   // 换曲时才重排队列。普通进度更新只改当前播放器，不刷新整页或覆盖表单。
+   if((st.active&&st.active.id||'')!==row.activeId){
+     if(!page.refreshQueued){
+       page.refreshQueued=true
+       setTimeout(()=>{page.refreshQueued=false;if(page.visible&&page.hub)page.hub.refresh()},0)
+     }
+     return
+   }
+   const patch={}
+   const values={playing:st.playing,displayTime:fmt(st.progress).padStart(5,'0'),total:st.duration?fmt(st.duration).padStart(5,'0'):'--:--',position:Math.floor(st.progress),length:Math.max(1,Math.floor(st.duration||0))}
+   for(const [key,v] of Object.entries(values))if(row[key]!==v)patch['lines['+i+'].'+key]=v
+   if(Object.keys(patch).length)page.setData(patch)
  })
 }
 function ioFor(page){
@@ -103,7 +117,7 @@ function ioFor(page){
    ask(title,fields){
      return new Promise(resolve=>{
        page.complete=resolve
-       page.setData({formTitle:title,fields:fields.map(([name,label,v,type])=>({
+       tabbar.setOverlay(page,{formTitle:title,fields:fields.map(([name,label,v,type])=>({
          name,label,value:String(v),type:Array.isArray(type)?'select':type||'text',options:Array.isArray(type)?type:[],
          index:Array.isArray(type)?Math.max(type.indexOf(v),0):0
        }))})
@@ -170,10 +184,10 @@ function ioFor(page){
      const rec=wx.getRecorderManager()
      return new Promise((resolve,reject)=>{
        let discard=false
-       rec.onError(()=>{page.setData({recording:false});reject(Error('未能录音，请检查麦克风权限'))})
-       rec.onStart(()=>page.setData({recording:true}))
+       rec.onError(()=>{tabbar.setOverlay(page,{recording:false});reject(Error('未能录音，请检查麦克风权限'))})
+       rec.onStart(()=>tabbar.setOverlay(page,{recording:true}))
        rec.onStop(r=>{
-         page.setData({recording:false})
+         tabbar.setOverlay(page,{recording:false})
          resolve(discard?null:{path:r.tempFilePath,name:'家人录音',size:r.fileSize||fs.statSync(r.tempFilePath).size,type:'audio'})
        })
        page.finishRecording=e=>{discard=!!e;rec.stop()}
@@ -206,9 +220,11 @@ function ioFor(page){
 }
 function makePage(section){
  return {
-   data:{lines:[],fields:[],current:'',playing:'',position:0,length:1,failed:'',recording:false,large:false},
-   onLoad(options){this.revision=0;this.io=ioFor(this);this.hub=hub(this.io);this.initialGroup=options&&typeof options.group==='string'?options.group:''},
+   data:{isRoot:section!=='growth',lines:[],fields:[],current:'',playing:'',position:0,length:1,failed:'',recording:false,large:false},
+   onResize(){if(this.data.isRoot&&this.setData)this.setData({topStyle:require('./layout').headerStyle()})},
+   onLoad(options){this.onResize();this.revision=0;this.io=ioFor(this);this.hub=hub(this.io);this.initialGroup=options&&typeof options.group==='string'?options.group:''},
    async onShow(){
+     this.visible=true
      try{
        if(section!=='growth')tabbar.sync(this,'pages/'+section+'/index',!!this.data.large)
        await this.hub.open(section,!this.started,{group:this.initialGroup});this.started=true;if(section==='music')progress(this)
@@ -216,7 +232,7 @@ function makePage(section){
      }
      catch(e){this.setData({failed:e.message||'请下拉重试'})}
    },
-   onHide(){if(this.data.recording&&this.finishRecording)this.finishRecording(true);if(section==='music'&&shared)shared.attach(()=>{})},
+   onHide(){this.visible=false;if(this.data.recording&&this.finishRecording)this.finishRecording(true);if(section==='music'&&shared)shared.attach(()=>{})},
    onUnload(){this.onHide();if(this.complete)this.cancel()},
    async onPullDownRefresh(){try{await this.onShow()}finally{wx.stopPullDownRefresh()}},
    hit(e){const a=e.currentTarget.dataset;if(a.tabs)wx.pageScrollTo({scrollTop:0,duration:0});this.hub.hit(a.id)},
@@ -233,9 +249,9 @@ function makePage(section){
    submit(){
      const result={}
      this.data.fields.forEach(f=>result[f.name]=String(f.value).trim())
-     this.complete(result);this.complete=null;this.setData({fields:[]})
+     this.complete(result);this.complete=null;tabbar.setOverlay(this,{fields:[]})
    },
-   cancel(){if(this.complete)this.complete(null);this.complete=null;this.setData({fields:[]})}
+   cancel(){if(this.complete)this.complete(null);this.complete=null;tabbar.setOverlay(this,{fields:[]})}
  }
 }
 module.exports={makePage,closePlayer,ioFor,playerState,playerAction}

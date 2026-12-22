@@ -1,4 +1,5 @@
-<view class="wrap home {{large?'big':''}}">
+<page-meta page-style="{{editor||sheet?'overflow:hidden;':''}}"/>
+<view style="{{topStyle}}" class="wrap home {{large?'big':''}}">
   <view wx:if="{{loading}}" class="state-loading">正在打开今天的记录…</view>
   <view wx:elif="{{error}}" class="state-error"><view class="em">暂时无法打开</view><view class="muted">{{error}}</view><button class="primary" bindtap="reload">重试</button></view>
   <view wx:elif="{{s.status!=='ready'}}" class="onboard">
@@ -12,14 +13,13 @@
       <view class="hello-main" bindtap="openBaby" hover-class="press">
         <view class="hello-name-row"><text class="hello-name">{{s.baby.name||'宝宝'}}</text><text class="hello-chev">⌄</text></view>
         <view class="hello-sub">
-          <text wx:if="{{age}}">矫正 {{age.corrected}} · 实际 {{age.actual}}</text>
+          <text wx:if="{{age}}">纠正 {{briefAge.corrected}} · 实际 {{briefAge.actual}}</text>
           <text wx:else>未建档 · 点此完善宝宝档案</text>
         </view>
-        <view class="hello-date">{{dateLabel}}</view>
       </view>
       <view class="hello-care" wx:if="{{care}}" bindtap="openCare" hover-class="press">
-        <text class="hello-care-text">{{care.caregiver?care.caregiver.name+' 照护中':'暂未指定照护人'}}</text>
-        <text class="hello-care-link">交接 ›</text>
+        <text class="hello-care-text">{{care.caregiver?care.caregiver.name+'照护中':'暂未指定照护人'}}</text>
+        <text class="hello-care-link"> · 交接 ›</text>
       </view>
     </view>
 
@@ -42,13 +42,12 @@
     </view>
 
     <!-- 睡眠 / 清醒主卡片：插画作背景或右侧插画，文字独立渲染 -->
-    <view class="sleep-card {{sleepActive?'sleeping':'awake'}} {{sleepCompact||large?'compact':''}}">
+    <view class="sleep-card {{sleepActive?'sleeping':'awake'}} {{sleepCompact||large?'compact':sleepActive?'wide':''}}">
       <block wx:if="{{sleepActive}}">
         <image class="sleep-art nap {{(sleepCompact||large)?'small':''}}" src="/assets/nap005.jpg" mode="aspectFill"/>
         <view class="sleep-text">
           <view class="sleep-start">{{sleepActive.startText}} 入睡</view>
-          <view class="sleep-elapsed"><text class="sleep-label">已睡 </text><text class="sleep-time">{{sleepTickText||'刚刚入睡'}}</text></view>
-          <view class="sleep-by">{{sleepActive.byName}}{{sleepActive.wakes?' · 夜醒 '+sleepActive.wakes+' 次':''}}</view>
+          <view class="sleep-elapsed"><text wx:if="{{sleepMinutes}}" class="sleep-label">已睡</text><block wx:if="{{sleepMinutes>0 && sleepMinutes<60}}"><text class="clock-number">{{sleepMinutes}}</text><text class="sleep-label">分钟</text></block><text wx:else class="sleep-time">{{sleepTickText||'刚刚入睡'}}</text></view>
           <view class="sleep-actions">
             <text wx:if="{{s.role!=='viewer'}}" class="btn-green" bindtap="toggleSleep">醒来了</text>
             <text wx:if="{{s.role!=='viewer'}}" class="sleep-menu" bindtap="openSleepMenu" aria-label="睡眠菜单">···</text>
@@ -71,17 +70,17 @@
     <!-- 今日汇总一行 -->
     <view class="stats-row">
       <view class="stat">
-        <view class="stat-num">{{statMilk.recorded?statMilk.value:'未记录'}}<text class="stat-unit" wx:if="{{statMilk.recorded}}"> {{statMilk.unit}}</text></view>
+        <view class="stat-num {{statMilk.recorded?'':'small'}}">{{statMilk.recorded?statMilk.value:'未记录'}}<text class="stat-unit" wx:if="{{statMilk.recorded}}"> {{statMilk.unit}}</text></view>
         <view class="stat-label">今日奶量</view>
       </view>
       <view class="stat-div"></view>
       <view class="stat">
-        <view class="stat-num">{{statMeals.recorded?statMeals.value:'未记录'}}<text class="stat-unit" wx:if="{{statMeals.recorded}}"> {{statMeals.unit}}</text></view>
+        <view class="stat-num {{statMeals.recorded?'':'small'}}">{{statMeals.recorded?statMeals.value:'未记录'}}<text class="stat-unit" wx:if="{{statMeals.recorded}}"> {{statMeals.unit}}</text></view>
         <view class="stat-label">已吃辅食</view>
       </view>
       <view class="stat-div"></view>
       <view class="stat">
-        <view class="stat-num {{statSleep.recorded?'':'small'}}">{{statSleep.value}}</view>
+        <view class="stat-num {{statSleep.recorded?'':'small'}}"><block wx:if="{{statSleep.recorded}}"><block wx:if="{{statSleep.hours}}">{{statSleep.hours}}<text class="stat-unit"> 小时 </text></block><block wx:if="{{statSleep.minutes || !statSleep.hours}}">{{statSleep.minutes}}<text class="stat-unit">{{statSleep.hours?' 分':' 分钟'}}</text></block></block><block wx:else>未记录</block></view>
         <view class="stat-label">累计睡眠</view>
       </view>
     </view>
@@ -130,7 +129,7 @@
     <!-- 接下来：只突出最靠前的一件 -->
     <view class="section-head"><text class="sec-title">接下来</text><text class="sec-link" wx:if="{{upcoming.length}}" bindtap="openTasks">全部安排 ›</text></view>
     <view wx:if="{{upcoming.length}}" class="upcoming-card" bindtap="openTasks" hover-class="press">
-      <text class="up-time">{{upcoming[0].when}}</text>
+      <text class="up-time">{{upcoming[0].date===s.date && upcoming[0].clock?upcoming[0].clock:upcoming[0].when}}</text>
       <text class="up-title">{{upcoming[0].pin?'置顶 · ':''}}{{upcoming[0].overdue?'已逾期 · ':''}}{{upcoming[0].title}}</text>
       <text class="chev">›</text>
     </view>
@@ -172,9 +171,14 @@
       </block>
       <block wx:elif="{{item==='timeline'}}">
         <view class="section-head"><text class="sec-title">最近记录</text><text class="sec-link" bindtap="toggleTimeline">{{showAllRecords?'收起':'时间轴 ›'}}</text></view>
-        <view class="timeline" wx:if="{{timeline.length}}">
+        <view wx:if="{{showAllRecords}}" class="muted">{{dateLabel}}</view>
+          <view class="timeline" wx:if="{{timeline.length}}">
           <block wx:for="{{timeline}}" wx:key="key">
-            <view class="tl-row" wx:if="{{showAllRecords || index<2}}">
+            <view class="record-line" wx:if="{{!showAllRecords && index<2}}" bindtap="toggleTimeline" hover-class="press">
+              <text class="record-time">{{item.stamp}}</text><view class="record-point"></view>
+              <text class="record-summary">{{item.label}} · {{item.value}}</text><text class="record-author">{{item.by}}</text>
+            </view>
+            <view class="tl-row" wx:elif="{{showAllRecords}}">
               <text class="tl-time">{{item.stamp}}</text>
               <view class="tl-rail"><view class="tl-dot {{item.kind==='sleep'?'sleep':item.kind==='milk'?'milk':''}}"></view></view>
               <view class="tl-main">
@@ -188,7 +192,6 @@
               </view>
             </view>
           </block>
-          <view class="tl-more" wx:if="{{timeline.length>2&&!showAllRecords}}" bindtap="toggleTimeline">查看全部 {{timeline.length}} 条 ›</view>
         </view>
         <view wx:else class="empty-line">今天还没有记录，点上方快捷入口记一笔。</view>
       </block>
@@ -209,12 +212,12 @@
 </view>
 
 <!-- 记录表单 -->
-<view class="shade" wx:if="{{editor}}" bindtap="close">
+<view class="shade {{large?'big':''}}" wx:if="{{editor}}" bindtap="close">
   <view class="sheet" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">{{editingId?'修改':'记录'}}{{editor.label}}</text><text class="link" bindtap="close">取消</text></view>
-    <input class="box" wx:if="{{editor.id==='milk'}}" type="number" maxlength="4" placeholder="{{editor.hint}}" focus bindinput="input"/>
-    <textarea class="box memo" wx:else maxlength="140" placeholder="{{editor.hint}}" focus bindinput="input"></textarea>
+    <input cursor-spacing="72" class="box" value="{{value}}" wx:if="{{editor.id==='milk'}}" type="number" maxlength="4" placeholder="{{editor.hint}}" focus bindinput="input"/>
+    <textarea cursor-spacing="72" class="box memo" value="{{value}}" wx:else maxlength="140" placeholder="{{editor.hint}}" focus bindinput="input"></textarea>
     <view class="when-row">
       <picker mode="date" value="{{whenDate}}" end="{{s.date}}" bindchange="whenDate"><view class="pick-pill">发生日期 {{whenDate}}</view></picker>
       <picker mode="time" value="{{whenTime}}" bindchange="whenTime"><view class="pick-pill">时间 {{whenTime}}</view></picker>
@@ -226,7 +229,7 @@
 </view>
 
 <!-- 更多记录半屏面板 -->
-<view class="shade" wx:if="{{sheet==='more'}}" bindtap="closeSheet">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='more'}}" bindtap="closeSheet">
   <view class="sheet more-sheet" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">记一笔</text><text class="link" bindtap="closeSheet">关闭</text></view>
@@ -241,7 +244,7 @@
 </view>
 
 <!-- 全部安排 -->
-<view class="shade" wx:if="{{sheet==='tasks'}}" bindtap="closeSheet">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='tasks'}}" bindtap="closeSheet">
   <view class="sheet" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">全部安排</text><text class="link" bindtap="closeSheet">关闭</text></view>
@@ -255,10 +258,11 @@
 </view>
 
 <!-- 睡眠菜单 -->
-<view class="shade" wx:if="{{sheet==='sleepMenu'}}" bindtap="closeSheet">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='sleepMenu'}}" bindtap="closeSheet">
   <view class="sheet small-sheet" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">睡眠中</text><text class="link" bindtap="closeSheet">关闭</text></view>
+    <view class="muted">{{sleepActive.byName}} · {{sleepActive.startText}} 入睡 · 夜醒 {{sleepActive.wakes||0}} 次</view>
     <view class="smenu-row" bindtap="wakeFromMenu"><text class="em">夜醒</text><text class="muted">记录一次夜醒，不结束睡眠与计时</text></view>
     <view class="smenu-row" bindtap="fixFromMenu"><text class="em">修正入睡时间</text><text class="muted">修改开始时刻，统计与计时同步更新</text></view>
     <view class="smenu-row" bindtap="closeSheet"><text class="em">结束睡眠</text><text class="muted">用卡片上的「醒来了」结束</text></view>
@@ -266,7 +270,7 @@
 </view>
 
 <!-- 睡眠补记 -->
-<view class="shade" wx:if="{{sheet==='sleepAdd'&&sleepAdd}}" bindtap="closeSheet">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='sleepAdd'&&sleepAdd}}" bindtap="closeSheet">
   <view class="sheet" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">补记睡眠</text><text class="link" bindtap="closeSheet">取消</text></view>
@@ -284,7 +288,7 @@
 </view>
 
 <!-- 交接与交接单 -->
-<view class="shade" wx:if="{{sheet==='handoff'}}" bindtap="closeSheet">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='handoff'}}" bindtap="closeSheet">
   <view class="sheet" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">照护与交接单</text><text class="link" bindtap="closeSheet">关闭</text></view>
@@ -324,7 +328,7 @@
           <text class="pick-chip {{handoffTo===''?'picked':''}}" data-id="" bindtap="pickTo">不指定，由家人接手</text>
           <text wx:for="{{membersPick}}" wx:key="id" class="pick-chip {{handoffTo===item.id?'picked':''}}" data-id="{{item.id}}" bindtap="pickTo">{{item.name}} · {{item.caption}}</text>
         </view>
-        <textarea class="box memo" maxlength="80" placeholder="交接留言（可选）" value="{{handoffNote}}" bindinput="note"></textarea>
+        <textarea cursor-spacing="72" class="box memo" maxlength="80" placeholder="交接留言（可选）" value="{{handoffNote}}" bindinput="note"></textarea>
         <button class="primary" disabled="{{busy}}" bindtap="startHandoff">发起交接 · 等对方确认后切换</button>
       </block>
       <view wx:else class="muted">{{s.role==='viewer'?'只读成员可查看照护人与交接单，不能接手或发起交接。':care.pending?'请等待对方确认，或由发起人取消交接。':'当前无需操作。'}}</view>
@@ -333,7 +337,7 @@
 </view>
 
 <!-- 修正睡眠时间 -->
-<view class="shade" wx:if="{{sheet==='sleep'&&sleepFix}}" bindtap="closeSheet">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='sleep'&&sleepFix}}" bindtap="closeSheet">
   <view class="sheet" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">修正睡眠时间</text><text class="link" bindtap="closeSheet">取消</text></view>
@@ -352,13 +356,13 @@
 </view>
 
 <!-- 第一次 -->
-<view class="shade" wx:if="{{sheet==='first'&&first}}" bindtap="closeSheet">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='first'&&first}}" bindtap="closeSheet">
   <view class="sheet" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">记下第一次</text><text class="link" bindtap="closeSheet">取消</text></view>
-    <input class="box" placeholder="例如：第一次叫妈妈" maxlength="40" value="{{first.title}}" data-k="title" bindinput="firstField"/>
+    <input cursor-spacing="72" class="box" placeholder="例如：第一次叫妈妈" maxlength="40" value="{{first.title}}" data-k="title" bindinput="firstField"/>
     <view class="when-row"><picker mode="date" value="{{first.date}}" end="{{s.date}}" data-k="date" bindchange="firstField"><view class="pick-pill">发生日期 {{first.date}}</view></picker></view>
-    <textarea class="box memo" placeholder="当时的观察或想说的话（可选）" maxlength="200" value="{{first.note}}" data-k="note" bindinput="firstField"></textarea>
+    <textarea cursor-spacing="72" class="box memo" placeholder="当时的观察或想说的话（可选）" maxlength="200" value="{{first.note}}" data-k="note" bindinput="firstField"></textarea>
     <view class="when-row">
       <text class="pick-pill" data-type="image" bindtap="firstMedia">{{mediaBusy?'上传中…':'＋ 照片'}}</text>
       <text class="pick-pill" data-type="video" bindtap="firstMedia">＋ 视频</text>
@@ -371,7 +375,7 @@
 </view>
 
 <!-- 排序与大字 -->
-<view class="shade" wx:if="{{sheet==='sort'}}" bindtap="closeSheet">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='sort'}}" bindtap="closeSheet">
   <view class="sheet" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">排序与大字</text><text class="link" bindtap="closeSheet">完成</text></view>

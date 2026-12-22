@@ -23,8 +23,8 @@ const files=['app.wxss','utils/feature.wxss','custom-tab-bar/index.wxss','pages/
 const styles=files.map(f=>read(f).replace(/@import[^\n]*\n?/g,'')).join('\n')
   .replace(/(^|\n)page\{/g,'$1body{')
   .replace(/(-?\d+)rpx/g,(_,n)=>'calc(var(--unit) * '+n+')')
-  .replace(/\.symbol image/g,'.symbol img')
-const modules=['age','model','space','records','care','sleep','stats','config','ui','outbox','sync','food','store','books','toys','calendar','trends','wishes','memories','fullbackup','kitchen','play','melody','player','music','backup','growth','hub','tabbar','page','views'].map(name=>
+  .replace(/ image(?=\s*[{,])/g,' img')
+const modules=['age','model','space','records','care','sleep','stats','config','ui','outbox','sync','food','store','books','toys','calendar','trends','wishes','memories','fullbackup','kitchen','play','melody','player','music','backup','growth','hub','tabbar','layout','page','views'].map(name=>
   "modules['./"+name+"']=(()=>{const module={};\n"+read((name==='views'?'../preview/':'utils/')+name+'.js')+"\nreturn module.exports})();").join('\n')
 const model=require('../miniprogram/utils/model')
 const {ages}=require('../miniprogram/utils/age')

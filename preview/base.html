@@ -37,7 +37,22 @@ main:not(.ready) .samples{display:block}
 .sample .wrap{padding-bottom:24rpx}
 .sample .wrap{padding-bottom:24px}
 #editor img,dialog img,dialog video{max-width:100%;max-height:55vh;object-fit:contain;border-radius:14px}
-.player-progress input{width:100%;accent-color:#445E50}
+.player-progress input{display:block;width:100%;margin:0;height:16px;appearance:none;background:transparent}
+.player-progress input::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(90deg,#445E50 var(--played),#E7E0D6 var(--played))}
+.player-progress input::-webkit-slider-thumb{appearance:none;margin-top:-3.5px;width:10px;height:10px;border-radius:50%;background:#445E50}
+#app.home,#app.root-page,#app.family{padding-top:39px}
+main nav.bar{box-sizing:border-box;height:calc(58px + max(19px,env(safe-area-inset-bottom)));padding-bottom:max(19px,env(safe-area-inset-bottom))}
+#editor .shade{justify-content:center}
+#editor .sheet-wrap,#editor .sheet{max-width:428px}
+#editor .more-sheet{padding-bottom:max(28px,env(safe-area-inset-bottom))}
+#app .week-day{min-width:44px}
+#app .sec-title,#app.family .group-title{font-family:"PingFang SC","Microsoft YaHei",sans-serif;font-weight:700}
+#app .hello-name,#app .page-title,#app .nm-title,#app .theme-title,#app .player-title,#app .baby-name,#editor .sheet-title{font-family:"Noto Serif SC","SimSun",serif}
+#app .q-icon img,#app .topic-symbol{display:block}
+#app .home,.tl-row,.meal-row{min-width:0}
+body:has(#editor .shade),body:has(dialog[open]){overflow:hidden}
+body:has(#editor .shade) nav.bar,body:has(dialog[open]) nav.bar{display:none}
+#app .theme-item .ti-act{text-align:right}
 </style>
 <main>
 <div id="notice" role="status" hidden></div>

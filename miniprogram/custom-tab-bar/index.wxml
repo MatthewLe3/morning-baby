@@ -1,4 +1,4 @@
-<view class="bar {{large?'large':''}}" aria-role="tablist">
+<view wx:if="{{!covered}}" class="bar {{large?'large':''}}" aria-role="tablist">
   <block wx:for="{{tabs}}" wx:key="key">
     <view wx:if="{{item.key==='home'}}" class="item center {{selected===index?'on':''}}" data-index="{{index}}" bindtap="tap" hover-class="press" aria-role="tab" aria-label="今天，回到首页">
       <view class="sun {{selected===index?'live':'dim'}}">

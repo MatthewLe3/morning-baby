@@ -130,7 +130,7 @@ const THEMES=[
   {key:'nature',name:'户外与自然',words:['户外','自然','公园','树叶','散步','水'],outdoor:'天气合适时推车或牵手散步 10–15 分钟，摸一摸安全的树叶，不入口，回家洗手。',audio:'听一段轻柔的自然声音或纯音乐，和宝宝一起慢慢呼吸。'},
   {key:'daily',name:'家庭和日常',words:['日常','自理','吃饭','洗澡','收拾','家人','杯子'],outdoor:'一起做一件小家务：把玩具放回筐里，或帮忙拿小毛巾，边做边说出物品名称。',audio:'录一段家人的声音或唱吃饭、洗澡歌，让宝宝在「听听」里反复听。'}
 ]
-// 每日主题：按矫正月龄、近期能力/兴趣和家中已有内容轮换，联动中英文书架、亲子游戏、家庭音频与户外活动。
+// 每日主题：按纠正月龄、近期能力/兴趣和家中已有内容轮换，联动中英文书架、亲子游戏、家庭音频与户外活动。
 function themePlan(c,age,date,audio=[]){
   const day=Math.floor(Date.parse(date)/86400000)
   const off=c.off||[]
@@ -147,7 +147,7 @@ function themePlan(c,age,date,audio=[]){
     if(!best||score>best.score)best={theme,i,score}
   })
   const theme=best.theme
-  const reasons=['矫正月龄 '+age+' 个月参考','按日期轮换主题','结合近期能力与兴趣']
+  const reasons=['纠正月龄 '+age+' 个月参考','按日期轮换主题','结合近期能力与兴趣']
   const items=[],skipped=[]
   if(off.includes('book'))skipped.push('绘本')
   else{
@@ -203,6 +203,12 @@ function play(h){
  const edit=(label,fn,on)=>write&&b(label,fn,on)
  const commit=async()=>save('care',c)
  // 顶部五个入口：今天 / 活动 / 绘本 / 玩具 / 更多（更多内含成长树、本周）
+ function dailySettings(){
+   block('sectionhead',{title:h.s.name+'回家陪我玩',body:'按当前能力与所选时长，每天一个先能玩起来的小活动。',actions:[edit('每日设置',async()=>{
+     const d=await io.ask('陪伴偏好',[['n','每天计划数',String(c.count),['1','2','3','4','5']],['lang','优先书架',c.lang==='zh'?'中文':'英文',['中文','英文']]])
+     if(d){c.count=+d.n;c.lang=d.lang==='中文'?'zh':'en';await commit()}
+   })]})
+ }
  const topNow=()=>[4,5].includes(q.tab)?4:(q.tab||0)
  const top=topNow()
  if(q.tab===undefined)q.tab=0
@@ -212,6 +218,7 @@ function play(h){
    else q.tab=i
  },top===i)),'tabs')
  if(top===4){
+   if(write)dailySettings()
    row('','',['成长树','本周'].map((label,i)=>b(label,()=>{q.tab=4+i;q.page=0;q.search=''},Math.min(1,Math.max(0,(q.tab||4)-4))===i)),'tabs sub')
  }
  const tab=q.tab||0
@@ -270,10 +277,6 @@ function play(h){
    const tp=themePlan({...c,off},h.age,s.date,(h.s.space&&h.s.space.music&&h.s.space.music.items)||[])
    const featured=shown[0]||null
    const openPlay=featured&&q.playOpen===featured.id
-   block('sectionhead',{title:h.s.name+'回家陪我玩',body:'按当前能力与所选时长，每天一个先能玩起来的小活动。',actions:[edit('每日设置',async()=>{
-     const d=await io.ask('陪伴偏好',[['n','每天计划数',String(c.count),['1','2','3','4','5']],['lang','优先书架',c.lang==='zh'?'中文':'英文',['中文','英文']]])
-     if(d){c.count=+d.n;c.lang=d.lang==='中文'?'zh':'en';await commit()}
-   })]})
    if(featured){
      block('theme',{badge:'今日主题 / '+tp.theme,title:featured.title,body:featured.reason,art:'/assets/za005-bird.svg',
        steps:openPlay?featured.text+'\n约 '+featured.minutes+' 分钟可完成；宝宝移开目光或转头就休息。':'',
@@ -299,7 +302,20 @@ function play(h){
      q.minutes=m;q.briefRotate=0;q.playOpen=''
      if(write){c.minutes=m;await commit()}
    },minutes===m))})
-   if(shown.length>1){
+   block('sectionhead',{title:'顺着主题玩',body:'',actions:[b('本周安排',()=>{q.tab=5;q.page=0})]})
+   const icons={book:'book',audio:'music',toy:'toy',outdoor:'nature',game:'game'}
+   const kinds=['book','audio','game','toy','outdoor']
+   const related=tp.items.slice().sort((a,b)=>kinds.indexOf(a.type)-kinds.indexOf(b.type))
+   for(const item of related.slice(0,q.allTopics?related.length:2)){
+     const act=item.type==='book'?()=>{q.tab=2}:item.type==='game'?()=>{q.tab=1}:item.type==='toy'?()=>{q.tab=3}:item.type==='audio'?()=>{if(typeof wx!=='undefined'&&wx.switchTab)wx.switchTab({url:'/pages/music/index'})}:null
+     block('theme-item',{kind:item.type,
+       caption:item.type==='book'?item.body.slice(0,2)+'绘本':item.type==='audio'?'家庭音频':CATS[item.type],
+       prefix:item.type==='book'?'读一本 · ':item.type==='audio'?'听一听 · ':'',icon:icons[item.type]||'play',title:item.title,body:item.body,reason:item.reason,
+       actions:act?[b(item.type==='audio'?'去听听':'去看看',act)]:[]})
+   }
+   row(h.s.name+'回家陪我玩','',[related.length>2&&b(q.allTopics?'收起主题':'更多主题内容',()=>{q.allTopics=!q.allTopics})],'toolbar')
+   if(shown.length>1)row('','',[b(q.moreIdeas?'收起其他玩法':'更多玩法',()=>{q.moreIdeas=!q.moreIdeas})],'toolbar')
+   if(q.moreIdeas&&shown.length>1){
      block('sectionhead',{title:'还可以这样玩',body:'点一下看看步骤，或直接完成打卡。'})
      for(const p of shown.slice(1)){
        const done=c.done.some(d=>d.id===p.id&&d.date===s.date)
@@ -319,13 +335,6 @@ function play(h){
          },done)
        ].filter(Boolean))
      }
-   }
-   block('sectionhead',{title:'顺着主题玩',body:'书、声音、玩具和户外活动按主题与当前能力筛选。'})
-   const icons={book:'book',audio:'music',toy:'toy',outdoor:'nature',game:'game'}
-   for(const item of tp.items){
-     const act=item.type==='book'?()=>{q.tab=2}:item.type==='game'?()=>{q.tab=1}:item.type==='toy'?()=>{q.tab=3}:item.type==='audio'?()=>{if(typeof wx!=='undefined'&&wx.switchTab)wx.switchTab({url:'/pages/music/index'})}:null
-     block('theme-item',{kind:item.type,icon:icons[item.type]||'play',title:item.title,body:item.body,reason:item.reason,
-       actions:act?[b(item.type==='audio'?'去听听':'去看看',act)]:[]})
    }
    if(tp.skipped.length)row('已关闭或跳过的类别','已关闭：'+tp.skipped.join('、')+'。其余类别照常生成计划，不影响其他模块。',[],'note')
    row('主题类别','点一下打开或关闭对应类别；关闭只跳过该类，其余照常生成。',['game','book','toy','audio','outdoor'].map(k=>b((CATS[k]||k)+(off.includes(k)?'（已关）':''),async()=>{
@@ -364,7 +373,7 @@ function play(h){
  }
  if(tab===5){
    const day=offset(s.date,tabs('ahead',['今天','明天','后天','第4天','第5天','第6天','第7天']))
-   row(day+' · 未来七天计划','按矫正月龄、实际能力（只推荐已掌握前置能力的玩法）、家中已有和兴趣筛选。先核对宝宝实际能力及产品年龄标识，全程近身看护，不用可吞咽小件。')
+   row(day+' · 未来七天计划','按纠正月龄、实际能力（只推荐已掌握前置能力的玩法）、家中已有和兴趣筛选。先核对宝宝实际能力及产品年龄标识，全程近身看护，不用可吞咽小件。')
    for(const type of ['game','book','toy']){
      row(labels[type]+(type==='book'?(c.lang==='zh'?' · 中文书架':' · 英文书架'):''),'',[edit('换一组',async()=>{const k=day+type;c.swaps[k]=(c.swaps[k]||0)+(type==='game'?c.count:1);await commit()})],'heading')
      const options=pick(c,type,h.age,day,type==='game'?c.count:1)

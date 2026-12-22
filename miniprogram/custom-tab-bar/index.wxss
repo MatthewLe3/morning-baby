@@ -1,10 +1,10 @@
 /* 任务 005 底栏：固定五栏；中间小太阳突出，其余四项选中用短线+加粗，去掉多余底块 */
 .bar{
   position:fixed;left:0;right:0;bottom:0;z-index:60;
-  height:calc(116rpx + env(safe-area-inset-bottom));
+  height:116rpx;
   padding:0 14rpx env(safe-area-inset-bottom);
   box-sizing:content-box;
-  background:#FCFAF5;border-top:1rpx solid #EAE4D9;
+  background:#FFFFFF;border-top:1rpx solid #EAE4D9;
   display:flex;align-items:stretch;
 }
 .item{
@@ -14,27 +14,27 @@
 }
 .item.press{opacity:.72}
 .indicator{
-  position:absolute;top:0;left:50%;margin-left:-18rpx;width:36rpx;height:5rpx;
+  position:absolute;top:0;left:50%;margin-left:-26rpx;width:52rpx;height:5rpx;
   border-radius:3rpx;background:#A55028;opacity:0;
 }
 .item.on .indicator{opacity:1}
 .icon{width:46rpx;height:46rpx;display:block}
 .label{
-  margin-top:5rpx;font-size:22rpx;line-height:1.2;color:#76695D;
+  margin-top:5rpx;font-size:24rpx;line-height:1.2;color:#76695D;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
 }
 .item.on .label{color:#A55028;font-weight:700}
-.center{justify-content:flex-end;padding:0 0 8rpx}
+.center{justify-content:flex-end;padding:0 0 10rpx}
 .center .label{margin-top:0}
 .sun{
-  position:absolute;top:-34rpx;left:50%;margin-left:-58rpx;
-  width:100rpx;height:100rpx;border-radius:50%;border:8rpx solid #FCFAF5;
+  position:absolute;top:-38rpx;left:50%;margin-left:-54rpx;
+  width:92rpx;height:92rpx;border-radius:50%;border:8rpx solid #FFFFFF;
   box-sizing:content-box;display:flex;align-items:center;justify-content:center;
-  background:#F7E8D3;box-shadow:0 4rpx 12rpx rgba(55,47,41,.10);
+  background:#FFECD6;
 }
 .sun.live{background:#FFB565}
-.sun.dim{background:#F7E8D3}
-.sun-icon{width:64rpx;height:64rpx;display:block}
+.sun.dim{background:#FFECD6;width:80rpx;height:80rpx;margin-left:-48rpx;top:-32rpx}
+.sun-icon{width:62rpx;height:62rpx;display:block}
 /* 长辈大字：只放大标签与图标，不改变热区与层叠关系 */
 .bar.large .label{font-size:25rpx}
 .bar.large .icon{width:50rpx;height:50rpx}

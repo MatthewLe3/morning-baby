@@ -13,7 +13,7 @@ function describe(s) {
   // 非 ready 状态（新用户、待审批、被拒绝、被移出等）保留服务端允许展示的状态与通知，
   // 同时清空旧家庭资料，避免把上一份宝宝/记录继续显示在页面上。
   if(!s||s.status!=='ready'){
-    const out=empty()
+    const out=empty();out.briefAge=null
     const status=s&&typeof s.status==='string'?s.status:'loading'
     out.s={status}
     if(s&&typeof s.notice==='string'&&s.notice)out.s.notice=s.notice
@@ -35,7 +35,9 @@ function describe(s) {
   const enabled=mealTypes.filter(k=>s.enabled.includes(k))
   const quickOrder=['milk','meal','play','sleep','diaper','message']
   const quickLabel={milk:'记奶',meal:'记辅食',play:'记陪伴',sleep:'记睡眠',diaper:'记排便',message:'记留言'}
-  const quickActions=quickOrder.filter(k=>enabled.includes(k)).slice(0,3).map((k,i)=>({kind:k,label:quickLabel[k],icon:'/assets/'+k+'.svg',tone:i%2?'green':'apricot'}))
+  const monthLabel=x=>x.replace(/^([1-9]\d*)个月\d+天$/, '$1 个月')
+  const briefAge=age?{actual:monthLabel(age.actual),corrected:monthLabel(age.corrected)}:null
+  const quickActions=quickOrder.filter(k=>enabled.includes(k)).slice(0,3).map((k,i)=>({kind:k,label:quickLabel[k],icon:'/assets/'+k+'.svg',tone:k==='play'?'green':k==='meal'?'peach':'apricot'}))
   const moreItems=enabled.map((k,i)=>({key:'type:'+k,label:typeLabel[k],icon:'/assets/'+k+'.svg',tone:i%2?'green':'apricot'})).concat([{key:'first',label:'第一次',icon:'/assets/play.svg',tone:'green'},...(s.role!=='viewer'?[{key:'settings',label:'记录设置',icon:'/assets/message.svg',tone:'apricot'}]:[])])
   const upcoming=((space.tasks)||[]).filter(t=>t&&!t.done)
     .sort((a,b)=>String((a.date||'')+(a.clock||'')).localeCompare(String((b.date||'')+(b.clock||'')))).slice(0,5)
@@ -63,8 +65,8 @@ function describe(s) {
   const nextMealRecorded=!!(nextMeal&&records.some(r=>r.kind==='meal'&&r.plan&&r.plan.key===nextMeal.key))
   const milkVal=milkCount?{value:String(Math.round(milk)),unit:'ml',recorded:true}:{value:'未记录',unit:'',recorded:false}
   const mealVal=mealCount?{value:String(mealCount),unit:'次',recorded:true}:{value:'未记录',unit:'',recorded:false}
-  const sleepVal=daySleep.total>0?{value:sleepLib.fmt(Math.round(daySleep.total)),unit:'',recorded:true}:{value:'未记录',unit:'',recorded:false}
-  return {s:{...s,space:null,history:[]},age,tasks,breakfast,care:s.care||null,dateLabel,options,records,timeline,
+  const sleepVal=daySleep.total>0?{hours:Math.floor(Math.round(daySleep.total)/60),minutes:Math.round(daySleep.total)%60,value:sleepLib.fmt(Math.round(daySleep.total)),unit:'',recorded:true}:{value:'未记录',unit:'',recorded:false}
+  return {s:{...s,space:null,history:[]},briefAge,age,tasks,breakfast,care:s.care||null,dateLabel,options,records,timeline,
     quickActions,moreItems,
     shortcuts:options.filter(t=>t.on),loading:false,error:'',prefs,large,order:uiPrefs.order,
     sleep:{sessions:(sl.sessions||[]).length,dayTotal:Math.round(daySleep.total),dayText:daySleep.total>0?sleepLib.fmt(daySleep.total):'未记录',nightText:daySleep.night>0?sleepLib.fmt(daySleep.night):''},
@@ -76,7 +78,8 @@ function factory(){return {
   data:{demo:store.demo,s:{status:'loading'},loading:true,error:'',busy:false,prefs:{},large:false,order:ui.ORDER.slice()},
   onShow(){this.syncTab();this.reload()},
   onPullDownRefresh(){return this.reload().finally(()=>wx.stopPullDownRefresh())},
-  syncTab(){tabbar.sync(this,this.route,!!this.data.large)},
+  onResize(){this.setData({topStyle:require('./layout').headerStyle()})},
+  syncTab(){if(!this.data.topStyle)this.onResize();tabbar.sync(this,this.route,!!this.data.large)},
   async reload(){
     if(this.refreshing)return
     this.refreshing=true

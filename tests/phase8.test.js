@@ -102,7 +102,7 @@ test('第8期 每日主题：结合月龄/能力/兴趣做主题并说明理由�
   c.liked.push('toy9')
   const audio=[{id:'m1',title:'小动物儿歌',tags:['儿歌'],lang:'zh'}]
   const plan=play.themePlan(c,age,date,audio)
-  assert.ok(plan.theme&&plan.reason.includes('矫正月龄 12 个月'))
+  assert.ok(plan.theme&&plan.reason.includes('纠正月龄 12 个月'))
   const types=plan.items.map(x=>x.type)
   assert.deepEqual(types.sort(),['audio','book','game','outdoor','toy'].sort())
   assert.ok(plan.items.every(x=>x.reason&&x.body),'每项都展示推荐理由')

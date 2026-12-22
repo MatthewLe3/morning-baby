@@ -39,18 +39,19 @@ function renderLines(lines,large){
    if(style==='page-head')return `<div class="page-head"><div class="page-title">${esc(r.title)}</div></div>`
    if(style==='tabs'||style==='tabs sub')return `<div class="tabs-row ${style==='tabs sub'?'sub':''}"><div class="tabs-inner">${r.actions.map(a=>`<button type="button" class="tab-item ${a.active?'on':''}" data-hub="${a.id}" data-tabs="1">${esc(a.label)}</button>`).join('')}</div></div>`
    if(style==='weekbar')return `<div class="week-card"><div class="week-head"><div class="week-range">${esc(r.title)}</div><div class="week-nav">${r.actions.map(a=>`<button type="button" class="act small ${a.active?'on':''}" data-hub="${a.id}">${esc(a.label)}</button>`).join('')}</div></div>${r.body?`<div class="week-sub">${esc(r.body)}</div>`:''}<div class="week-scroll"><div class="week-days">${r.days.map(d=>`<button type="button" class="week-day ${d.active?'on':''}" data-hub="${d.act.id}" data-tabs="1"><span class="wd">${esc(d.week)}</span><span class="wn">${esc(d.num)}</span>${d.isToday?'<span class="today-dot"></span>':''}</button>`).join('')}</div></div></div>`
-   if(style==='nextmeal')return `<div class="nextmeal-card"><div class="nm-text"><div class="nm-badge">${esc(r.badge)}</div><div class="nm-title">${esc(r.title)}</div><div class="nm-sub">${esc(r.body)}</div><div class="nm-actions">${r.actions.map((a,j)=>`<button type="button" class="act ${j===0?'on':''}" data-hub="${a.id}">${esc(a.label)}</button>`).join('')}</div></div><img class="nm-art" alt="" src="${assetSrc(r.art)}"></div>`
-   if(style==='meal')return `<div class="meal-row ${r.warn?'warn':''}"><div class="meal-time">${esc(r.time)}</div><div class="meal-rail"><div class="meal-dot ${r.status==='已记录'?'done':r.status==='下一餐'?'next':''}"></div></div><div class="meal-main"><div class="meal-line"><div class="meal-title">${esc(r.name)}<span class="meal-slot"> · ${esc(r.slot)}</span></div><div class="meal-status ${r.status==='已记录'?'done':r.status==='下一餐'?'next':r.warn?'warn':''}">${esc(r.status)}</div></div>${r.body?`<div class="meal-sub">${esc(r.body)}</div>`:''}${acts(r.actions)}</div></div>`
+   if(style==='nextmeal')return `<div class="nextmeal-card"><div class="nm-text"><div class="nm-badge">${esc(r.badge)}</div><div class="nm-title">${esc(r.title)}</div>${r.locked?'<div class="nm-sub">已锁定</div>':''}<div class="nm-actions">${r.actions.map((a,j)=>`<button type="button" class="act ${j===0?'on':''}" data-hub="${a.id}">${esc(a.label)}</button>`).join('')}</div></div><img class="nm-art" alt="" src="${assetSrc(r.art)}"></div>`
+   if(style==='meal')return `<div class="meal-row ${r.warn?'warn':''} ${r.status==='下一餐'?'current':''}"><div class="meal-time">${esc(r.time)}</div><div class="meal-rail"><div class="meal-dot ${r.status==='已记录'?'done':r.status==='下一餐'?'next':''}"></div></div><div class="meal-main"><div class="meal-line" data-hub="${r.expand.id}"><div class="meal-title">${esc(r.slot)} · ${esc(r.name)}${r.locked?'（锁）':''}</div><div class="meal-status ${r.status==='已记录'?'done':r.status==='下一餐'?'next':r.warn?'warn':''}">${esc(r.status)}</div></div>${r.open||r.warn?`<div class="meal-sub">${esc(r.body)}</div>`:''}${r.open?acts(r.actions):''}</div></div>`
    if(style==='theme')return `<div class="theme-card"><img class="theme-art" alt="" src="${assetSrc(r.art)}"><div class="theme-text"><div class="theme-badge">${esc(r.badge)}</div><div class="theme-title">${esc(r.title)}</div><div class="theme-body">${esc(r.body)}</div>${r.steps?`<div class="theme-steps">${esc(r.steps)}</div>`:''}<div class="theme-actions">${r.actions.map((a,j)=>`<button type="button" class="act ${(a.active||j===0)?'on':''}" data-hub="${a.id}">${esc(a.label)}</button>`).join('')}</div></div></div>`
-   if(style==='theme-item')return `<div class="theme-item"><div class="ti-icon ${esc(r.kind)}"><div class="ti-glyph">${esc(r.kind==='book'?'文':r.kind==='audio'?'音':r.kind==='toy'?'玩':r.kind==='outdoor'?'外':'动')}</div></div><div class="ti-main"><div class="ti-title">${esc(r.title)}</div><div class="ti-sub">${esc(r.body)}</div></div>${r.actions.length?r.actions.map(a=>`<button type="button" class="ti-act" data-hub="${a.id}">${esc(a.label)} ›</button>`).join(''):'<span class="ti-chev">›</span>'}</div>`
+   if(style==='theme-item')return `<div class="theme-item"><img class="topic-symbol ${esc(r.kind)}" alt="" src="${assetSrc('topic-'+r.kind+'.svg')}"><div class="ti-main"><div class="ti-title">${esc(r.prefix)}${esc(r.title)}</div><div class="ti-sub">${esc(['book','audio'].includes(r.kind)?r.caption:r.body)}</div></div>${r.actions.map(a=>`<button class="ti-act" aria-label="${esc(a.label)}" data-hub="${a.id}">›</button>`).join('')}</div>`
    if(style==='duration')return `<div class="duration-card"><div class="sec-title">${esc(r.title)}</div><div class="duration-opts">${r.actions.map(a=>`<button type="button" class="dur-pill ${a.active?'on':''}" data-hub="${a.id}">${esc(a.label)}</button>`).join('')}</div></div>`
    if(style==='player'){
      const cover=r.media&&r.media.type==='image'?`<img class="cover-img" data-media="${i}" alt="">`:`<img class="cover-img" alt="" src="${assetSrc(r.defaultCover||'za005-moon.svg')}">`
-     const ctrl=r.active?`<div class="player-controls"><button type="button" class="p-side" data-hub="${r.modeAct.id}">${esc(r.modeLabel)}</button><button type="button" class="p-btn" data-hub="${r.prevAct.id}"><img alt="上一首" src="${assetSrc('player/prev.svg')}"></button><button type="button" class="p-play" data-hub="${r.playAct.id}"><img alt="${r.playing?'暂停':'播放'}" src="${assetSrc('player/'+(r.playing?'pause':'play')+'.svg')}"></button><button type="button" class="p-btn" data-hub="${r.nextAct.id}"><img alt="下一首" src="${assetSrc('player/next.svg')}"></button><button type="button" class="p-side" data-hub="${r.timerAct.id}">定时</button></div>`:''
-     const prog=r.active?`<div class="player-progress"><input type="range" min="0" max="${r.length}" value="${r.position}" data-seek="${i}" aria-label="播放进度"><div class="times"><span>${esc(r.elapsed)}</span><span>${esc(r.total)}</span></div></div>`:''
-     return `<div class="player-card"><div class="cover-wrap">${cover}</div><div class="player-title">${esc(r.title)}</div><div class="player-sub">${esc(r.subtitle)}</div>${r.badge?`<div class="player-badge">${esc(r.badge)}</div>`:''}${prog}${ctrl}</div>`
+     const ctrl=r.active?`<div class="player-controls"><button type="button" class="p-side" data-hub="${r.modeAct.id}">${esc(r.compactMode)}</button><button type="button" class="p-btn" data-hub="${r.prevAct.id}"><img alt="上一首" src="${assetSrc('player/prev.svg')}"></button><button type="button" class="p-play" data-hub="${r.playAct.id}"><img alt="${r.playing?'暂停':'播放'}" src="${assetSrc('player/'+(r.playing?'pause':'play')+'.svg')}"></button><button type="button" class="p-btn" data-hub="${r.nextAct.id}"><img alt="下一首" src="${assetSrc('player/next.svg')}"></button><button type="button" class="p-side" data-hub="${r.timerAct.id}">${esc(r.timerLabel==='未开启'?'定时':r.timerLabel)}</button></div>`:''
+     const prog=r.active?`<div class="player-progress"><input type="range" min="0" max="${r.length}" value="${r.position}" style="--played:${100*r.position/r.length}%" data-seek="${i}" aria-label="播放进度"><div class="times"><span>${esc(r.displayTime)}</span><span>${esc(r.total.padStart(5,'0'))}</span></div></div>`:''
+     return `<div class="player-card"><div class="cover-wrap">${cover}</div><div class="player-title">${esc(r.title)}</div><div class="player-sub">${esc(r.subtitle)}</div>${prog}${ctrl}</div>`
    }
-   if(style==='queue')return `<div class="queue-row"><span class="q-num">${esc(r.num)}</span><div class="grow"><div class="q-title">${esc(r.title)}</div><div class="q-sub">${esc(r.sub)}</div></div>${r.actions.map(a=>`<button type="button" class="q-play" data-hub="${a.id}">${esc(a.label)}</button>`).join('')}</div>`
+   if(style==='idle')return `<div class="idle-player">${r.body?'<div class="muted">'+esc(r.body)+'</div>':''}${acts(r.actions)}</div>`
+   if(style==='queue')return `<div class="queue-row"><span class="q-num">${esc(r.num)}</span><button class="grow q-play" data-hub="${r.actions[0].id}"><span class="q-title">${esc(r.title)}</span>${r.expanded?'<span class="q-sub">'+esc(r.sub)+'</span>':''}</button><span class="queue-time">${esc(r.time)}</span><button class="queue-more" data-hub="${r.details.id}" aria-label="更多">···</button></div>`
    if(style==='track')return `<div class="track-row"><div class="track-cover"><img ${r.media&&r.media.type==='image'?`data-media="${i}" alt=""`:`src="${assetSrc('za005-moon.svg')}" alt=""`}></div><div class="track-main"><div class="track-title">${esc(r.title)}</div><div class="track-sub">${esc(r.body)}</div>${acts(r.actions,true)}</div></div>`
    if(style==='notice')return `<div class="notice ${r.tone==='warn'?'warn':''}"><div class="notice-title">${esc(r.title)}</div>${r.body?`<div class="notice-body">${esc(r.body)}</div>`:''}${acts(r.actions)}</div>`
    if(style==='empty')return `<div class="empty-state"><div class="empty-title">${esc(r.title)}</div>${r.body?`<div class="empty-body">${esc(r.body)}</div>`:''}${r.actions.length?`<div class="empty-actions">${r.actions.map(a=>`<button type="button" class="act ${a.active?'on':''}" data-hub="${a.id}">${esc(a.label)}</button>`).join('')}</div>`:''}</div>`
@@ -79,11 +80,11 @@ async function render(page=current,group){
  const large=state&&state.me?require('./ui').largeFor(state.me,state.space?.prefs||{}):!!state?.space?.prefs?.large
  if(['eat','play','music','growth'].includes(page)){
   document.querySelector('main').classList.toggle('large',false)
-  app.className='wrap feat'+(large?' big':'')
+  app.className='wrap feat'+(current==='growth'?'':' root-page')+(large?' big':'')
   await feature.open(page,changed||!!group,group?{group}:undefined)
  }else{
   document.querySelector('main').classList.toggle('large',large)
-  app.className='wrap '+(page==='home'?'home':page==='family'?'family':page==='members'?'members':'profile')
+  app.className='wrap '+(page==='home'?'home':page==='family'?'family':page==='members'?'members':'profile')+(large?' big':'')
   app.innerHTML=page==='home'?views.home(state):page==='family'?views.family(state):page==='members'?views.members(state):views.profile(state,returnTo)
   if(!document.querySelector('#app .page'))document.documentElement.classList.toggle('big',large)
  }
@@ -102,6 +103,8 @@ function renderMoreSheet(){
   const key=el.dataset.more
   editor.innerHTML=''
   if(key.startsWith('type:'))openAdd(key.slice(5))
+  else if(key==='settings')render('growth','display')
+  else if(key==='first')render('growth','records')
  })
 }
 function openAdd(kind){
@@ -153,7 +156,12 @@ document.addEventListener('click',async e=>{
    return
   }
   if(action==='tasks'){openSimpleSheet(`<div class="sheet"><div class="handle"></div><div class="sheet-head"><span class="sheet-title">全部安排</span><span class="link" data-close>关闭</span></div>${pageUtil.describe(state).upcoming.map(t=>`<div class="task-row"><span class="task-when">${esc(t.when)}</span><div class="grow"><span class="em">${esc(t.title)}</span><div class="muted">${esc(t.owner)}</div></div></div>`).join('')||'<div class="muted">暂无待办安排</div>'}</div>`);return}
-  if(action==='timeline')return
+  if(action==='timeline'){
+   const d=pageUtil.describe(state)
+   openSimpleSheet(`<div class="sheet"><div class="sheet-head"><span class="sheet-title">${esc(d.dateLabel)}</span><button data-close>关闭</button></div>${d.timeline.map((r,i)=>`<div class="tl-row"><span class="tl-time">${esc(r.stamp)}</span><div class="grow">${esc(r.label)} · ${esc(r.value)}<div class="muted">${esc(r.by)}</div></div>${r.canUndo?'<button class="tl-act" data-act="undo:'+i+'">撤回</button>':''}</div>`).join('')||'今天还没有记录'}</div>`)
+   return
+  }
+  if(action==='sleepmenu')return render('growth','records')
   if(action==='handoff')return
  }
 })
@@ -225,9 +233,9 @@ function browserIO(){
   report:async()=>{},
   recall:k=>wx.getStorageSync(k),remember:(k,v)=>wx.setStorageSync(k,v),
   audio:()=>({load(src,t){audio.src=src;audio.currentTime=t},play:()=>audio.play().catch(()=>{}),pause:()=>audio.pause(),seek:t=>audio.currentTime=t,listen(fn){audio.ontimeupdate=()=>fn.time(audio.currentTime,audio.duration);audio.onended=fn.end;audio.onpause=fn.pause;audio.onplay=fn.play;audio.onerror=fn.error}}),
-  player(){if(!player){player=require('./player')(io);player.attach(()=>setTimeout(()=>feature.refresh(),0))}return player},
+  player(){if(!player){player=require('./player')(io);player.attach(()=>setTimeout(()=>{if(current==='music')feature.refresh()},0))}return player},
   display(lines,large){
-   app.className='wrap feat'+(large?' big':'')
+   app.className='wrap feat'+(current==='growth'?'':' root-page')+(large?' big':'')
    app.innerHTML=renderLines(lines,large)
    hydrateMedia(lines)
   },

@@ -15,6 +15,16 @@ function indexOfPage(page){
   return TABS.findIndex(t=>t.key===clean||t.page===clean)
 }
 // 页面在 onShow / 数据刷新后调用；非底栏页面返回 -1 且不修改选中态。
+function hasOverlay(d){
+  return !!(d&&(d.editor||d.sheet||d.recording||(d.fields&&d.fields.length)))
+}
+// 让自定义底栏自己卸载视图。原生容器的层叠顺序不依赖页面的 z-index。
+function setOverlay(page,patch){
+  const hidden=hasOverlay({...page.data,...patch})
+  const bar=typeof page.getTabBar==='function'&&page.getTabBar()
+  if(bar&&bar.setData&&!!(bar.data&&bar.data.covered)!==hidden)bar.setData({covered:hidden})
+  page.setData(patch)
+}
 function sync(page,route,large){
   if(!page||typeof page.getTabBar!=='function')return -1
   const bar=page.getTabBar()
@@ -28,6 +38,7 @@ function sync(page,route,large){
   const index=indexOfRoute(path)
   if(index<0)return -1
   const patch={}
+  if(!!(bar.data&&bar.data.covered)!==hasOverlay(page.data))patch.covered=hasOverlay(page.data)
   if(!bar.data||bar.data.selected!==index)patch.selected=index
   if(large!==undefined&&(!bar.data||!!bar.data.large!==!!large))patch.large=!!large
   if(Object.keys(patch).length)bar.setData(patch)
@@ -36,4 +47,4 @@ function sync(page,route,large){
 function largeFor(state){
   return !!(state&&state.space&&state.space.prefs&&state.space.prefs.large)
 }
-module.exports={TABS,indexOfRoute,indexOfPage,sync,largeFor}
+module.exports={hasOverlay,setOverlay,TABS,indexOfRoute,indexOfPage,sync,largeFor}

@@ -10,7 +10,7 @@
     </view>
     <view class="age-div"></view>
     <view class="age-sub">
-      <view class="age-label">矫正月龄</view>
+      <view class="age-label">纠正月龄</view>
       <view class="age-corrected {{age.pending?'pending':''}}">{{age.corrected}}</view>
       <view class="muted">{{age.correctedNote}}</view>
     </view>
@@ -43,7 +43,7 @@
           <view class="step-input"><input type="number" value="{{form.earlyDays}}" maxlength="3" placeholder="0" confirm-type="done" cursor-spacing="140" data-field="earlyDays" bindinput="onEarlyDaysInput" bindfocus="onFieldFocus" bindblur="onEarlyDaysBlur"/><text class="step-unit">天</text></view>
           <view class="step-btn {{canIncrease?'':'disabled'}}" bindtap="onStepEarlyDays" data-step="1" aria-role="button" aria-label="提前天数加一">＋</view>
         </view>
-        <view class="muted field-help">可填 0–180 天；计算矫正月龄时会扣除提前出生的天数。</view>
+        <view class="muted field-help">可填 0–180 天；计算纠正月龄时会扣除提前出生的天数。</view>
       </block>
       <view wx:else class="readonly">{{earlyDaysText}}</view>
     </view>

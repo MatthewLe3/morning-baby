@@ -96,7 +96,7 @@ module.exports=h=>{
      return dayList.find(x=>x.r&&!x.why&&!x.linked)||dayList.find(x=>x.r&&!x.why)||dayList.find(x=>x.r)||null
    }
    const nx=pickNext()
-   const nextKey=nx?nx.key:null
+   const nextKey=isToday&&nx&&!nx.linked&&!nx.why&&F.SLOT_TIMES[nx.j]>=nowClock?nx.key:null
    if(q.openMeal===undefined)q.openMeal=''
    // 一周日期条：每天一个可点日期；当前选中深绿，今天有小圆点
    const days=Array.from({length:7},(_,i)=>{
@@ -104,9 +104,14 @@ module.exports=h=>{
      return {date:dt,week:'一二三四五六日'[i],num:dt.slice(8),isToday:dt===s.date,active:i===d,act:b(dt,()=>{q.weekday=i})}
    })
    const range=(Number(start.slice(5,7))+'月'+Number(start.slice(8))+'日 — '+(Number(F.offset(start,6).slice(5,7))+'月'+Number(F.offset(start,6).slice(8))+'日'))
-   block('weekbar',{title:range,body:f.ready?'只推荐已确认的食材 · '+F.textures[f.texture]:'请先确认辅食准备与可接受质地',days,selected:d,
-     actions:[b('上周',()=>{q.week=F.offset(start,-7);q.weekday=0;q.openMeal=undefined}),b('本周',()=>{q.week=F.monday(s.date);q.weekday=0;q.openMeal=undefined}),b('换一周',()=>{q.week=F.offset(start,7);q.weekday=0;q.openMeal=undefined})]})
-   row('本周安排',(f.mode!==1?'自动模式按周生成；':'完全自定模式；')+'锁定餐次不会被生成或复制覆盖。',[
+   block('weekbar',{title:range,body:f.ready?'':'请先确认辅食准备与可接受质地',days,selected:d,
+     actions:[b('换一周',()=>{q.weekPicker=!q.weekPicker})]})
+   if(q.weekPicker)row('选择周次','',['上周','本周','下周'].map((label,i)=>b(label,()=>{
+     q.week=i===1?F.monday(s.date):F.offset(start,(i-1)*7)
+     q.weekday=i===1?Array.from({length:7},(_,j)=>F.offset(q.week,j)).indexOf(s.date):0
+     q.weekPicker=false;q.openMeal='';q.manageWeek=false
+   })),'toolbar')
+   const management=()=>row('本周安排',(f.mode!==1?'自动模式按周生成；':'完全自定模式；')+'锁定餐次不会被生成或复制覆盖。',[
      f.mode!==1&&edit('生成本周',async()=>{F.generate(f,s,start,Date.now()%997);await commit();io.toast('已生成本周食谱，锁定餐次保留')},true),
      edit('复制到下周',async()=>{
        if(!await io.confirm('把本周未锁定且无冲突的餐次复制到下周？覆盖下周未锁定的对应餐次。'))return
@@ -117,9 +122,9 @@ module.exports=h=>{
    if(!h.write)row('共享周计划','只读成员可查看；照护成员可记用餐，家庭排餐与扣减对全家可见。')
    if(bad.length)block('notice',{tone:'warn',title:'冲突餐次 · '+bad.length+' 个已暂停',body:bad.map(x=>x.date.slice(5)+' '+F.slots[x.slot]+(x.locked?'（已锁）':'')+' · '+x.title+' · '+x.reason).join('\n')+'\n与当前禁用/疑似过敏/未确认食材冲突，已暂停推荐，不随月龄自动解除，也不会擅自换菜。',
      actions:bad.filter(x=>x.locked&&edit).slice(0,4).map(x=>edit('解锁 '+x.date.slice(5)+' '+F.slots[x.slot],async()=>{f.locked=toggle(f.locked,x.key);await commit()}))})
-   if(nx&&nx.r){
+   if(nx&&nx.r&&!nx.why){
      const r=nx.r,lock=nx.lock
-     block('nextmeal',{badge:'下一餐 / '+F.SLOT_TIMES[nx.j]+' '+F.slots[nx.j],title:r.title,
+     block('nextmeal',{locked:!!lock,badge:(isToday?(nextKey?'下一餐':'今日餐单'):date.slice(5))+'　/　'+F.SLOT_TIMES[nx.j]+' '+F.slots[nx.j],title:r.title,
        body:(isToday?'今天':date.slice(5))+' · '+r.parts.join('、')+' · 约 '+r.minutes+' 分钟'+(nx.linked?' · 已记实际用餐':lock?' · 已锁':''),
        art:'/assets/za005-bowl.svg',
        actions:[b('查看做法',()=>{q.slot='';show(r.id)}),rate(r,nx.key)]})
@@ -127,7 +132,8 @@ module.exports=h=>{
    if(!Object.keys(f.plan).some(k=>k>=start&&k.slice(0,10)<=F.offset(start,6))){
      block('empty',{title:'这一周还没有安排',body:warn,actions:[edit('生成本周',async()=>{F.generate(f,s,start,Date.now()%997);await commit()},true),edit('先看偏好',()=>{q.tab=5}),edit('选食材',()=>{q.tab=2})]})
    }
-   row((isToday?'今天的餐单':date.slice(5)+' 的餐单'),(isToday?'':'仅显示 '+date+' 的安排与实际用餐，不使用今天的下一餐。'),[],'heading')
+   row(isToday?'今天的餐单':date.slice(5)+' 的餐单','',[edit(q.manageWeek?'收起':'调整食谱',()=>{q.manageWeek=!q.manageWeek})],'heading')
+   if(h.write&&q.manageWeek)management()
    if(!dayList.some(x=>x.r))block('empty',{title:'这一天还没有排餐',body:'先在一周食谱选菜，或确认偏好后生成一周安排。',actions:[edit('选菜',()=>{fail();q.slot=date+'_0';q.tab=1;q.only=true}),edit('先看偏好',()=>{q.tab=5})]})
    if(dayList.some(y=>y.r))for(const x of dayList){
      const openKey=q.openMeal
@@ -143,11 +149,12 @@ module.exports=h=>{
        !x.lock&&edit('清空',async()=>{delete f.plan[x.key];await commit()})
      ].filter(Boolean):[]
      const open=openKey===x.key
-     const actions=open?core.concat(secondary,edit('收起',()=>{q.openMeal=''})):[edit(x.r?'调整':'安排',()=>{q.openMeal=x.key})]
-     block('meal',{time:F.SLOT_TIMES[x.j],slot:F.slots[x.j],name:x.r?x.r.title:'待安排',title:x.r?x.r.title:'待安排',status,body:x.why?x.why:(x.r?(x.r.parts.join('、')+' · '+x.r.minutes+' 分钟'+(x.r&&x.lock?' · 已锁':'')):'尚未安排'),warn:!!x.why,
+     const expand=b(open?'收起':x.r?'调整':'安排',()=>{q.openMeal=open?'':x.key})
+     const actions=open?core.concat(secondary,expand):[expand]
+     block('meal',{open,expand,locked:x.lock,time:F.SLOT_TIMES[x.j],slot:F.slots[x.j],name:x.r?x.r.title:'待安排',title:x.r?x.r.title:'待安排',status,body:x.why?x.why:(x.r?(x.r.parts.join('、')+' · '+x.r.minutes+' 分钟'+(x.r&&x.lock?' · 已锁':'')):'尚未安排'),warn:!!x.why,
        actions:actions.filter(Boolean)})
    }
-   row('本周一览',Array.from('一二三四五六日',(n,i)=>'周'+n+'　'+SLOT_ORDER.map(j=>{
+   if(q.manageWeek||!h.write)row('本周一览',Array.from('一二三四五六日',(n,i)=>'周'+n+'　'+SLOT_ORDER.map(j=>{
      const r=get(f.plan[F.offset(start,i)+'_'+j])
      return !r?'—':F.reason(r,f,s)?'需核对':r.title
    }).join(' / ')).join('\n'),[],'detail')

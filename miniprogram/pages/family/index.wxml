@@ -1,4 +1,4 @@
-<view class="wrap family {{large?'big':''}}">
+<view style="{{topStyle}}" class="wrap family {{large?'big':''}}">
  <view wx:if="{{loading}}" class="state-loading">正在读取家庭…</view>
  <view wx:elif="{{error}}" class="state-error panel"><view class="em">暂时无法读取</view><view class="muted">{{error}}</view><button class="primary" bindtap="reload">重试</button></view>
  <view wx:elif="{{s.status==='pending'}}" class="panel onboard-card">
@@ -26,7 +26,7 @@
    <view class="baby-avatar"><image src="/assets/tab/sun-on.svg" mode="aspectFit"/></view>
    <view class="grow">
     <view class="baby-name">{{s.baby.name||'宝宝'}}</view>
-    <view class="baby-sub">宝宝档案 · {{age?('矫正 '+age.corrected+' · 实际 '+age.actual):'完善出生日期与档案'}}</view>
+    <view class="baby-sub">宝宝档案 · {{age?('纠正 '+briefAge.corrected):'完善出生日期与档案'}}</view>
    </view>
    <text class="chev">›</text>
   </view>
@@ -71,6 +71,6 @@
     <view class="menu-right"><text class="menu-sub">待同步、备份与导出</text><text class="chev">›</text></view>
    </view>
   </view>
-  <view class="family-foot muted">当前身份：{{s.name}} · {{s.role==='admin'?'管理员':s.role==='carer'?'照护成员':'只读成员'}}{{demo?' · 本机演示':''}}</view>
+  <view wx:if="{{demo}}" class="family-foot muted">本机演示</view>
  </block>
 </view>

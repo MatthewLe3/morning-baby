@@ -38,23 +38,24 @@ figcaption{margin-top:10px;font-size:13px;color:#76695D;text-align:center}
 .card{height:96px;border-radius:22px;background:#F7E8D3;margin-top:16px}
 .card.short{height:150px;background:#F7F3EA}
 .bar{position:absolute;left:0;right:0;bottom:0;height:calc(58px + env(safe-area-inset-bottom));padding:0 7px env(safe-area-inset-bottom);
-  background:#FCFAF5;border-top:1px solid #EAE4D9;display:flex;align-items:stretch}
+  background:#FFFFFF;border-top:1px solid #EAE4D9;display:flex;align-items:stretch}
 .item{position:relative;flex:1;min-width:0;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:5px;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
 .item:active{opacity:.72}
-.indicator{position:absolute;top:0;left:50%;margin-left:-9px;width:18px;height:3px;border-radius:2px;background:#A55028;opacity:0}
+.indicator{position:absolute;top:0;left:50%;margin-left:-13px;width:26px;height:3px;border-radius:2px;background:#A55028;opacity:0}
 .item.on .indicator{opacity:1}
 .icon{width:23px;height:23px;display:block}
-.label{margin-top:2px;font-size:11px;line-height:1.2;color:#76695D}
+.label{margin-top:2px;font-size:12px;line-height:1.2;color:#76695D}
 .item.on .label{color:#A55028;font-weight:700}
 .center{justify-content:flex-end;padding:0 0 4px}
 .center .label{margin-top:0}
-.sun{position:absolute;top:-17px;left:50%;margin-left:-25px;width:50px;height:50px;border-radius:50%;border:4px solid #FCFAF5;display:flex;align-items:center;justify-content:center;background:#F7E8D3;box-shadow:0 2px 6px rgba(55,47,41,.10)}
+.sun{position:absolute;top:-19px;left:50%;margin-left:-27px;width:54px;height:54px;box-sizing:border-box;border-radius:50%;border:4px solid #FFFFFF;display:flex;align-items:center;justify-content:center;background:#FFECD6}
 .sun.live{background:#FFB565}
+.sun.dim{width:48px;height:48px;margin-left:-24px;top:-16px}
 .sun-icon{width:32px;height:32px;display:block}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#372F29;color:#FCFAF5;border-radius:14px;padding:9px 16px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 </style>
-<header><h1>早安呀~ · 居中底栏预览</h1><p>固定五栏：吃饭 / 陪伴 / 今天 / 听听 / 我家。参考 375 宽：全宽底栏、分隔线 #EAE4D9、中间小太阳 #FFB565（未选 #F7E8D3）；其他四项选中只保留短线 #A55028 与加粗文字，去掉多余底块。</p></header>
+<header><h1>早安呀~ · 居中底栏预览</h1><p>固定五栏：吃饭 / 陪伴 / 今天 / 听听 / 我家。参考 375 宽：全宽底栏、分隔线 #EAE4D9、中间小太阳 #FFB565（未选 #FFECD6）；其他四项选中只保留短线 #A55028 与加粗文字，去掉多余底块。</p></header>
 <main class="stage">${frame('home',375,2)}${frame('other',375,1)}${frame('narrow',320,3)}</main>
 <div class="toast" id="toast" role="status"></div>
 <script>

@@ -1,5 +1,6 @@
 const common=require('../../utils/page')
 const base=common()
+const {setOverlay}=require('../../utils/tabbar')
 const store=require('../../utils/store')
 const outbox=require('../../utils/outbox')
 const sync=require('../../utils/sync')
@@ -96,19 +97,19 @@ Page({
   openCare(){
     const c=this.data.care
     if(!c)return
-    this.setData({sheet:'handoff',handoffTo:'',handoffNote:'',membersPick:c.canStart?this.data.s.members.filter(m=>m.id!==this.data.s.me&&m.role!=='viewer').map(m=>({...m,caption:m.role==='admin'?'管理员':'照护成员'})):[]})
+    setOverlay(this,{sheet:'handoff',handoffTo:'',handoffNote:'',membersPick:c.canStart?this.data.s.members.filter(m=>m.id!==this.data.s.me&&m.role!=='viewer').map(m=>({...m,caption:m.role==='admin'?'管理员':'照护成员'})):[]})
   },
   openMore(){
     if(this.data.s.role==='viewer')return
-    this.setData({sheet:'more',moreTime:clock(Date.now())})
+    setOverlay(this,{sheet:'more',moreTime:clock(Date.now())})
   },
   moreTap(e){
     const key=String(e.currentTarget.dataset.key||'')
     if(!key)return
-    if(key.startsWith('type:')){const kind=key.slice(5);this.setData({sheet:''});this.start({currentTarget:{dataset:{kind}}})}
-    else if(key==='first'){this.setData({sheet:''});this.openFirst()}
-    else if(key==='sleepAdd'){this.openSleepAdd()}
-    else if(key==='settings'){this.setData({sheet:''});this.gotoSettings()}
+    if(key==='type:sleep'){this.openSleepAdd()}
+    else if(key.startsWith('type:')){const kind=key.slice(5);this.start({currentTarget:{dataset:{kind}}})}
+    else if(key==='first'){this.openFirst()}
+    else if(key==='settings'){setOverlay(this,{sheet:''});this.gotoSettings()}
   },
   gotoSettings(){
     if(typeof wx.navigateTo==='function')wx.navigateTo({url:'/pages/growth/index?group=display',fail:()=>{if(wx.switchTab)wx.switchTab({url:'/pages/family/index'})}})
@@ -116,7 +117,7 @@ Page({
   openSleepAdd(){
     if(!this.data.s||this.data.s.role==='viewer')return
     const now=Date.now(),start=now-30*60000
-    this.setData({sheet:'sleepAdd',sleepAdd:{startDate:day(start),startTime:clock(start),endDate:day(now),endTime:clock(now)}})
+    setOverlay(this,{sheet:'sleepAdd',sleepAdd:{startDate:day(start),startTime:clock(start),endDate:day(now),endTime:clock(now)}})
   },
   sleepAddField(e){const k=e.currentTarget.dataset.k;this.setData({['sleepAdd.'+k]:e.detail.value})},
   async saveSleepAdd(){
@@ -128,15 +129,15 @@ Page({
     try{
       sleepLib.backfill(v,this.who(),start,end,Date.now())
       const ok=await this.action('saveSpace',{key:'sleep',value:v})
-      if(ok){this.setData({sheet:'',sleepAdd:null});toast('已补记睡眠')}
+      if(ok){setOverlay(this,{sheet:'',sleepAdd:null});toast('已补记睡眠')}
     }catch(e){toast(e.message||'无法补记睡眠')}
   },
-  openSleepMenu(){if(!this.data.sleepActive)return;this.setData({sheet:'sleepMenu'})},
-  wakeFromMenu(){this.setData({sheet:''});this.addWake()},
-  fixFromMenu(){const id=this.data.sleepActive&&this.data.sleepActive.id;this.setData({sheet:''});if(id)this.openSleepFix({currentTarget:{dataset:{id}}})},
-  openTasks(){if(this.data.upcoming.length)this.setData({sheet:'tasks'})},
+  openSleepMenu(){if(!this.data.sleepActive)return;setOverlay(this,{sheet:'sleepMenu'})},
+  wakeFromMenu(){setOverlay(this,{sheet:''});this.addWake()},
+  fixFromMenu(){const id=this.data.sleepActive&&this.data.sleepActive.id;setOverlay(this,{sheet:''});if(id)this.openSleepFix({currentTarget:{dataset:{id}}})},
+  openTasks(){if(this.data.upcoming.length)setOverlay(this,{sheet:'tasks'})},
   toggleTimeline(){this.setData({showAllRecords:!this.data.showAllRecords})},
-  closeAndTimeline(){this.setData({sheet:'',showAllRecords:true})},
+  closeAndTimeline(){setOverlay(this,{sheet:'',showAllRecords:true})},
   refreshPlayer(){const st=wechat.playerState();this.setData({playing:st&&st.active?{title:st.active.title,playing:!!st.playing}:null})},
   async togglePlaying(){wechat.playerAction('toggle');this.refreshPlayer()},
   async nextPlaying(){wechat.playerAction('next');this.refreshPlayer()},
@@ -236,19 +237,19 @@ Page({
     const editor=types.find(t=>t.id===e.currentTarget.dataset.kind)
     const now=Date.now()
     this.draftId='rec-'+now.toString(36)+'-'+Math.random().toString(36).slice(2,8)
-    this.setData({editor,value:'',whenDate:day(now),whenTime:clock(now),editingId:'',editingAuthor:'',editingDay:'',draftId:this.draftId})
+    setOverlay(this,{sheet:'',editor,value:'',whenDate:day(now),whenTime:clock(now),editingId:'',editingAuthor:'',editingDay:'',draftId:this.draftId})
   },
   edit(e){
     const r=this.data.records[e.currentTarget.dataset.index]
     if(!r||!r.canEdit||this.data.busy)return
     const editor=types.find(t=>t.id===r.kind)
-    this.setData({editor,value:r.kind==='milk'?String(r.value).replace(/ ml$/,''):r.value,
+    setOverlay(this,{editor,value:r.kind==='milk'?String(r.value).replace(/ ml$/,''):r.value,
       whenDate:r.day,whenTime:clock(r.time),editingId:r.id,editingAuthor:r.author,editingDay:r.day})
   },
   input(e){this.setData({value:e.detail.value})},
   whenDate(e){this.setData({whenDate:e.detail.value})},
   whenTime(e){this.setData({whenTime:e.detail.value})},
-  close(){if(!this.data.busy)this.setData({editor:null,value:'',editingId:'',editingAuthor:'',editingDay:''})},
+  close(){if(!this.data.busy)setOverlay(this,{editor:null,value:'',editingId:'',editingAuthor:'',editingDay:''})},
   async save(){
     const {editor,value,whenDate,whenTime,editingId,editingAuthor,editingDay,draftId,busy}=this.data
     if(busy||!editor||!String(value).trim())return
@@ -322,7 +323,7 @@ Page({
     const a=this.data.sleepActive
     if(!a){
       this.stopTick();this.tickId=''
-      if(this.data.sleepTickText||this.data.sleepCompact)this.setData({sleepTickText:'',sleepCompact:false})
+      if(this.data.sleepTickText||this.data.sleepCompact)this.setData({sleepTickText:'',sleepMinutes:0,sleepCompact:false})
       return
     }
     if(this.timer&&this.tickId===a.id){this.syncTick();return}
@@ -337,7 +338,7 @@ Page({
     if(!a)return
     const mins=Math.floor(Math.max(0,Date.now()-a.start)/60000)
     const compact=mins>=300
-    if(this.data.sleepTickText!==sleepLib.fmt(mins)||!!this.data.sleepCompact!==compact)this.setData({sleepTickText:sleepLib.fmt(mins),sleepCompact:compact})
+    if(this.data.sleepTickText!==sleepLib.fmt(mins)||!!this.data.sleepCompact!==compact)this.setData({sleepTickText:sleepLib.fmt(mins),sleepMinutes:mins,sleepCompact:compact})
   },
   async toggleSleep(){
     if(this.data.busy||this.data.s.role==='viewer')return
@@ -366,7 +367,7 @@ Page({
     if(!target)return
     const active=!target.end
     const end=active?Date.now():target.end
-    this.setData({sheet:'sleep',sleepFix:{id,active,startDate:day(target.start),startTime:clock(target.start),endDate:day(end),endTime:clock(end),edits:(target.edits||[]).length}})
+    setOverlay(this,{sheet:'sleep',sleepFix:{id,active,startDate:day(target.start),startTime:clock(target.start),endDate:day(end),endTime:clock(end),edits:(target.edits||[]).length}})
   },
   fixDate(e){const k=e.currentTarget.dataset.k;this.setData({['sleepFix.'+k]:e.detail.value})},
   async saveSleepFix(){
@@ -379,13 +380,13 @@ Page({
     try{
       sleepLib.correct(v,this.who(),{id:sleepFix.id,start,end},Date.now())
       const ok=await this.action('saveSpace',{key:'sleep',value:v})
-      if(ok){toast('已修正睡眠时间');this.setData({sheet:'',sleepFix:null});this.startTick()}
+      if(ok){toast('已修正睡眠时间');setOverlay(this,{sheet:'',sleepFix:null});this.startTick()}
     }catch(e){toast(e.message||'无法修正，请检查时间')}
   },
   // —— 第一次（成长树、纪念册与周报共用同一份数据）——
   openFirst(){
     if(this.data.s.role==='viewer')return
-    this.setData({sheet:'first',first:{title:'',date:this.data.s.date,note:'',media:null}})
+    setOverlay(this,{sheet:'first',first:{title:'',date:this.data.s.date,note:'',media:null}})
   },
   firstField(e){const k=e.currentTarget.dataset.k;this.setData({['first.'+k]:e.detail.value})},
   async firstMedia(e){
@@ -411,10 +412,10 @@ Page({
     const now=Date.now()
     list.unshift({id:'ft-'+now.toString(36)+'-'+Math.random().toString(36).slice(2,6),title:first.title.trim().slice(0,40),date:first.date,note:String(first.note||'').trim().slice(0,200),media:first.media||undefined,by:this.data.s.name,createdAt:now})
     const ok=await this.action('saveSpace',{key:'firsts',value:list})
-    if(ok){toast('已记下第一次');this.setData({sheet:'',first:null})}
+    if(ok){toast('已记下第一次');setOverlay(this,{sheet:'',first:null})}
   },
   // —— 每位成员自己的首页模块顺序与长辈模式 ——
-  openSort(){this.setData({sheet:'sort'})},
+  openSort(){setOverlay(this,{sheet:'sort'})},
   moveModule(e){
     const {key,dir}=e.currentTarget.dataset
     const order=ui.move(this.data.order,key,Number(dir))
@@ -435,22 +436,22 @@ Page({
     const {s,care}=this.data
     if(!care||!care.canStart)return
     const membersPick=s.members.filter(m=>m.id!==s.me&&m.role!=='viewer').map(m=>({...m,caption:m.role==='admin'?'管理员':'照护成员'}))
-    this.setData({sheet:'handoff',membersPick,handoffTo:'',handoffNote:''})
+    setOverlay(this,{sheet:'handoff',membersPick,handoffTo:'',handoffNote:''})
   },
   openSlip(){
     if(!this.data.care)return
-    this.setData({sheet:'handoff',membersPick:[],handoffTo:'',handoffNote:''})
+    setOverlay(this,{sheet:'handoff',membersPick:[],handoffTo:'',handoffNote:''})
   },
   pickTo(e){
     const id=e.currentTarget.dataset.id||''
     this.setData({handoffTo:this.data.handoffTo===id?'':id})
   },
   note(e){this.setData({handoffNote:e.detail.value})},
-  closeSheet(){if(!this.data.busy&&!this.data.mediaBusy)this.setData({sheet:'',handoffTo:'',handoffNote:'',sleepFix:null,first:null,sleepAdd:null})},
+  closeSheet(){if(!this.data.busy&&!this.data.mediaBusy)setOverlay(this,{sheet:'',handoffTo:'',handoffNote:'',sleepFix:null,first:null,sleepAdd:null})},
   async startHandoff(){
     if(this.data.busy||!this.data.care||!this.data.care.canStart)return
     const id='ho-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6)
     const ok=await this.action('handoff',{action:'start',to:this.data.handoffTo||'',note:this.data.handoffNote,id})
-    if(ok)this.setData({sheet:'',handoffTo:'',handoffNote:''})
+    if(ok)setOverlay(this,{sheet:'',handoffTo:'',handoffNote:''})
   }
 })

@@ -1,6 +1,6 @@
-const {TABS,indexOfRoute}=require('../utils/tabbar')
+const {TABS,indexOfRoute,hasOverlay}=require('../utils/tabbar')
 Component({
-  data:{selected:-1,large:false,tabs:TABS},
+  data:{covered:false,selected:-1,large:false,tabs:TABS},
   lifetimes:{
     attached(){this.sync()}
   },
@@ -13,12 +13,13 @@ Component({
       const stack=typeof getCurrentPages==='function'?getCurrentPages():[]
       const current=stack&&stack[stack.length-1]
       const index=current?indexOfRoute(current.route):-1
-      if(index>=0&&index!==this.data.selected)this.setData({selected:index})
+      const covered=hasOverlay(current&&current.data)
+      if(index>=0&&(index!==this.data.selected||!!this.data.covered!==covered))this.setData({selected:index,covered})
     },
     tap(e){
       const index=Number(e&&e.currentTarget&&e.currentTarget.dataset&&e.currentTarget.dataset.index)
       const tab=TABS[index]
-      if(!tab)return
+      if(!tab||this.data.covered)return
       if(index===this.data.selected){
         // 重复点击首页只回到顶部，不重置输入、播放或计时。
         if(tab.key==='home'&&typeof wx.pageScrollTo==='function')wx.pageScrollTo({scrollTop:0,duration:0})
