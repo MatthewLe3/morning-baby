@@ -49,7 +49,7 @@ function freshHarness(){
     await h.hit(a.id)
     return true
   }
-  async function open(section){await h.open(section,true)}
+  async function open(section,options){await h.open(section,true,options)}
   return {storage,store,hub,io,log,answers,h,open,click,find,
     answer(v){answers.push(v)},resetAnswers(){answers=[]},
     hasText(t){return log.lines.some(r=>(r.title&&r.title.includes(t))||(r.body&&r.body.includes(t)))},
@@ -57,51 +57,54 @@ function freshHarness(){
 }
 function cleanup(){delete global.wx}
 
-test('回归1：成长与交接「更多」可加载，管理员/照护成员/只读成员角色对应内容可达',async()=>{
+test('回归1：家庭成员/分组数据管理与纪念册按角色可达',async()=>{
   const H=freshHarness()
   try{
-    await H.open('growth')
-    assert.ok(await H.click('更多'),'管理员能进入更多')
+    // 管理员：直接进入数据管理分组（原「更多」的数据能力）
+    await H.open('growth',{group:'data'})
     assert.ok(!H.log.toasts.some(t=>/actions\.filter|无法刷新/.test(t)),'不应出现渲染崩溃或无法刷新：'+H.log.toasts.join('；'))
     assert.ok(H.find('导出局部数据')&&H.find('导出完整备份'),'管理员可见局部导出与完整备份按钮')
     assert.ok(H.find('导出原件引用清单'),'管理员可见原件清单按钮')
     assert.ok(H.find('只读校验')&&H.find('迁移索引'),'管理员可见归档校验与迁移按钮')
-    assert.ok(H.find('写一封信')&&H.find('查看我的信封')||H.find('刷新信封'),'管理员可见未来信件入口')
     assert.ok(H.hasText('原件备份（与数据导出分开）'),'原件备份说明合并为正文且可渲染')
-
+    // 家庭纪念册分组：未来信件
+    await H.open('growth',{group:'album'})
+    await H.click('未来信件')
+    assert.ok(H.find('写一封信')&&(H.find('查看我的信封')||H.find('刷新信封')),'管理员可见未来信件入口')
     // 照护成员
     await H.store.send('switch',{target:'b'})
-    await H.open('growth')
-    await H.click('更多')
+    await H.open('growth',{group:'data'})
     assert.ok(!H.log.toasts.some(t=>/actions\.filter|无法刷新/.test(t)))
     assert.ok(H.find('导出原件引用清单'),'照护成员可用原件清单')
     assert.ok(H.find('只读校验'),'照护成员可做只读归档校验')
     assert.ok(H.find('导出完整备份'),'照护成员可导出完整备份')
     assert.ok(!H.find('迁移索引'),'照护成员不能迁移索引')
+    await H.open('growth',{group:'album'})
+    await H.click('未来信件')
     assert.ok(H.find('写一封信'),'照护成员可写信')
     // 只读成员
     await H.store.send('switch',{target:'c'})
-    await H.open('growth')
-    await H.click('更多')
+    await H.open('growth',{group:'data'})
     assert.ok(!H.log.toasts.some(t=>/actions\.filter|无法刷新/.test(t)))
     assert.ok(H.find('导出原件引用清单'),'只读成员可导出原件清单')
     assert.ok(H.find('导出完整备份'),'只读成员可导出完整备份（只读）')
+    await H.open('growth',{group:'album'})
+    await H.click('未来信件')
     assert.ok(!H.find('写一封信'),'只读成员不能写信')
   }finally{cleanup()}
 })
 
-test('回归1b：成长各页签与主要按钮在真实 hub 点击路径下均可渲染',async()=>{
+test('回归1b：成长各分组与页签在真实 hub 点击路径下均可渲染',async()=>{
   const H=freshHarness()
   try{
-    await H.open('growth')
-    for(const label of ['成长记录','家庭交接','纪念册','报告','更多','成长日历','100 件小事','成长记录']){
+    // 成长记录分组：时间轴 / 第一次 / 成长日历 / 报告与随访
+    await H.open('growth',{group:'records'})
+    for(const label of ['时间轴','第一次','成长日历','报告与随访','时间轴']){
       await H.click(label)
       assert.ok(!H.log.toasts.some(t=>/actions\.filter|无法刷新|is not a function/.test(t)),label+' 渲染失败：'+H.log.toasts.join('；'))
     }
-    // 成长记录：加载更早记录（演示本地）
     await H.click('加载更早记录',{optional:true})
-    // 报告：切换趋势跨度、保存周报/摘要图片与导出
-    await H.click('报告')
+    await H.click('报告与随访')
     await H.click('近 30 天')
     assert.ok(H.hasText('睡眠趋势 · 30 天'))
     await H.click('保存周报图片')
@@ -109,9 +112,18 @@ test('回归1b：成长各页签与主要按钮在真实 hub 点击路径下均�
     assert.ok(H.log.exported.some(x=>/morning-followup-/.test(x.name)))
     await H.click('近 7 天')
     assert.ok(H.hasText('睡眠趋势 · 7 天'))
-    // 日历与心愿页签
+    await H.click('第一次')
+    assert.ok(H.hasText('今天学会了 · 第一次'))
     await H.click('成长日历')
     assert.ok(H.hasText('成长日历'))
+    // 家庭交接分组
+    await H.open('growth',{group:'care'})
+    assert.ok(H.hasText('家庭待办'))
+    // 家庭纪念册分组：照片与视频 / 未来信件 / 100 件小事
+    await H.open('growth',{group:'album'})
+    assert.ok(H.hasText('成长纪念册'))
+    await H.click('未来信件')
+    assert.ok(H.hasText('写给未来的早安'))
     await H.click('100 件小事')
     assert.ok(H.find('添加小事'))
     H.answer({title:'一起看一次日出',note:''})
@@ -123,6 +135,15 @@ test('回归1b：成长各页签与主要按钮在真实 hub 点击路径下均�
     await H.click('撤销完成')
     await H.click('跳过')
     await H.click('恢复')
+    // 显示与记录分组
+    await H.open('growth',{group:'display'})
+    assert.ok(H.find('我的大字：关闭'))
+    assert.ok(H.hasText('首页模块排序'))
+    assert.ok(H.hasText('记录开关'))
+    // 数据管理分组
+    await H.open('growth',{group:'data'})
+    assert.ok(H.find('导出完整备份'))
+    assert.ok(H.hasText('本机暂存与待同步'))
     assert.ok(!H.log.toasts.some(t=>/undefined|not a function|is not/.test(t)))
   }finally{cleanup()}
 })
@@ -134,8 +155,8 @@ test('验收1/4：成长「更多」写信按成员ID区分同名家人、确认
     const raw=H.storage.get('morning.demo.v1')
     raw.family.members.push({id:'m-same-0001',name:'奶奶',role:'carer'},{id:'m-same-0002',name:'奶奶',role:'carer'})
     H.storage.set('morning.demo.v1',raw)
-    await H.open('growth')
-    await H.click('更多')
+    await H.open('growth',{group:'album'})
+    await H.click('未来信件')
     assert.ok(!H.log.toasts.some(t=>/actions\.filter|无法刷新/.test(t)))
     await H.click('写一封信')
     const lastAsk=H.log.asks[H.log.asks.length-1]
@@ -165,15 +186,17 @@ test('验收1/5：吃饭各页签可用；照护成员看不到管理员设置�
   const H=freshHarness()
   try{
     await H.open('eat')
-    for(const t of ['一周食谱','菜谱','食材','采购','冰箱','偏好','尝试日历','一周食谱']){
+    for(const t of ['菜谱','冰箱','更多','食材','采购','偏好','尝试日历','一周食谱']){
       await H.click(t)
       assert.ok(!H.log.toasts.some(x=>/is not a function|无法刷新|actions\.filter/.test(x)),t+' 渲染失败：'+H.log.toasts.join('；'))
     }
+    await H.click('更多')
     await H.click('偏好')
     assert.ok(H.find('修改设置'),'管理员可见进食设置')
     // 照护成员看不到关键设置入口
     await H.store.send('switch',{target:'b'})
     await H.open('eat')
+    await H.click('更多')
     await H.click('偏好')
     assert.ok(!H.find('修改设置'),'照护成员不显示「修改设置」')
     await H.click('一周食谱')
@@ -195,7 +218,8 @@ test('验收1/5：吃饭各页签可用；照护成员看不到管理员设置�
     await H.open('eat')
     const stockOf=()=>{const d=H.storage.get(key);return recipe.parts.map(p=>d.family.children[0].space.food.stock[p].grams)}
     const before=stockOf()
-    // 第一次：吃完扣库存 → 记一餐并扣减
+    // 第一次：打开首餐的三级管理菜单后，吃完扣库存 → 记一餐并扣减
+    await H.click('调整')
     H.answer({value:'吃完了',date:today,clock:'12:00'})
     await H.click('吃完扣库存')
     const after1=stockOf()
@@ -235,7 +259,7 @@ test('回归1c：陪伴各页签与关键按钮可用，无渲染异常',async()
   const H=freshHarness()
   try{
     await H.open('play')
-    for(const t of ['今日安排','亲子活动','绘本','玩具','成长树','本周','今日安排']){
+    for(const t of ['活动','绘本','玩具','更多','成长树','本周','今天']){
       await H.click(t)
       assert.ok(!H.log.toasts.some(x=>/is not a function|无法刷新|actions\.filter/.test(x)),t+' 渲染失败：'+H.log.toasts.join('；'))
     }
@@ -247,15 +271,18 @@ test('回归1c：陪伴各页签与关键按钮可用，无渲染异常',async()
     assert.ok(!H.log.toasts.some(x=>/undefined|is not a function/.test(x)))
     // 音乐页可打开
     await H.open('music')
-    assert.ok(!H.log.toasts.some(x=>/is not a function|无法刷新/.test(x)))
+    for(const t of ['我的歌单','音频库','播放中']){
+      await H.click(t)
+      assert.ok(!H.log.toasts.some(x=>/is not a function|无法刷新|actions\.filter/.test(x)),t+' 渲染失败：'+H.log.toasts.join('；'))
+    }
+    assert.ok(H.hasText('选一首喜欢的声音')||H.hasText('接下来'))
   }finally{cleanup()}
 })
 
 test('第二批：成长「更多」可导出完整备份并做只读恢复演练，不覆盖现有数据',async()=>{
   const H=freshHarness()
   try{
-    await H.open('growth')
-    await H.click('更多')
+    await H.open('growth',{group:'data'})
     await H.click('导出完整备份')
     const exp=H.log.exported.find(x=>x.name.startsWith('morning-full-backup-'))
     assert.ok(exp,'生成完整备份文件')
@@ -281,8 +308,7 @@ test('任务004-3：导出前提示未同步项不混入备份；导出返回值
     const outbox=require('../miniprogram/utils/outbox')
     outbox.clear()
     outbox.enqueue({id:'req-t4-ui-pending',op:'add',data:{kind:'meal',value:'未同步内容不应进备份',id:'req-t4-ui-pending'},label:'辅食记录',uid:s.me,child:s.child})
-    await H.open('growth')
-    await H.click('更多')
+    await H.open('growth',{group:'data'})
     const calls=[]
     H.io.exportFile=async(n,t)=>{calls.push({name:n,data:t});return {ok:true,local:true,saved:true,path:'/tmp/'+n,name:n}}
     // 用户取消“仍要导出”确认：不生成文件，并提示先同步
