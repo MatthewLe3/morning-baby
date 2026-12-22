@@ -85,7 +85,31 @@ async function local(cmd) {
   if(!data.days[group()])data.days[group()]=[]
   const records=data.days[group()]
   let migration=null
-  if(cmd.op==='switch'){
+  let letterResult=null
+  if(['letters','letterSave','letterOpen'].includes(cmd.op)){
+    const who=family.members.find(m=>m.id===data.id)
+    data.letters=data.letters||{}
+    const list=Object.values(data.letters)
+    const visible=e=>e.to.includes('*')||e.to.includes(data.id)||e.author===data.id
+    if(cmd.op==='letters')letterResult={envelopes:list.filter(visible).map(e=>({id:e.id,title:e.title,author:e.authorName,to:e.to.includes('*')?['全家']:e.to.map(id=>{const m=family.members.find(x=>x.id===id);return m?m.name:''}).filter(Boolean),openAt:e.openAt,createdAt:e.createdAt,due:Date.now()>=e.openAt})).sort((a,b)=>b.createdAt-a.createdAt)}
+    else if(cmd.op==='letterSave'){
+      model.check(who&&who.role!=='viewer','当前为只读成员')
+      model.check(typeof cmd.title==='string'&&cmd.title.trim()&&cmd.title.trim().length<=40,'请填写信封标题（40 字以内）')
+      model.check(typeof cmd.text==='string'&&cmd.text.trim()&&cmd.text.trim().length<=2000,'请填写信件内容（2000 字以内）')
+      model.check(typeof cmd.openAt==='number'&&Number.isFinite(cmd.openAt)&&cmd.openAt>Date.now(),'开信日需晚于现在')
+      const to=Array.isArray(cmd.to)&&cmd.to.length?[...new Set(cmd.to)]:['*']
+      model.check(to.every(id=>id==='*'||family.members.some(m=>m.id===id)),'可见成员无效')
+      const id='lt-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)
+      data.letters[id]={id,title:cmd.title.trim(),text:cmd.text.trim(),audio:cmd.audio?{type:'audio',size:cmd.audio.size,ref:cmd.audio.ref}:null,author:data.id,authorName:who.name,to,openAt:cmd.openAt,createdAt:Date.now()}
+      letterResult={saved:id}
+    }else{
+      model.check(typeof cmd.id==='string'&&data.letters[cmd.id],'没有找到这封信')
+      const l=data.letters[cmd.id]
+      model.check(l.to.includes('*')||l.to.includes(data.id)||l.author===data.id,'这封信不在你的可见成员里')
+      model.check(Date.now()>=l.openAt,'还没到开信日，不能提前查看')
+      letterResult={letter:{...l,audioUrl:l.audio&&l.audio.ref?l.audio.ref:''}}
+    }
+  }else if(cmd.op==='switch'){
     model.member(family,cmd.target)
     data.id=cmd.target
   }else if(cmd.op==='handoff'){
@@ -140,6 +164,9 @@ async function local(cmd) {
     .reduce((a,k)=>a.concat(data.days[k].filter(r=>!r.hidden).map(r=>({...r,day:k.slice(-10)}))),[])
   if(cmd.op==='history')result.archive=archive(data,cmd)
   if(migration)result.migration=migration
+  if(cmd.op==='letters')result.letters=letterResult.envelopes
+  else if(cmd.op==='letterSave')result.letterSaved=letterResult.saved
+  else if(cmd.op==='letterOpen')result.letter=letterResult.letter
   const wantSlip=!!cmd.slip||cmd.op==='handoff'
   result.care=care.view(family,shown.id,data.id,now,wantSlip?bucketRecords(data):null,shown.space.tasks)
   return space.snapshot(family,data.id,result)

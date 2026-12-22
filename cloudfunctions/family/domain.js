@@ -20,7 +20,7 @@ const MIME={
   mp4:'video/mp4',mov:'video/quicktime',m4v:'video/x-m4v','3gp':'video/3gpp'
 }
 const DATE=/^\d{4}-\d{2}-\d{2}$/
-const OPS=new Set(['read','create','join','cancel','invite','manage','toggle','baby','add','edit','undo','handoff','history','migrate','saveSpace','newChild','selectChild','reserve','verify','mediaUrl'])
+const OPS=new Set(['read','create','join','cancel','invite','manage','toggle','baby','add','edit','undo','handoff','history','migrate','letters','letterSave','letterOpen','saveSpace','newChild','selectChild','reserve','verify','mediaUrl'])
 
 function mediaRefs(space){
   const out=[]
@@ -39,6 +39,10 @@ function mediaRefs(space){
   }
   // 第一次与写给未来的早安等资料中的媒体同样纳入家庭媒体引用与撤权检查。
   if(Array.isArray(space&&space.firsts))for(const f of space.firsts)if(f&&f.media)out.push(f.media)
+  // 成长日历封面与移出封面同样引用家庭已有图片，纳入媒体引用与撤权检查。
+  const cal=space&&space.calendar
+  if(cal&&cal.covers&&typeof cal.covers==='object')for(const a of Object.values(cal.covers))if(a)out.push(a)
+  if(cal&&Array.isArray(cal.trash))for(const t of cal.trash)if(t&&t.cover)out.push(t.cover)
   return out
 }
 function validateAsset(asset,family){
@@ -192,6 +196,14 @@ async function run(io,uid,cmd,now=Date.now()){
     if(typeof summary!=='object'||Array.isArray(summary))summary={}
     if(wantHistory)historySummary=summary
   }
+  // 写给未来的早安：信封索引与内容分开保存；未到期内容绝不进入普通快照，只在 letterOpen 中校验时间与可见成员后返回。
+  const lettersOp=action==='letters'||action==='letterSave'||action==='letterOpen'
+  let letterIndex=null, letterDoc=null, letterOut=null
+  if(lettersOp){
+    letterIndex=(await get('days',u.family+'-letters'))||{items:[]}
+    if(!Array.isArray(letterIndex.items))letterIndex.items=[]
+    if(action==='letterOpen'&&typeof cmd.id==='string'&&/^[a-z0-9-]{8,80}$/.test(cmd.id))letterDoc=(await get('days',u.family+'-letter-'+cmd.id))||null
+  }
   // 记录操作的目标日期桶（补记/改时间会落到其它日期）全部在写入前读好。
   let at=0, targetDate='', targetKey='', targetBucket=null, sourceDate='', sourceKey='', sourceBucket=null
   if(action==='add'){
@@ -222,7 +234,46 @@ async function run(io,uid,cmd,now=Date.now()){
   let code
   let migration=null
   let currentRecords=records
-  if(action==='invite'){
+  const letterVisible=e=>!!e&&(e.to.includes('*')||e.to.includes(u.id)||e.author===u.id)
+  if(lettersOp){
+    if(action==='letters'){
+      letterOut={envelopes:letterIndex.items.filter(letterVisible).map(e=>({id:e.id,title:e.title,author:e.authorName,to:e.to.includes('*')?['全家']:e.to.map(id=>{const m=f.members.find(x=>x.id===id);return m?m.name:''}).filter(Boolean),openAt:e.openAt,createdAt:e.createdAt,due:now>=e.openAt}))}
+    }else if(action==='letterSave'){
+      check(who.role!=='viewer','当前为只读成员')
+      check(typeof cmd.title==='string'&&cmd.title.trim()&&cmd.title.trim().length<=40,'请填写信封标题（40 字以内）')
+      check(typeof cmd.text==='string'&&cmd.text.trim()&&cmd.text.trim().length<=2000,'请填写信件内容（2000 字以内）')
+      check(typeof cmd.openAt==='number'&&Number.isFinite(cmd.openAt),'请选择开信日')
+      check(cmd.openAt>now,'开信日需晚于现在')
+      check(cmd.openAt<=now+50*365*86400000,'开信日过远')
+      const to=Array.isArray(cmd.to)&&cmd.to.length?[...new Set(cmd.to)]:['*']
+      check(to.length<=20,'可见成员过多')
+      for(const id of to)check(id==='*'||f.members.some(m=>m.id===id),'可见成员无效')
+      let audio=null
+      if(cmd.audio!==undefined&&cmd.audio!==null){
+        check(typeof cmd.audio==='object'&&cmd.audio.type==='audio'&&Number.isSafeInteger(cmd.audio.size)&&cmd.audio.size>0&&cmd.audio.size<=MAX_FILE,'音频无效')
+        const path=validateAsset(cmd.audio,u.family)
+        const ad=await get('assets',assetDocId(u.family,path))
+        check(ad&&matches(ad,cmd.audio)&&(ad.uid===u.id||admin)&&ad.expires>now&&!ad.revoked,'媒体无有效上传许可')
+        audio={type:'audio',size:cmd.audio.size,ref:cmd.audio.ref}
+      }
+      const id='lt-'+key()
+      const doc={id,family:u.family,child:current.id,title:cmd.title.trim(),text:cmd.text.trim(),audio,author:u.id,authorName:who.name,to,openAt:cmd.openAt,createdAt:now}
+      await put('days',u.family+'-letter-'+id,doc)
+      letterIndex.items.unshift({id,title:doc.title,author:doc.author,authorName:doc.authorName,to,openAt:doc.openAt,createdAt:now})
+      if(letterIndex.items.length>100)letterIndex.items.length=100
+      await put('days',u.family+'-letters',{items:letterIndex.items})
+      letterOut={saved:id}
+    }else if(action==='letterOpen'){
+      check(typeof cmd.id==='string'&&/^[a-z0-9-]{8,80}$/.test(cmd.id),'请选择信封')
+      check(letterDoc&&letterDoc.family===u.family,'没有找到这封信')
+      const env=letterIndex.items.find(x=>x.id===cmd.id)
+      check(env&&(env.to.includes('*')||env.to.includes(u.id)||letterDoc.author===u.id),'这封信不在你的可见成员里')
+      check(now>=letterDoc.openAt,'还没到开信日，不能提前查看')
+      if(!letterDoc.openedBy)await put('days',u.family+'-letter-'+cmd.id,{...letterDoc,openedBy:u.id,openedAt:now})
+      const audio=letterDoc.audio?{...letterDoc.audio,path:validateAsset(letterDoc.audio,u.family)}:null
+      letterOut={letter:{id:letterDoc.id,title:letterDoc.title,text:letterDoc.text,audio,authorName:letterDoc.authorName,createdAt:letterDoc.createdAt,openedAt:letterDoc.openedAt||now,openAt:letterDoc.openAt}}
+    }
+  }else if(action==='invite'){
     check(admin,'仅管理员可邀请')
     code=randomBytes(8).toString('hex').toUpperCase()
     await put('invites',code,{family:u.family,expires:now+900000})
@@ -263,14 +314,17 @@ async function run(io,uid,cmd,now=Date.now()){
     }
     migration={dryRun:!cmd.apply,dates:dates.length,missing:missing.length,applied:cmd.apply?missing.length:0}
   }else if(['newChild','selectChild','saveSpace'].includes(action)){
-    const before=action==='saveSpace'&&['media','music','care','firsts'].includes(cmd.key)?mediaRefs({[cmd.key]:current.space[cmd.key]}):null
+    const before=action==='saveSpace'&&['media','music','care','firsts','calendar'].includes(cmd.key)?mediaRefs({[cmd.key]:current.space[cmd.key]}):null
     space.change(f,u.id,cmd,today)
     care.ensure(f)
     let removed=[]
     if(action==='saveSpace'&&before){
       const after=mediaRefs({[cmd.key]:cmd.value})
+      const already=mediaRefs(current.space).filter(x=>x&&!after.includes(x))
       for(const asset of after){
         if(before.some(old=>matches(old,asset)))continue
+        // 已在家庭其它资料中保存过的同一媒体（同引用、同大小、同类型）允许复用，不要求重新上传。
+        if(!before.includes(asset)&&already.some(old=>matches(old,asset)))continue
         const path=validateAsset(asset,u.family)
         const assetDoc=await get('assets',assetDocId(u.family,path))
         check(assetDoc&&(assetDoc.uid===u.id||admin)&&matches(assetDoc,asset)&&assetDoc.child===current.id&&assetDoc.expires>now&&!assetDoc.revoked,'媒体无有效上传许可')
@@ -371,6 +425,11 @@ async function run(io,uid,cmd,now=Date.now()){
   if(migration)result.migration=migration
   if(admin)result.pending=f.pending
   if(code)result.code=code
+  if(lettersOp&&letterOut){
+    if(action==='letters')result.letters=letterOut.envelopes
+    else if(action==='letterSave')result.letterSaved=letterOut.saved
+    else if(action==='letterOpen')result.letter=letterOut.letter
+  }
   let careRecords=null
   if(wantSlip&&!childWillChange&&summary){
     const states=care.ensure(f)

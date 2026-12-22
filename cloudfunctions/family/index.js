@@ -150,6 +150,19 @@ exports.main=async event=>{
       if(!url)throw userError('文件暂不可读')
       return {ok:true,data:{url}}
     }
+    if(event&&event.op==='letterOpen'&&data&&data.letter){
+      // 开信已通过服务端时间与可见成员校验；这里只为信内音频签发短时链接，文字始终可读。
+      const audio=data.letter.audio
+      if(audio&&audio.ref){
+        const path=audio.path
+        delete audio.path
+        try{
+          const url=await createDownloadUrl(envId,path,300)
+          if(url)data.letter.audioUrl=url
+        }catch(e){console.error('letter audio sign error')}
+      }
+      return {ok:true,data}
+    }
     if(event&&event.op==='verify'){
       // 先校验家庭归属、上传许可和当前宝宝，再读取私有对象，避免持有效家庭身份读取未许可的 fileID。
       let downloadUrl

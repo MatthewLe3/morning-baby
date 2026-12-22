@@ -3,6 +3,7 @@ const {offset}=require('./food')
 const store=require('./store')
 const config=require('./config')
 const sleepLib=require('./sleep')
+const calendar=require('./calendar')
 const records=require('./records')
 const sleep=require('./sleep')
 const categories=['身高 cm','体重 kg','头围 cm','饮水 ml','户外 分钟','睡眠 分钟','体温 ℃','换尿布','洗澡','出牙','纪念日','观察']
@@ -48,7 +49,7 @@ function summary(s,from,to){
 function growth(h){
  const {s,q,io,row,button:b,tabs,read,save,write,admin,uid}=h
  const edit=(label,fn,active)=>write&&b(label,fn,active)
- const tab=tabs('tab',['成长记录','家庭交接','纪念册','报告','更多'])
+ const tab=tabs('tab',['成长记录','家庭交接','纪念册','报告','更多','成长日历'])
  if(tab===0){
    const logs=read('logs',[])
    const prefs=h.prefs
@@ -189,7 +190,7 @@ function growth(h){
    const report=summary(s,from,s.date)
    row(s.baby.name+'的成长报告',from+' 至 '+s.date+'\n\n'+report,[b('保存报告图片',()=>io.report(s.baby.name+'的成长报告',from+' 至 '+s.date+'\n'+report))])
    row('统计口径','仅按家人录入的数据汇总。手写的睡眠备注不折算为分钟，请使用「睡眠 分钟」。没有记录的项目不能推断为零；同一餐的补充记录只计一次。')
- }else{
+ }else if(tab===4){
    row('切换宝宝','每位宝宝有独立的档案、日程、记录和歌单。',s.children.map(x=>b(x.name,async()=>{
      io.player().reset()
      await store.send('selectChild',{target:x.id,history:true});h.s=await store.send('read',{history:true,slip:true});q.tab=0;h.archive=null
@@ -251,8 +252,90 @@ function growth(h){
        catch(e){io.toast(e.message||'迁移失败')}
      })
    ])
+   row('写给未来的早安','写文字或录音，设定开信日与可见成员。提前只显示信封标题、收信人与开信日；正文与录音由服务端在到期且你属于可见成员时返回，未到期内容不进入普通家庭快照、缓存或导出。未到期信件仅保存在云端，请勿把它当作永久保管，换设备需使用同一微信身份并由管理员定期备份云端数据。',[
+     b('写一封信',async()=>{
+       const recipients=[{label:'全家（当前及以后的家庭成员）',value:'*'}].concat(s.members.filter(m=>m.id!==s.me).map(m=>({label:m.name+'（仅这位成员）',value:m.id})))
+       const labels=recipients.map(r=>r.label)
+       const a=await io.ask('写给未来的早安',[['title','信封标题（不剧透内容，40 字内）',''],['to','可见成员',labels[0],labels],['date','开信日期',offset(s.date,30),'date'],['clock','开信时间','09:00','time'],['text','信件正文（到期后才能查看，2000 字内）','','textarea'],['rec','附带录音',['否','是'][0],['否','是']]])
+       if(!a)return
+       check(a.title&&a.text&&a.date&&a.clock,'请填写信封标题、正文和开信时间')
+       const openAt=records.timeOf(a.date,a.clock)
+       check(Number.isFinite(openAt)&&openAt>Date.now(),'开信时间需晚于现在（以服务器时间为准）')
+       let audio=null
+       if(a.rec==='是'){
+         const file=await io.pick('audio')
+         check(file,'未选择录音')
+         check(file.size>0&&file.size<=20971520,'请选择 20 MB 以内的音频')
+         audio=await io.persist(file)
+       }
+       const to=[recipients[labels.indexOf(a.to)].value]
+       try{const res=await store.send('letterSave',{title:a.title.trim(),text:a.text.trim(),to,openAt,audio});h.s=res;io.toast('信已封存，等待开信日')}
+       catch(e){io.toast(e.message||'未能保存信件')}
+     }),
+     b(s.letters?'刷新信封':'查看我的信封',async()=>{
+       try{const res=await store.send('letters');h.s=res;io.toast((res.letters||[]).length?'共 '+(res.letters||[]).length+' 封可见信封':'还没有可见的信封')}
+       catch(e){io.toast(e.message||'读取信封失败')}
+     })
+   ])
+   for(const e of (s.letters||[])){
+     row('信封 · '+e.title,e.author+' 写于 '+day(e.createdAt)+' · 开信 '+e.openAt?day(e.openAt)+' '+clock(e.openAt)+' · 可见：'+e.to.join('、')+(e.due?' · 已到开信日':' · 未到期，仅显示信封信息'):'',
+       [b(e.due?'打开信封':'查看信封',async()=>{
+         try{const res=await store.send('letterOpen',{id:e.id});h.s=res;if(res.letter){q.letter=res.letter;io.toast('已打开信封')}}
+         catch(err){io.toast(err.message||'暂时不能打开')}
+       })])
+   }
+   if(q.letter){
+     const l=q.letter
+     row('信件 · '+l.title,l.authorName+' 写于 '+day(l.createdAt)+' · 开信于 '+day(l.openedAt||Date.now())+'\n\n'+l.text,[l.audio?b('播放信内录音',async()=>{
+       if(!l.audioUrl){io.toast('录音暂不可播放');return}
+       try{const a=io.audio();a.load(l.audioUrl,0);await a.play()}catch(e){io.toast('录音播放失败，请核对网络')}
+     }):null].filter(Boolean))
+   }
    if(h.demo)row('本机演示数据备份（不含媒体原件）','导出所有演示档案与记录，只包含媒体引用，不包含照片、视频、音频原件。备份含虚拟资料，请妥善保管；恢复只适用于本机演示。',[
      b('导出本机数据（不含原件）',io.backup),b('恢复本机备份',async()=>{if(await io.confirm('将用选中的演示备份替换本机记录，继续吗？')){await io.restore();io.player().reset();h.s=await store.send('read',{history:true})}})])
+ }else if(tab===5){
+   const cal=calendar.ensure(JSON.parse(JSON.stringify(read('calendar',calendar.fresh()))))
+   const month=q.month||s.date.slice(0,7)
+   const imgs=calendar.images(s.space||{})
+   const pickCover=date=>edit('选封面',async()=>{
+     if(!imgs.length){io.toast('先在纪念册添加照片，或给第一次附照片');return}
+     const labels=imgs.map((x,i)=>(i+1)+'. '+(x.title||x.source||'照片')+'（'+x.source+'）')
+     const a=await io.ask('选择 '+date+' 的封面',[['pick','从已有照片中选一张（不重复保存原件）',labels[0],labels]])
+     if(!a)return
+     const asset=imgs[labels.indexOf(a.pick)]
+     if(!asset)return
+     calendar.setCover(cal,date,asset)
+     await save('calendar',cal)
+   })
+   row('成长日历 · '+month,'每天可选一张已有照片作封面；按事件发生时的双月龄查看照片、第一次、留言与睡眠。保留原始记录，封面只引用照片原件不重复存储。',[
+     b('上月',()=>{q.month=calendar.addMonth(month,-1);q.calDay=''}),b('本月',()=>{q.month=s.date.slice(0,7);q.calDay=''}),
+     b('下月',()=>{q.month=calendar.addMonth(month,1);q.calDay=''}),
+     b('导出本月日历',async()=>{const data=calendar.exportMonth(s,cal,month);await io.exportFile('morning-calendar-'+month+'.json',JSON.stringify(data))})
+   ])
+   const days=calendar.monthDays(s,cal,month)
+   if(!days.length)row('这个月还没有记录或封面','空白月份不虚构数据；有记录或设置封面后会出现在日历中。')
+   for(const d of days){
+     const weekday='日一二三四五六'[new Date(Date.parse(d.date+'T00:00:00Z')).getUTCDay()]
+     const age=calendar.ageAt(s.baby,d.date)
+     row(d.date.slice(5)+' 周'+weekday+(d.cover?' · 已选封面':'')+' · '+d.count+' 条',age?'当天月龄 '+age.corrected+' · 实际 '+age.actual:'',[
+       b(q.calDay===d.date?'收起当天':'查看当天',()=>{q.calDay=q.calDay===d.date?'':d.date}),
+       edit(d.cover?'换封面':'选封面',()=>pickCover(d.date)),
+       d.cover&&edit('移出封面',async()=>{if(await io.confirm('移出 '+d.date+' 的封面？可在日历下方「已移出封面」恢复，原始照片不受影响。')){calendar.removeCover(cal,d.date,Date.now());await save('calendar',cal)}})
+     ],'card',d.cover||'')
+   }
+   if(q.calDay){
+     const events=calendar.eventsOn(s,q.calDay)
+     row(q.calDay+' · 当天事件 · '+events.length+' 条','每条按事件发生当天的双月龄显示；原始记录不改写。',[],'heading')
+     if(!events.length)row('这一天没有更多事件','')
+     for(const e of events){
+       row((e.stamp?e.stamp+' ':'')+e.title,e.text+(e.by?'\n记录人 '+e.by:'')+(e.age?' · 事件时矫正 '+e.age.corrected+' / 实际 '+e.age.actual:''),e.media?[b(e.media.type==='video'?'播放视频':'查看照片',()=>io.show(e.media))]:[], 'card')
+     }
+   }
+   if(cal.trash.length){
+     row('已移出封面 · 可恢复','移出封面只影响日历展示，原照片与记录仍在；点「恢复」会放回对应日期（若该日期已有新封面则保留新封面）。')
+     for(const t of cal.trash.slice(0,6))row(t.date+' · 已移出',new Date(t.removedAt).toISOString().slice(0,10),[edit('恢复',async()=>{calendar.restoreCover(cal,cal.trash.indexOf(t));await save('calendar',cal)})],'card',t.cover)
+   }
+   row('缩略图与容量','封面以缩略图方式展示并复用已保存照片（上传照片时已使用压缩图选项），不重复保存原件。视频额度与原件备份见「更多」。')
  }
 }
 module.exports=Object.assign(growth,{summary,categories})

@@ -22,6 +22,10 @@
     </view>
     <view wx:if="{{s.baby.note}}" class="note" bindtap="profile"><text class="em">照护提醒　</text>{{s.baby.note}}</view>
 
+    <view class="panel mini-player" wx:if="{{playing}}">
+      <view class="row"><text class="em grow">{{playing.playing?'正在播放':'已暂停'}} · {{playing.title}}</text><text class="chip" bindtap="togglePlaying">{{playing.playing?'暂停':'继续'}}</text><text class="link" bindtap="nextPlaying">下一首</text></view>
+    </view>
+
     <!-- 当前状态：照护人 / 交接 / 睡眠 -->
     <view class="panel care" wx:if="{{care}}">
       <view class="row"><text class="em">今天谁陪我</text><text class="row-actions"><text class="link" bindtap="openSort">排序与大字</text><text class="link" bindtap="openSlip">交接单 ›</text></text></view>

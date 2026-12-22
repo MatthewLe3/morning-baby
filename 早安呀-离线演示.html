@@ -95,6 +95,9 @@ page{background:#fff9ef;color:#48342a;font-size:calc(var(--unit) * 30);line-heig
 .big .sheet .box,.big .sheet textarea{font-size:calc(var(--unit) * 36)}
 .big .sheet .link{font-size:calc(var(--unit) * 32)}
 
+.mini-player{margin-top:calc(var(--unit) * 20);padding:calc(var(--unit) * 18) calc(var(--unit) * 26)}
+.mini-player .grow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:calc(var(--unit) * 12)}
+
 *{box-sizing:border-box}
 :root{--unit:min(.133333vw,.57px)}
 body{margin:0;background:#f3ebde;color:#48342a;font:16px/1.55 system-ui,'Microsoft YaHei',sans-serif}
@@ -534,6 +537,8 @@ function validateMusic(v){
     check(isObj(item)&&typeof item.id==='string'&&item.id&&typeof item.title==='string'&&typeof item.ref==='string'&&item.ref&&item.type==='audio'&&['zh','en'].includes(item.lang)&&isStrArr(item.tags),'无效资料')
     if(item.sample===undefined)check(Number.isSafeInteger(item.size)&&item.size>0&&item.size<=20*1048576,'单个文件上限为20MB')
     if(item.cover!==undefined)check(isAsset(item.cover,'image'),'无效资料')
+    if(item.book!==undefined)check(typeof item.book==='string'&&item.book.length<=60,'无效资料')
+    if(item.bedtime!==undefined)check(typeof item.bedtime==='boolean','无效资料')
   }
 }
 function validateCare(v){
@@ -589,7 +594,7 @@ function validateFood(v){
   if(v.deductions!==undefined)check(Array.isArray(v.deductions)&&v.deductions.length<=200&&v.deductions.every(d=>isObj(d)&&typeof d.id==='string'&&typeof d.recipeId==='string'&&Array.isArray(d.items)),'无效资料')
 }
 // 单项资料上限：家庭文档本身限制 235000 字符，这里提前给出可读提示，避免写到一半失败。
-const CAPS={food:150000,care:90000,music:120000,tasks:60000,logs:60000,prefs:8000,media:60000,events:60000,recycle:60000,sleep:120000,firsts:60000}
+const CAPS={food:150000,care:90000,music:120000,tasks:60000,logs:60000,prefs:8000,media:60000,events:60000,recycle:60000,sleep:120000,firsts:60000,calendar:60000}
 function validateSleep(v){
   check(isObj(v),'无效资料')
   const ok=s=>isObj(s)&&typeof s.id==='string'&&s.id.length<=80&&Number.isFinite(s.start)&&(s.end===undefined||(Number.isFinite(s.end)&&s.end>=s.start))
@@ -603,6 +608,13 @@ function validateFirsts(v){
     if(x.note!==undefined)check(typeof x.note==='string'&&x.note.length<=200,'无效资料')
     if(x.media!==undefined)check(isObj(x.media)&&['image','video'].includes(x.media.type)&&isAsset(x.media,x.media.type),'无效资料')
   }
+}
+function validateCalendar(v){
+  check(isObj(v)&&isObj(v.covers)&&Array.isArray(v.trash)&&v.trash.length<=100,'无效资料')
+  for(const [d,a] of Object.entries(v.covers)){
+    check(/^\d{4}-\d{2}-\d{2}$/.test(d)&&isObj(a)&&a.type==='image'&&isAsset(a,'image'),'无效资料')
+  }
+  for(const t of v.trash)check(isObj(t)&&typeof t.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(t.date)&&isObj(t.cover)&&t.cover.type==='image'&&isAsset(t.cover,'image'),'无效资料')
 }
 function validateSpaceValue(key,v,c,f){
   check(JSON.stringify(v).length<=(CAPS[key]||60000),'该项资料较多，请先导出备份并整理')
@@ -619,6 +631,7 @@ function validateSpaceValue(key,v,c,f){
   else if(key==='food')validateFood(v)
   else if(key==='sleep')validateSleep(v)
   else if(key==='firsts')validateFirsts(v)
+  else if(key==='calendar')validateCalendar(v)
 }
 function change(f,id,cmd,date){
   const who=f.members.find(m=>m.id===id)
@@ -637,7 +650,7 @@ function change(f,id,cmd,date){
     f.selected[id]=next
   }else{
     check(who.role!=='viewer','仅供查看')
-    const keys=['food','care','music','events','tasks','media','logs','prefs','recycle','sleep','firsts']
+    const keys=['food','care','music','events','tasks','media','logs','prefs','recycle','sleep','firsts','calendar']
     check(keys.includes(cmd.key),'未知资料')
     const v=cmd.value
     check(v&&typeof v==='object','无效资料')
@@ -740,7 +753,31 @@ async function local(cmd) {
   if(!data.days[group()])data.days[group()]=[]
   const records=data.days[group()]
   let migration=null
-  if(cmd.op==='switch'){
+  let letterResult=null
+  if(['letters','letterSave','letterOpen'].includes(cmd.op)){
+    const who=family.members.find(m=>m.id===data.id)
+    data.letters=data.letters||{}
+    const list=Object.values(data.letters)
+    const visible=e=>e.to.includes('*')||e.to.includes(data.id)||e.author===data.id
+    if(cmd.op==='letters')letterResult={envelopes:list.filter(visible).map(e=>({id:e.id,title:e.title,author:e.authorName,to:e.to.includes('*')?['全家']:e.to.map(id=>{const m=family.members.find(x=>x.id===id);return m?m.name:''}).filter(Boolean),openAt:e.openAt,createdAt:e.createdAt,due:Date.now()>=e.openAt})).sort((a,b)=>b.createdAt-a.createdAt)}
+    else if(cmd.op==='letterSave'){
+      model.check(who&&who.role!=='viewer','当前为只读成员')
+      model.check(typeof cmd.title==='string'&&cmd.title.trim()&&cmd.title.trim().length<=40,'请填写信封标题（40 字以内）')
+      model.check(typeof cmd.text==='string'&&cmd.text.trim()&&cmd.text.trim().length<=2000,'请填写信件内容（2000 字以内）')
+      model.check(typeof cmd.openAt==='number'&&Number.isFinite(cmd.openAt)&&cmd.openAt>Date.now(),'开信日需晚于现在')
+      const to=Array.isArray(cmd.to)&&cmd.to.length?[...new Set(cmd.to)]:['*']
+      model.check(to.every(id=>id==='*'||family.members.some(m=>m.id===id)),'可见成员无效')
+      const id='lt-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)
+      data.letters[id]={id,title:cmd.title.trim(),text:cmd.text.trim(),audio:cmd.audio?{type:'audio',size:cmd.audio.size,ref:cmd.audio.ref}:null,author:data.id,authorName:who.name,to,openAt:cmd.openAt,createdAt:Date.now()}
+      letterResult={saved:id}
+    }else{
+      model.check(typeof cmd.id==='string'&&data.letters[cmd.id],'没有找到这封信')
+      const l=data.letters[cmd.id]
+      model.check(l.to.includes('*')||l.to.includes(data.id)||l.author===data.id,'这封信不在你的可见成员里')
+      model.check(Date.now()>=l.openAt,'还没到开信日，不能提前查看')
+      letterResult={letter:{...l,audioUrl:l.audio&&l.audio.ref?l.audio.ref:''}}
+    }
+  }else if(cmd.op==='switch'){
     model.member(family,cmd.target)
     data.id=cmd.target
   }else if(cmd.op==='handoff'){
@@ -795,6 +832,9 @@ async function local(cmd) {
     .reduce((a,k)=>a.concat(data.days[k].filter(r=>!r.hidden).map(r=>({...r,day:k.slice(-10)}))),[])
   if(cmd.op==='history')result.archive=archive(data,cmd)
   if(migration)result.migration=migration
+  if(cmd.op==='letters')result.letters=letterResult.envelopes
+  else if(cmd.op==='letterSave')result.letterSaved=letterResult.saved
+  else if(cmd.op==='letterOpen')result.letter=letterResult.letter
   const wantSlip=!!cmd.slip||cmd.op==='handoff'
   result.care=care.view(family,shown.id,data.id,now,wantSlip?bucketRecords(data):null,shown.space.tasks)
   return space.snapshot(family,data.id,result)
@@ -1920,6 +1960,7 @@ const {offset}=require('./food')
 const store=require('./store')
 const config=require('./config')
 const sleepLib=require('./sleep')
+const calendar=require('./calendar')
 const records=require('./records')
 const sleep=require('./sleep')
 const categories=['身高 cm','体重 kg','头围 cm','饮水 ml','户外 分钟','睡眠 分钟','体温 ℃','换尿布','洗澡','出牙','纪念日','观察']
@@ -1965,7 +2006,7 @@ function summary(s,from,to){
 function growth(h){
  const {s,q,io,row,button:b,tabs,read,save,write,admin,uid}=h
  const edit=(label,fn,active)=>write&&b(label,fn,active)
- const tab=tabs('tab',['成长记录','家庭交接','纪念册','报告','更多'])
+ const tab=tabs('tab',['成长记录','家庭交接','纪念册','报告','更多','成长日历'])
  if(tab===0){
    const logs=read('logs',[])
    const prefs=h.prefs
@@ -2106,7 +2147,7 @@ function growth(h){
    const report=summary(s,from,s.date)
    row(s.baby.name+'的成长报告',from+' 至 '+s.date+'\n\n'+report,[b('保存报告图片',()=>io.report(s.baby.name+'的成长报告',from+' 至 '+s.date+'\n'+report))])
    row('统计口径','仅按家人录入的数据汇总。手写的睡眠备注不折算为分钟，请使用「睡眠 分钟」。没有记录的项目不能推断为零；同一餐的补充记录只计一次。')
- }else{
+ }else if(tab===4){
    row('切换宝宝','每位宝宝有独立的档案、日程、记录和歌单。',s.children.map(x=>b(x.name,async()=>{
      io.player().reset()
      await store.send('selectChild',{target:x.id,history:true});h.s=await store.send('read',{history:true,slip:true});q.tab=0;h.archive=null
@@ -2168,8 +2209,90 @@ function growth(h){
        catch(e){io.toast(e.message||'迁移失败')}
      })
    ])
+   row('写给未来的早安','写文字或录音，设定开信日与可见成员。提前只显示信封标题、收信人与开信日；正文与录音由服务端在到期且你属于可见成员时返回，未到期内容不进入普通家庭快照、缓存或导出。未到期信件仅保存在云端，请勿把它当作永久保管，换设备需使用同一微信身份并由管理员定期备份云端数据。',[
+     b('写一封信',async()=>{
+       const recipients=[{label:'全家（当前及以后的家庭成员）',value:'*'}].concat(s.members.filter(m=>m.id!==s.me).map(m=>({label:m.name+'（仅这位成员）',value:m.id})))
+       const labels=recipients.map(r=>r.label)
+       const a=await io.ask('写给未来的早安',[['title','信封标题（不剧透内容，40 字内）',''],['to','可见成员',labels[0],labels],['date','开信日期',offset(s.date,30),'date'],['clock','开信时间','09:00','time'],['text','信件正文（到期后才能查看，2000 字内）','','textarea'],['rec','附带录音',['否','是'][0],['否','是']]])
+       if(!a)return
+       check(a.title&&a.text&&a.date&&a.clock,'请填写信封标题、正文和开信时间')
+       const openAt=records.timeOf(a.date,a.clock)
+       check(Number.isFinite(openAt)&&openAt>Date.now(),'开信时间需晚于现在（以服务器时间为准）')
+       let audio=null
+       if(a.rec==='是'){
+         const file=await io.pick('audio')
+         check(file,'未选择录音')
+         check(file.size>0&&file.size<=20971520,'请选择 20 MB 以内的音频')
+         audio=await io.persist(file)
+       }
+       const to=[recipients[labels.indexOf(a.to)].value]
+       try{const res=await store.send('letterSave',{title:a.title.trim(),text:a.text.trim(),to,openAt,audio});h.s=res;io.toast('信已封存，等待开信日')}
+       catch(e){io.toast(e.message||'未能保存信件')}
+     }),
+     b(s.letters?'刷新信封':'查看我的信封',async()=>{
+       try{const res=await store.send('letters');h.s=res;io.toast((res.letters||[]).length?'共 '+(res.letters||[]).length+' 封可见信封':'还没有可见的信封')}
+       catch(e){io.toast(e.message||'读取信封失败')}
+     })
+   ])
+   for(const e of (s.letters||[])){
+     row('信封 · '+e.title,e.author+' 写于 '+day(e.createdAt)+' · 开信 '+e.openAt?day(e.openAt)+' '+clock(e.openAt)+' · 可见：'+e.to.join('、')+(e.due?' · 已到开信日':' · 未到期，仅显示信封信息'):'',
+       [b(e.due?'打开信封':'查看信封',async()=>{
+         try{const res=await store.send('letterOpen',{id:e.id});h.s=res;if(res.letter){q.letter=res.letter;io.toast('已打开信封')}}
+         catch(err){io.toast(err.message||'暂时不能打开')}
+       })])
+   }
+   if(q.letter){
+     const l=q.letter
+     row('信件 · '+l.title,l.authorName+' 写于 '+day(l.createdAt)+' · 开信于 '+day(l.openedAt||Date.now())+'\n\n'+l.text,[l.audio?b('播放信内录音',async()=>{
+       if(!l.audioUrl){io.toast('录音暂不可播放');return}
+       try{const a=io.audio();a.load(l.audioUrl,0);await a.play()}catch(e){io.toast('录音播放失败，请核对网络')}
+     }):null].filter(Boolean))
+   }
    if(h.demo)row('本机演示数据备份（不含媒体原件）','导出所有演示档案与记录，只包含媒体引用，不包含照片、视频、音频原件。备份含虚拟资料，请妥善保管；恢复只适用于本机演示。',[
      b('导出本机数据（不含原件）',io.backup),b('恢复本机备份',async()=>{if(await io.confirm('将用选中的演示备份替换本机记录，继续吗？')){await io.restore();io.player().reset();h.s=await store.send('read',{history:true})}})])
+ }else if(tab===5){
+   const cal=calendar.ensure(JSON.parse(JSON.stringify(read('calendar',calendar.fresh()))))
+   const month=q.month||s.date.slice(0,7)
+   const imgs=calendar.images(s.space||{})
+   const pickCover=date=>edit('选封面',async()=>{
+     if(!imgs.length){io.toast('先在纪念册添加照片，或给第一次附照片');return}
+     const labels=imgs.map((x,i)=>(i+1)+'. '+(x.title||x.source||'照片')+'（'+x.source+'）')
+     const a=await io.ask('选择 '+date+' 的封面',[['pick','从已有照片中选一张（不重复保存原件）',labels[0],labels]])
+     if(!a)return
+     const asset=imgs[labels.indexOf(a.pick)]
+     if(!asset)return
+     calendar.setCover(cal,date,asset)
+     await save('calendar',cal)
+   })
+   row('成长日历 · '+month,'每天可选一张已有照片作封面；按事件发生时的双月龄查看照片、第一次、留言与睡眠。保留原始记录，封面只引用照片原件不重复存储。',[
+     b('上月',()=>{q.month=calendar.addMonth(month,-1);q.calDay=''}),b('本月',()=>{q.month=s.date.slice(0,7);q.calDay=''}),
+     b('下月',()=>{q.month=calendar.addMonth(month,1);q.calDay=''}),
+     b('导出本月日历',async()=>{const data=calendar.exportMonth(s,cal,month);await io.exportFile('morning-calendar-'+month+'.json',JSON.stringify(data))})
+   ])
+   const days=calendar.monthDays(s,cal,month)
+   if(!days.length)row('这个月还没有记录或封面','空白月份不虚构数据；有记录或设置封面后会出现在日历中。')
+   for(const d of days){
+     const weekday='日一二三四五六'[new Date(Date.parse(d.date+'T00:00:00Z')).getUTCDay()]
+     const age=calendar.ageAt(s.baby,d.date)
+     row(d.date.slice(5)+' 周'+weekday+(d.cover?' · 已选封面':'')+' · '+d.count+' 条',age?'当天月龄 '+age.corrected+' · 实际 '+age.actual:'',[
+       b(q.calDay===d.date?'收起当天':'查看当天',()=>{q.calDay=q.calDay===d.date?'':d.date}),
+       edit(d.cover?'换封面':'选封面',()=>pickCover(d.date)),
+       d.cover&&edit('移出封面',async()=>{if(await io.confirm('移出 '+d.date+' 的封面？可在日历下方「已移出封面」恢复，原始照片不受影响。')){calendar.removeCover(cal,d.date,Date.now());await save('calendar',cal)}})
+     ],'card',d.cover||'')
+   }
+   if(q.calDay){
+     const events=calendar.eventsOn(s,q.calDay)
+     row(q.calDay+' · 当天事件 · '+events.length+' 条','每条按事件发生当天的双月龄显示；原始记录不改写。',[],'heading')
+     if(!events.length)row('这一天没有更多事件','')
+     for(const e of events){
+       row((e.stamp?e.stamp+' ':'')+e.title,e.text+(e.by?'\n记录人 '+e.by:'')+(e.age?' · 事件时矫正 '+e.age.corrected+' / 实际 '+e.age.actual:''),e.media?[b(e.media.type==='video'?'播放视频':'查看照片',()=>io.show(e.media))]:[], 'card')
+     }
+   }
+   if(cal.trash.length){
+     row('已移出封面 · 可恢复','移出封面只影响日历展示，原照片与记录仍在；点「恢复」会放回对应日期（若该日期已有新封面则保留新封面）。')
+     for(const t of cal.trash.slice(0,6))row(t.date+' · 已移出',new Date(t.removedAt).toISOString().slice(0,10),[edit('恢复',async()=>{calendar.restoreCover(cal,cal.trash.indexOf(t));await save('calendar',cal)})],'card',t.cover)
+   }
+   row('缩略图与容量','封面以缩略图方式展示并复用已保存照片（上传照片时已使用压缩图选项），不重复保存原件。视频额度与原件备份见「更多」。')
  }
 }
 module.exports=Object.assign(growth,{summary,categories})
@@ -2238,15 +2361,20 @@ function music(h){
     p.timer(a.end==='取消定时'?0:a.end==='播完列表'?-1:+a.n)
   })])
  async function info(old,file){
-   const d=await io.ask('音频资料',[['title','曲名',old?old.title:file.name],['lang','语言',(old?old.lang:lang)==='en'?'英文':'中文',['中文','英文']],['tag','歌单',old?old.tags[0]:category==='全部'||category==='喜欢'?'儿歌':category,all.slice(2)]])
+   const fields=[['title','曲名',old?old.title:file.name],['lang','语言',(old?old.lang:lang)==='en'?'英文':'中文',['中文','英文']],['tag','歌单',old?old.tags[0]:category==='全部'||category==='喜欢'?'儿歌':category,all.slice(2)],['book','关联绘本（可选）',old&&old.book?old.book:''],['bed','加入睡前歌单',old&&old.bedtime?'是':'否',['否','是']]]
+   if(!old)fields.push(['rights','版权确认','已确认家庭内分享权',['已确认家庭内分享权','未确认（不可上传）']])
+   const d=await io.ask('音频资料',fields)
    if(!d)return
    check(d.title,'请填写名称')
    if(!old){
+     check(d.rights==='已确认家庭内分享权','请先确认有权在家庭内分享这段音频，不上传无权使用的内容')
      check(file.size>0&&file.size<=20*1048576,'请选择 20 MB 以内的文件')
      const asset=await io.persist(file)
      old={id:uid(),...asset};m.items.splice(m.items.filter(x=>x.sample===undefined).length,0,old)
    }
-   Object.assign(old,{title:d.title,lang:d.lang==='英文'?'en':'zh',tags:[d.tag]})
+   const tags=[d.tag]
+   if(d.bed==='是'){if(!tags.includes('晚安'))tags.push('晚安')}else if(tags.includes('晚安'))tags.splice(tags.indexOf('晚安'),1)
+   Object.assign(old,{title:d.title,lang:d.lang==='英文'?'en':'zh',book:String(d.book||'').trim().slice(0,60),bedtime:d.bed==='是',tags})
    await commit();q.scene=0;q.language=0
  }
  row('家庭音频 · '+arr.length+' 首',h.demo?'音频仅保存在当前设备，进度随本机身份保存。':'家人共用歌单，播放互不影响。',[
@@ -2261,7 +2389,7 @@ function music(h){
      m.items[i]=m.items[j];m.items[j]=a
      return commit()
    }
-   row(a.title,(a.lang==='en'?'英文':'中文')+' · '+a.tags.join(' / '),[
+   row(a.title,(a.lang==='en'?'英文':'中文')+' · '+a.tags.join(' / ')+(a.book?' · 绘本：'+a.book:'')+(a.bedtime?' · 睡前歌单':''),[
      b('播放',()=>p.play(arr,ix,key),active&&active.id===a.id),
      edit(m.fav.includes(a.id)?'已喜欢':'喜欢',async()=>{m.fav=toggle(m.fav,a.id);await commit()}),
      edit('编辑',()=>info(a)),ix>0&&edit('上移',()=>move(-1)),ix<arr.length-1&&edit('下移',()=>move(1)),

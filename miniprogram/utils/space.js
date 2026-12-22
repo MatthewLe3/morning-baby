@@ -53,6 +53,8 @@ function validateMusic(v){
     check(isObj(item)&&typeof item.id==='string'&&item.id&&typeof item.title==='string'&&typeof item.ref==='string'&&item.ref&&item.type==='audio'&&['zh','en'].includes(item.lang)&&isStrArr(item.tags),'无效资料')
     if(item.sample===undefined)check(Number.isSafeInteger(item.size)&&item.size>0&&item.size<=20*1048576,'单个文件上限为20MB')
     if(item.cover!==undefined)check(isAsset(item.cover,'image'),'无效资料')
+    if(item.book!==undefined)check(typeof item.book==='string'&&item.book.length<=60,'无效资料')
+    if(item.bedtime!==undefined)check(typeof item.bedtime==='boolean','无效资料')
   }
 }
 function validateCare(v){
@@ -108,7 +110,7 @@ function validateFood(v){
   if(v.deductions!==undefined)check(Array.isArray(v.deductions)&&v.deductions.length<=200&&v.deductions.every(d=>isObj(d)&&typeof d.id==='string'&&typeof d.recipeId==='string'&&Array.isArray(d.items)),'无效资料')
 }
 // 单项资料上限：家庭文档本身限制 235000 字符，这里提前给出可读提示，避免写到一半失败。
-const CAPS={food:150000,care:90000,music:120000,tasks:60000,logs:60000,prefs:8000,media:60000,events:60000,recycle:60000,sleep:120000,firsts:60000}
+const CAPS={food:150000,care:90000,music:120000,tasks:60000,logs:60000,prefs:8000,media:60000,events:60000,recycle:60000,sleep:120000,firsts:60000,calendar:60000}
 function validateSleep(v){
   check(isObj(v),'无效资料')
   const ok=s=>isObj(s)&&typeof s.id==='string'&&s.id.length<=80&&Number.isFinite(s.start)&&(s.end===undefined||(Number.isFinite(s.end)&&s.end>=s.start))
@@ -122,6 +124,13 @@ function validateFirsts(v){
     if(x.note!==undefined)check(typeof x.note==='string'&&x.note.length<=200,'无效资料')
     if(x.media!==undefined)check(isObj(x.media)&&['image','video'].includes(x.media.type)&&isAsset(x.media,x.media.type),'无效资料')
   }
+}
+function validateCalendar(v){
+  check(isObj(v)&&isObj(v.covers)&&Array.isArray(v.trash)&&v.trash.length<=100,'无效资料')
+  for(const [d,a] of Object.entries(v.covers)){
+    check(/^\d{4}-\d{2}-\d{2}$/.test(d)&&isObj(a)&&a.type==='image'&&isAsset(a,'image'),'无效资料')
+  }
+  for(const t of v.trash)check(isObj(t)&&typeof t.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(t.date)&&isObj(t.cover)&&t.cover.type==='image'&&isAsset(t.cover,'image'),'无效资料')
 }
 function validateSpaceValue(key,v,c,f){
   check(JSON.stringify(v).length<=(CAPS[key]||60000),'该项资料较多，请先导出备份并整理')
@@ -138,6 +147,7 @@ function validateSpaceValue(key,v,c,f){
   else if(key==='food')validateFood(v)
   else if(key==='sleep')validateSleep(v)
   else if(key==='firsts')validateFirsts(v)
+  else if(key==='calendar')validateCalendar(v)
 }
 function change(f,id,cmd,date){
   const who=f.members.find(m=>m.id===id)
@@ -156,7 +166,7 @@ function change(f,id,cmd,date){
     f.selected[id]=next
   }else{
     check(who.role!=='viewer','仅供查看')
-    const keys=['food','care','music','events','tasks','media','logs','prefs','recycle','sleep','firsts']
+    const keys=['food','care','music','events','tasks','media','logs','prefs','recycle','sleep','firsts','calendar']
     check(keys.includes(cmd.key),'未知资料')
     const v=cmd.value
     check(v&&typeof v==='object','无效资料')

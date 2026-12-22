@@ -65,3 +65,6 @@
 .big .sheet .title{font-size:48rpx}
 .big .sheet .box,.big .sheet textarea{font-size:36rpx}
 .big .sheet .link{font-size:32rpx}
+
+.mini-player{margin-top:20rpx;padding:18rpx 26rpx}
+.mini-player .grow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:12rpx}

@@ -26,15 +26,20 @@ function music(h){
     p.timer(a.end==='取消定时'?0:a.end==='播完列表'?-1:+a.n)
   })])
  async function info(old,file){
-   const d=await io.ask('音频资料',[['title','曲名',old?old.title:file.name],['lang','语言',(old?old.lang:lang)==='en'?'英文':'中文',['中文','英文']],['tag','歌单',old?old.tags[0]:category==='全部'||category==='喜欢'?'儿歌':category,all.slice(2)]])
+   const fields=[['title','曲名',old?old.title:file.name],['lang','语言',(old?old.lang:lang)==='en'?'英文':'中文',['中文','英文']],['tag','歌单',old?old.tags[0]:category==='全部'||category==='喜欢'?'儿歌':category,all.slice(2)],['book','关联绘本（可选）',old&&old.book?old.book:''],['bed','加入睡前歌单',old&&old.bedtime?'是':'否',['否','是']]]
+   if(!old)fields.push(['rights','版权确认','已确认家庭内分享权',['已确认家庭内分享权','未确认（不可上传）']])
+   const d=await io.ask('音频资料',fields)
    if(!d)return
    check(d.title,'请填写名称')
    if(!old){
+     check(d.rights==='已确认家庭内分享权','请先确认有权在家庭内分享这段音频，不上传无权使用的内容')
      check(file.size>0&&file.size<=20*1048576,'请选择 20 MB 以内的文件')
      const asset=await io.persist(file)
      old={id:uid(),...asset};m.items.splice(m.items.filter(x=>x.sample===undefined).length,0,old)
    }
-   Object.assign(old,{title:d.title,lang:d.lang==='英文'?'en':'zh',tags:[d.tag]})
+   const tags=[d.tag]
+   if(d.bed==='是'){if(!tags.includes('晚安'))tags.push('晚安')}else if(tags.includes('晚安'))tags.splice(tags.indexOf('晚安'),1)
+   Object.assign(old,{title:d.title,lang:d.lang==='英文'?'en':'zh',book:String(d.book||'').trim().slice(0,60),bedtime:d.bed==='是',tags})
    await commit();q.scene=0;q.language=0
  }
  row('家庭音频 · '+arr.length+' 首',h.demo?'音频仅保存在当前设备，进度随本机身份保存。':'家人共用歌单，播放互不影响。',[
@@ -49,7 +54,7 @@ function music(h){
      m.items[i]=m.items[j];m.items[j]=a
      return commit()
    }
-   row(a.title,(a.lang==='en'?'英文':'中文')+' · '+a.tags.join(' / '),[
+   row(a.title,(a.lang==='en'?'英文':'中文')+' · '+a.tags.join(' / ')+(a.book?' · 绘本：'+a.book:'')+(a.bedtime?' · 睡前歌单':''),[
      b('播放',()=>p.play(arr,ix,key),active&&active.id===a.id),
      edit(m.fav.includes(a.id)?'已喜欢':'喜欢',async()=>{m.fav=toggle(m.fav,a.id);await commit()}),
      edit('编辑',()=>info(a)),ix>0&&edit('上移',()=>move(-1)),ix<arr.length-1&&edit('下移',()=>move(1)),

@@ -6,14 +6,15 @@ const sync=require('../../utils/sync')
 const records=require('../../utils/records')
 const sleepLib=require('../../utils/sleep')
 const ui=require('../../utils/ui')
-const {ioFor}=require('../../utils/wechat')
+const wechat=require('../../utils/wechat')
+const {ioFor}=wechat
 const {types,day,clock}=require('../../utils/model')
 function toast(title){wx.showToast({title,icon:'none',duration:2600})}
 const clone=v=>JSON.parse(JSON.stringify(v))
 Page({
   ...base,
   data:{...base.data,editor:null,value:'',whenDate:'',whenTime:'',editingId:'',editingAuthor:'',editingDay:'',draftId:'',
-    sheet:'',handoffTo:'',handoffNote:'',membersPick:[],syncItems:[],lastSync:'',
+    sheet:'',handoffTo:'',handoffNote:'',membersPick:[],syncItems:[],lastSync:'',playing:null,
     sleepTickText:'',sleepFix:null,first:null,mediaBusy:false},
   onLoad(){this.io=ioFor(this)},
   async onShow(){
@@ -21,8 +22,12 @@ Page({
     this.refreshSync()
     await this.reload()
     this.refreshSync()
+    this.refreshPlayer()
     this.startTick()
   },
+  refreshPlayer(){const st=wechat.playerState();this.setData({playing:st&&st.active?{title:st.active.title,playing:!!st.playing}:null})},
+  async togglePlaying(){wechat.playerAction('toggle');this.refreshPlayer()},
+  async nextPlaying(){wechat.playerAction('next');this.refreshPlayer()},
   onHide(){this.stopTick()},
   onUnload(){this.stopTick()},
   who(){const s=this.data.s;return {id:s.me,name:s.name,role:s.role}},

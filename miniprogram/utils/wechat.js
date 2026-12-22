@@ -19,6 +19,15 @@ function audio(){
  }
 }
 function closePlayer(){if(shared)shared.reset()}
+// 跨页播放控制：音乐页与首页共用同一个播放器实例，切页不中断。
+function playerState(){return shared?shared.status():null}
+function playerAction(act){
+  if(!shared)return null
+  if(act==='toggle')shared.toggle()
+  else if(act==='next')shared.next()
+  else if(act==='prev')shared.next(-1)
+  return shared.status()
+}
 function readBinary(path){
  return new Promise((resolve,reject)=>{
    wx.getFileSystemManager().readFile({filePath:path,success:r=>resolve(r&&r.data),fail:()=>reject(Error('读取文件失败'))})
@@ -210,4 +219,4 @@ function makePage(section){
    cancel(){if(this.complete)this.complete(null);this.complete=null;this.setData({fields:[]})}
  }
 }
-module.exports={makePage,closePlayer,ioFor}
+module.exports={makePage,closePlayer,ioFor,playerState,playerAction}
