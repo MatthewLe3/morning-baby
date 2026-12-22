@@ -75,7 +75,7 @@ test('集合、索引、最小权限与部署配置完整且非破坏性',()=>{
 
 test('初始化脚本可离线预览计划，不输出密钥且共享模块副本一致',()=>{
   require('../prepare-cloud')
-  for(const part of ['model','age','space']){
+  for(const part of ['model','age','space','records','care']){
     const source=fs.readFileSync(path.join(root,'miniprogram/utils',part+'.js'))
     const copy=fs.readFileSync(path.join(root,'cloudfunctions/family',part+'.js'))
     assert.ok(source.equals(copy),`${part}.js 共享副本未更新`)

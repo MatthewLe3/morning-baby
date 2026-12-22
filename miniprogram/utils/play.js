@@ -20,6 +20,11 @@ const prompts=[
 ]
 const games=toys.flatMap(([title,age,tag,body],i)=>prompts.slice(0,i<10?1:2).map(([p,instruction],j)=>
   [p+' · '+title,age,tag,body+'\n'+instruction]))
+// 打卡记录使用确定性请求号（日期+条目编码），重试或重复点击不会生成第二条活动记录。
+function playRecordId(date,id){
+  const code=String(id).toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,14)||'item'
+  return ('pl-'+date.replace(/-/g,'')+'-'+code).slice(0,60)
+}
 function fresh(){return {done:[],liked:[],owned:[],custom:[],notes:{},skills:{},hidden:[],count:3,rotate:0,lang:'zh',swaps:{}}}
 function getList(c,type){
  const library=(type==='book'?books.map(([title,min,lang,area,text])=>({title,min,lang,area,text})):(type==='toy'?toys:games).map(([title,min,area,text])=>({title,min,area,text})))
@@ -55,9 +60,17 @@ function play(h){
      (open||brief?'\n'+text:'')+(open?'\n'+(note.value||'')+(days.length?'\n最近一次 '+days[0].date+' '+days[0].by:''):''),
     [b(open?'收起':'详情',()=>q.detail=open?'':id),
      !future&&edit(completed?'撤销今日':'完成打卡',async()=>{
-       if(completed)c.done=c.done.filter(d=>d.id!==id||d.date!==s.date)
-       else c.done.unshift({id,type,title,date:s.date,by:s.name})
-       await commit()
+       if(completed){
+         c.done=c.done.filter(d=>d.id!==id||d.date!==s.date)
+         await commit()
+         // 同日同活动的首页记录号一致，撤销打卡时一并撤回；不存在则忽略。
+         await h.undoRecord(playRecordId(s.date,id),s.date)
+       }else{
+         c.done.unshift({id,type,title,date:s.date,by:s.name})
+         await commit()
+         // 与首页活动记录共用实际记录、相似提醒和待同步队列。
+         await h.addRecord('play','一起玩了「'+title+'」',{id:playRecordId(s.date,id),at:Date.now(),label:'活动记录'})
+       }
      },completed),
      edit(c.liked.includes(id)?'已喜欢':'喜欢',flip('liked',id),c.liked.includes(id)),
      open&&type!=='game'&&edit(own?'移出家中':'标记家中已有',flip('owned',id)),
@@ -121,4 +134,4 @@ function play(h){
  }
  for(const x of h.pages(arr,6))card(x)
 }
-module.exports=Object.assign(play,{games,skills,getList,pick,fresh})
+module.exports=Object.assign(play,{games,skills,getList,pick,fresh,playRecordId})

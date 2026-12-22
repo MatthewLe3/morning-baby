@@ -79,10 +79,23 @@ function update(f,records,uid,cmd,now=Date.now()) {
   }else check(false,'未知操作')
   f.version++
 }
-function view(f,records,id,now=Date.now()){
+function view(f,records,id,now=Date.now(),date=day(now)){
   const me=member(f,id)
+  const visible=records.filter(r=>!r.hidden)
+  // 同一实际时刻由发生时间决定先后；无发生时间字段的旧记录沿用创建时间。
+  const ordered=visible.map((r,i)=>({r,i})).sort((a,b)=>((b.r.time||0)-(a.r.time||0))||(a.i-b.i)).map(x=>x.r)
+  const suspected=require('./records').suspects(ordered)
   return {status:'ready',me:id,role:me.role,name:me.name,baby:f.baby,version:f.version,
-    members:f.members,enabled:f.enabled,date:day(now),
-    records:records.filter(r=>!r.hidden).map(r=>({...r,stamp:clock(r.time),canUndo:me.role==='admin'||id===r.author}))}
+    members:f.members,enabled:f.enabled,date,
+    records:ordered.map(r=>{
+      const edits=Array.isArray(r.edits)?r.edits:[]
+      const last=edits[edits.length-1]
+      return {...r,stamp:clock(r.time),day:date,
+        history:edits,editCount:edits.length,
+        editedBy:last?last.byName:'',editedAt:last?clock(last.at):'',
+        suspected:suspected.has(r.id),
+        canUndo:me.role==='admin'||id===r.author,
+        canEdit:me.role==='admin'||id===r.author}
+    })}
 }
 module.exports={types,roles,day,clock,create,member,update,view,clean,check}

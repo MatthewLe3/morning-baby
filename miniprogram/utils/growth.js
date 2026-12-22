@@ -1,16 +1,27 @@
-const {check,day}=require('./model')
+const {check,day,types}=require('./model')
 const {offset}=require('./food')
 const store=require('./store')
+const config=require('./config')
 const categories=['身高 cm','体重 kg','头围 cm','饮水 ml','户外 分钟','睡眠 分钟','体温 ℃','换尿布','洗澡','出牙','纪念日','观察']
+const labelOf=kind=>(types.find(x=>x.id===kind)||{label:kind}).label
 function summary(s,from,to){
  const month=d=>d>=from&&d<=to
  const {logs=[],care={},tasks=[],media=[]}=s.space
- const days=[...s.records,...(s.history||[])].filter(x=>month(day(x.time)))
- const count=kind=>days.filter(x=>x.kind===kind).length
- const amount=days.filter(x=>x.kind==='milk').reduce((a,x)=>a+parseFloat(x.value),0)
+ const actual=[...s.records,...(s.history||[])].filter(x=>month(day(x.time)))
+ const count=kind=>actual.filter(x=>x.kind===kind).length
+ const amount=actual.filter(x=>x.kind==='milk').reduce((a,x)=>a+(parseFloat(x.value)||0),0)
+ // 统一记录：同一餐（group 相同）只计一次；旧版「用餐」日志仅在该日没有统一辅食记录时计入，避免重复也不丢历史。
+ const mealRecords=actual.filter(x=>x.kind==='meal')
+ const mealGroups=new Set(mealRecords.map(x=>x.group||x.id))
+ const selected=logs.filter(x=>month(x.day))
+ const legacyMeals=selected.filter(x=>x.kind==='用餐'&&!mealRecords.some(r=>day(r.time)===x.day))
+ const mealCount=mealGroups.size+legacyMeals.length
  const done=(care.done||[]).filter(x=>month(x.date))
  const tally=k=>done.filter(x=>x.type===k).length
- const selected=logs.filter(x=>month(x.day))
+ const playRecords=actual.filter(x=>x.kind==='play')
+ const playGroups=new Set(playRecords.map(x=>x.group||x.id))
+ const legacyPlay=done.filter(x=>['game','toy'].includes(x.type)&&!playRecords.some(r=>day(r.time)===x.date&&String(r.value).includes(x.title)))
+ const playCount=playGroups.size+legacyPlay.length
  const sum=k=>selected.filter(x=>x.kind===k).reduce((a,x)=>a+(parseFloat(x.text)||0),0)
  const top=type=>{
    const histogram=new Map()
@@ -18,9 +29,9 @@ function summary(s,from,to){
    return [...histogram].sort((a,b)=>b[1]-a[1])[0]?.[0]
  }
  const first=Object.entries(care.skills||{}).filter(([,v])=>month(v.date)).map(([k])=>k)
- return ['喝奶 '+(amount?amount+' ml':'未记录')+' · 辅食 '+(count('meal')+selected.filter(x=>x.kind==='用餐').length||'未记录'),
+ return ['喝奶 '+(amount?amount+' ml':'未记录')+' · 辅食 '+(mealCount?mealCount+' 次':'未记录'),
   '睡眠 '+(sum('睡眠 分钟')?sum('睡眠 分钟')+' 分钟':count('sleep')?count('sleep')+' 笔，未统计时长':'未记录')+' · 户外 '+(sum('户外 分钟')?sum('户外 分钟')+' 分钟':'未记录'),
-  '绘本 '+(tally('book')||'未记录')+' · 亲子活动 '+(tally('game')+count('play')||'未记录')+' · 玩具 '+(tally('toy')||'未记录'),
+  '绘本 '+(tally('book')||'未记录')+' · 亲子活动 '+(playCount||'未记录')+' · 玩具 '+(tally('toy')||'未记录'),
   top('book')?'常读的书 · '+top('book'):'',top('toy')?'常玩 · '+top('toy'):'',
   first.length?'学会了 '+first.join('、'):'',
   '照片及视频 '+(media.filter(x=>month(x.day)).length||'未记录')+' · 完成任务 '+(tasks.filter(t=>t.done&&month(t.done)).length||'未记录')].filter(Boolean).join('\n')
@@ -42,8 +53,34 @@ function growth(h){
      await save('logs',logs)
    })))
    const word=h.search()
-   const history=logs.concat([...s.records,...(s.history||[])].map(r=>({kind:require('./model').types.find(x=>x.id===r.kind)?.label||r.kind,text:r.value,day:day(r.time),time:r.time,by:r.by}))).sort((a,b)=>b.day.localeCompare(a.day)||b.time-a.time)
+   const fromRecord=r=>{
+     const tag=[r.group?'同一次':'',r.suspected?'疑似重复·仅标记':'',r.editCount?'已修改 '+r.editCount+' 次':''].filter(Boolean).join(' · ')
+     return {kind:labelOf(r.kind),text:r.value+(tag?' · '+tag:''),day:day(r.time),time:r.time,by:r.by}
+   }
+   const history=logs.concat([...s.records,...(s.history||[])].map(fromRecord)).sort((a,b)=>b.day.localeCompare(a.day)||b.time-a.time)
    for(const r of h.pages(history.filter(r=>(r.kind+r.text+r.day).toLowerCase().includes(word))))row(r.kind+' · '+r.text,r.day+'　'+r.by,[admin&&logs.includes(r)&&b('撤回',async()=>{if(await io.confirm('撤回此条记录？')){logs.splice(logs.indexOf(r),1);await save('logs',logs)}})])
+   // 长期明细按宝宝与日期分页读取；摘要只保存最近有限天数，不当作完整历史。
+   row('归档明细（按日期分页）','按天读取云端原始日记录，不受摘要 32 天限制。归档索引最多保留约 1000 个有记录日期。',[
+     b(h.archive?'重新加载':'加载更早记录',async()=>{
+       const first=!h.archive
+       let res
+       try{res=await store.send('history',first?{limit:7}:{before:h.archive.nextBefore,limit:7})}
+       catch(e){io.toast(e.message||'读取归档失败');return}
+       if(!res.archive)return
+       h.archive={days:(first?[]:h.archive.days).concat(res.archive.days),nextBefore:res.archive.nextBefore,hasMore:res.archive.hasMore,total:res.archive.total}
+       h.s=res
+     }),
+     h.archive&&b('收起归档',()=>{h.archive=null})
+   ])
+   if(h.archive){
+     row('共 '+h.archive.total+' 个有记录日期','已加载 '+h.archive.days.length+' 天')
+     for(const d of h.archive.days){
+       row(d.date+' · '+d.records.length+' 条','',[],'heading')
+       if(!d.records.length)row('这一天没有记录','撤回或移出后的记录不会出现在归档里。')
+       for(const r of d.records)row(labelOf(r.kind)+' · '+r.stamp,r.value+' · '+r.by+(r.group?' · 同一次记录':'')+(r.editCount?' · 已修改 '+r.editCount+' 次':''))
+     }
+     if(h.archive.hasMore)row('还有更早的记录','再次点击「加载更早记录」继续向前分页。')
+   }
  }else if(tab===1){
    const tasks=read('tasks',[])
    const today=s.date
@@ -92,11 +129,11 @@ function growth(h){
    const from=n===2?s.date.slice(0,8)+'01':offset(s.date,n===1?-6:0)
    const report=summary(s,from,s.date)
    row(s.baby.name+'的成长报告',from+' 至 '+s.date+'\n\n'+report,[b('保存报告图片',()=>io.report(s.baby.name+'的成长报告',from+' 至 '+s.date+'\n'+report))])
-   row('统计口径','仅按家人录入的数据汇总。手写的睡眠备注不折算为分钟，请使用「睡眠 分钟」。没有记录的项目不能推断为零。')
+   row('统计口径','仅按家人录入的数据汇总。手写的睡眠备注不折算为分钟，请使用「睡眠 分钟」。没有记录的项目不能推断为零；同一餐的补充记录只计一次。')
  }else{
    row('切换宝宝','每位宝宝有独立的档案、日程、记录和歌单。',s.children.map(x=>b(x.name,async()=>{
      io.player().reset()
-     await store.send('selectChild',{target:x.id,history:true});h.s=await store.send('read',{history:true});q.tab=0
+     await store.send('selectChild',{target:x.id,history:true});h.s=await store.send('read',{history:true,slip:true});q.tab=0;h.archive=null
    },x.id===s.child)))
    if(admin){
      row('家庭设置','大字模式适用于吃饭、陪伴、音乐和成长页面。默认实际年龄满两岁后按实际月龄筛选，可按随访建议继续使用矫正月龄。',[
@@ -104,7 +141,7 @@ function growth(h){
          const a=await io.ask('新增宝宝',[['name','昵称',''],['birthday','出生日期',s.date,'date'],['earlyDays','提前天数','0','number']])
          if(!a)return
          io.player().reset()
-         h.s=await store.send('newChild',{baby:{...a,earlyDays:+a.earlyDays},history:true});q.tab=0
+         h.s=await store.send('newChild',{baby:{...a,earlyDays:+a.earlyDays},history:true});q.tab=0;h.archive=null
        }),b('长辈大字',()=>save('prefs',{...h.prefs,large:!h.prefs.large}),h.prefs.large),
        b('满两岁继续矫正',()=>save('prefs',{...h.prefs,keepCorrected:!h.prefs.keepCorrected}),h.prefs.keepCorrected),
        b('视频总额度',async()=>{
@@ -114,9 +151,49 @@ function growth(h){
          await save('prefs',{...h.prefs,cap:+a.n})
        })])
      row('成长记录入口','高亮表示开启。隐藏不会删除历史。',categories.map(n=>b(n,()=>save('prefs',{...h.prefs,hide:h.toggle(h.prefs.hide||[],n)}),!(h.prefs.hide||[]).includes(n))))
-     if(h.demo)row('本机备份','导出所有演示档案与记录，不包含媒体原件。备份含私人资料，请妥善保管。恢复只适用于本机演示。',[
-       b('导出备份',io.backup),b('恢复备份',async()=>{if(await io.confirm('将用选中的演示备份替换本机记录，继续吗？')){await io.restore();io.player().reset();h.s=await store.send('read',{history:true})}})])
    }
+   const space=s.space||{}
+   const albums=space.media||[]
+   const tracks=(space.music&&space.music.items)||[]
+   const used=albums.filter(x=>x.type==='video').reduce((n,x)=>n+x.size,0)
+   const cap=h.prefs.cap||500
+   const size=JSON.stringify(space).length
+   row('家庭数据导出','导出家庭档案、当前宝宝资料与设置、最近记录、最近 32 天摘要与最近 14 个记录日明细。文件含家庭资料，请妥善保管；恢复时导入前请先备份。',[
+     b('导出家庭数据',async()=>{
+       let full
+       try{full=await store.send('read',{history:true});const page=await store.send('history',{limit:14});h.s=page}
+       catch(e){io.toast(e.message||'导出失败');return}
+       const data={app:'morning-baby',version:2,exportedAt:new Date().toISOString(),scope:'family',
+         note:'仅含数据与媒体引用清单，不含照片、视频、音频原件；不保证云端永久保管，请自行备份。',
+         family:{name:full.name,baby:full.baby,children:full.children,members:full.members,enabled:full.enabled,prefs:full.space&&full.space.prefs},
+         space:full.space,records:full.records,history:full.history||[],archive:(h.s&&h.s.archive)||{days:[]},care:full.care||null}
+       await io.exportFile('morning-family-'+s.date+'.json',JSON.stringify(data))
+     })
+   ])
+   row('原件备份（与数据导出分开）','家庭数据导出只带媒体引用，不含原件字节。请另行保存手机相册照片、视频与录音原件；换设备时先备份原件，再恢复引用。',
+     '当前索引：纪念册 '+albums.length+' 个 · 音频 '+tracks.length+' 首。视频已用 '+(used/1048576).toFixed(1)+' / '+cap+' MB。',[
+     b('导出原件引用清单',async()=>{
+       const manifest={app:'morning-baby',kind:'media-manifest',exportedAt:new Date().toISOString(),
+         note:'仅媒体引用清单，不含原件；请与原件一起另行备份',
+         items:albums.concat(tracks).filter(x=>x&&x.ref).map(x=>({type:x.type,size:x.size,ref:x.ref,title:x.title||''}))}
+       await io.exportFile('morning-media-list-'+s.date+'.json',JSON.stringify(manifest))
+     })
+   ])
+   const daysLeft=Math.max(0,Math.round((Date.parse(config.envExpiry+'T00:00:00+08:00')-Date.parse(s.date+'T00:00:00+08:00'))/86400000))
+   row('数据与用量','当前宝宝资料约 '+(size/1024).toFixed(1)+' KB（家庭文档上限约 235 KB，单项超限会提示先导出整理）\n当天记录 '+s.records.length+' / 300 条 · 最近同步 '+(store.getSyncedAt()?require('./model').clock(store.getSyncedAt()):'—')+'\n体验版云环境有效期至 '+config.envExpiry+'（按家庭日期约剩 '+daysLeft+' 天），到期前请导出备份；此处为配置提示，不会实时查询云端余量。')
+   row('归档索引校验（只读优先）','摘要只保留最近 32 天且不超过 100KB。先只读核对摘要覆盖的日期，确认已导出家庭数据备份后再补齐归档索引；原始每日明细不会被修改或删除。',[
+     b('只读校验',async()=>{
+       try{const r=await store.send('migrate',{dryRun:true});if(r.migration){h.s=r;io.toast('核对：摘要 '+r.migration.dates+' 天，未入索引 '+r.migration.missing+' 天')}}
+       catch(e){io.toast(e.message||'校验失败')}
+     }),
+     admin&&b('迁移索引',async()=>{
+       if(!await io.confirm('迁移前请确认已导出家庭数据备份。仅补齐归档索引并另存旧索引副本，不改动原始记录。继续吗？'))return
+       try{const r=await store.send('migrate',{apply:true});if(r.migration){h.s=r;io.toast(r.migration.applied?'已迁移 '+r.migration.applied+' 天':'索引已是最新')}}
+       catch(e){io.toast(e.message||'迁移失败')}
+     })
+   ])
+   if(h.demo)row('本机演示数据备份（不含媒体原件）','导出所有演示档案与记录，只包含媒体引用，不包含照片、视频、音频原件。备份含虚拟资料，请妥善保管；恢复只适用于本机演示。',[
+     b('导出本机数据（不含原件）',io.backup),b('恢复本机备份',async()=>{if(await io.confirm('将用选中的演示备份替换本机记录，继续吗？')){await io.restore();io.player().reset();h.s=await store.send('read',{history:true})}})])
  }
 }
 module.exports=Object.assign(growth,{summary,categories})

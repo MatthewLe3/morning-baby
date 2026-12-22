@@ -74,7 +74,7 @@ function validateTasks(v){
   }
 }
 function validateLogs(v){
-  check(Array.isArray(v)&&v.length<=1000&&v.every(x=>isObj(x)&&typeof x.kind==='string'&&typeof x.text==='string'&&x.text.length<=1000),'无效资料')
+  check(Array.isArray(v)&&v.length<=300&&v.every(x=>isObj(x)&&typeof x.kind==='string'&&x.kind.length<=20&&typeof x.text==='string'&&x.text.length<=1000),'无效资料')
 }
 function validatePrefs(v){
   check(isObj(v),'无效资料')
@@ -86,7 +86,7 @@ function validatePrefs(v){
 function validateFood(v){
   check(isObj(v),'无效资料')
   check(typeof v.ready==='boolean'&&Number.isInteger(v.texture)&&v.texture>=0&&v.texture<=2,'无效资料')
-  check(isObj(v.tried)&&Object.values(v.tried).every(x=>typeof x==='string'),'无效资料')
+  check(isObj(v.tried)&&Object.keys(v.tried).length<=500&&Object.values(v.tried).every(x=>typeof x==='string'&&x.length<=20),'无效资料')
   check(Array.isArray(v.custom)&&v.custom.every(isObj)&&v.custom.length<=100,'无效资料')
   check(isStrArr(v.favorites)&&isStrArr(v.locked)&&isStrArr(v.bought)&&isStrArr(v.extra),'无效资料')
   check(isObj(v.plan)&&Object.values(v.plan).every(x=>typeof x==='string'),'无效资料')
@@ -94,7 +94,10 @@ function validateFood(v){
   check(Number.isInteger(v.mode)&&v.mode>=0&&v.mode<=2&&Number.isInteger(v.count)&&v.count>=1&&v.count<=5,'无效资料')
   check(typeof v.limit==='number'&&v.limit>0&&v.limit<=300&&typeof v.prefer==='string'&&typeof v.avoid==='string','无效资料')
 }
+// 单项资料上限：家庭文档本身限制 235000 字符，这里提前给出可读提示，避免写到一半失败。
+const CAPS={food:150000,care:90000,music:120000,tasks:60000,logs:60000,prefs:8000,media:60000,events:60000,recycle:60000}
 function validateSpaceValue(key,v,c,f){
+  check(JSON.stringify(v).length<=(CAPS[key]||60000),'该项资料较多，请先导出备份并整理')
   if(key==='media'){
     validateMedia(v)
     check(v.filter(m=>m.type==='video').reduce((a,m)=>a+m.size,0)<=((c.space.prefs||{}).cap||500)*1048576,'宝宝视频空间已满')

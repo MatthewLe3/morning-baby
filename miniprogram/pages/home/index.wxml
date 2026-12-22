@@ -21,6 +21,29 @@
       </view>
     </view>
     <view wx:if="{{s.baby.note}}" class="note" bindtap="profile"><text class="em">照护提醒　</text>{{s.baby.note}}</view>
+
+    <view class="panel care" wx:if="{{care}}">
+      <view class="row"><text class="em">今天谁陪我</text><text class="link" bindtap="openSlip">交接单 ›</text></view>
+      <view class="care-line" wx:if="{{care.caregiver}}">
+        <text class="care-name">{{care.caregiver.name}}</text>
+        <text class="muted">照护中 · {{care.sinceText}} 接手</text>
+      </view>
+      <view class="muted" wx:else>暂未指定照护人，{{s.role==='viewer'?'等待照护成员接手。':'可点击「我来接手」。'}}</view>
+      <view class="pending" wx:if="{{care.pending}}">
+        <view>{{care.pending.from.name}} 在 {{care.pending.atText}} 发起交接{{care.pending.to?'给 '+care.pending.to.name:'，等待一位家人接手'}}{{care.pending.note?'：'+care.pending.note:''}}</view>
+        <view class="row quick">
+          <text wx:if="{{care.pending.canAccept}}" class="chip strong" bindtap="acceptHandoff">确认接手</text>
+          <text wx:if="{{care.pending.canCancel}}" class="chip" bindtap="cancelHandoff">取消交接</text>
+          <text wx:if="{{!care.pending.canAccept&&!care.pending.canCancel}}" class="muted">等待{{care.pending.to?care.pending.to.name:'其他照护成员'}}确认</text>
+        </view>
+      </view>
+      <view class="row quick">
+        <text wx:if="{{care.canClaim}}" class="chip strong" bindtap="claimCare">我来接手</text>
+        <text wx:if="{{care.canStart}}" class="chip strong" bindtap="openHandoff">发起交接</text>
+        <text wx:if="{{s.role==='viewer'}}" class="muted">只读成员可查看，不能接手或发起交接</text>
+      </view>
+    </view>
+
     <view class="panel plan">
       <view class="row"><text class="em">今日安排</text><text class="link" bindtap="growth">成长与交接 ›</text></view>
       <view class="muted" wx:for="{{tasks}}" wx:key="id" bindtap="growth">{{item.clock}} {{item.title}} · {{item.owner}}</view>
@@ -30,6 +53,7 @@
         <text class="chip" bindtap="section" data-page="music">家庭音乐</text>
       </view>
     </view>
+
     <view class="section"><text>记一笔</text><text class="link" bindtap="family">{{s.role==='admin'?'记录开关':'查看身份'}}  ›</text></view>
     <view class="panel muted" wx:if="{{s.role==='viewer'}}">当前为只读成员，可查看家人的记录。</view>
     <view class="panel muted" wx:elif="{{!shortcuts.length}}" bindtap="family">快捷入口已隐藏，可在家庭页开启。</view>
@@ -39,22 +63,87 @@
         {{item.label}}
       </view>
     </view>
-    <view class="section"><text>今日记录</text><text class="muted">共 {{records.length}} 条</text></view>
+
+    <view class="panel sync" wx:if="{{syncItems.length}}">
+      <view class="row"><text class="em">记录同步</text><text class="link" bindtap="syncNow">重试同步</text></view>
+      <view class="line sync-item" wx:for="{{syncItems}}" wx:key="key">
+        <view class="grow">
+          <view class="em">{{item.label}} · {{item.statusText}}</view>
+          <view class="muted">{{item.error||'待连接网络后同步'}}</view>
+        </view>
+        <view class="row">
+          <text wx:if="{{item.similar}}" class="chip" data-key="{{item.key}}" data-choice="same" bindtap="itemAction">同一次</text>
+          <text wx:if="{{item.similar}}" class="chip" data-key="{{item.key}}" data-choice="separate" bindtap="itemAction">另一次</text>
+          <text class="link" data-key="{{item.key}}" data-action="drop" bindtap="itemAction">移除</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="section"><text>今日记录</text><text class="muted">共 {{records.length}} 条{{lastSync?' · 最后同步 '+lastSync:''}}</text></view>
     <view class="panel">
       <view class="muted empty" wx:if="{{!records.length}}">今天还没有记录</view>
       <view class="line record" wx:for="{{records}}" wx:key="key">
         <text class="stamp">{{item.stamp}}</text>
-        <view class="grow"><view class="em">{{item.label}} · {{item.by}}</view><view class="copy">{{item.value}}</view></view>
-        <view class="link" wx:if="{{item.canUndo}}" data-index="{{index}}" bindtap="undo">撤回</view>
+        <view class="grow">
+          <view class="em">{{item.label}} · {{item.by}}<text wx:if="{{item.plan}}" class="tag">菜谱关联</text><text wx:if="{{item.group}}" class="tag">同一次</text><text wx:if="{{item.suspected}}" class="tag warn">疑似重复·仅标记</text></view>
+          <view class="copy">{{item.value}}</view>
+          <view class="muted" wx:if="{{item.editCount}}">已修改 {{item.editCount}} 次 · 最近 {{item.editedBy}} {{item.editedAt}}{{item.edits.length?'：'+item.edits[item.edits.length-1].from.value+' → '+item.value:''}}</view>
+        </view>
+        <view class="ops">
+          <text class="link" wx:if="{{item.canEdit}}" data-index="{{index}}" bindtap="edit">修改</text>
+          <text class="link" wx:if="{{item.canUndo}}" data-index="{{index}}" bindtap="undo">撤回</text>
+        </view>
       </view>
     </view>
   </block>
 </view>
+
 <view class="shade" wx:if="{{editor}}" bindtap="close">
   <view class="sheet" catchtap="noop">
-    <view class="row"><text class="title">记录{{editor.label}}</text><text class="link" bindtap="close">取消</text></view>
+    <view class="row"><text class="title">{{editingId?'修改':'记录'}}{{editor.label}}</text><text class="link" bindtap="close">取消</text></view>
     <input class="box" wx:if="{{editor.id==='milk'}}" type="number" maxlength="4" placeholder="{{editor.hint}}" focus bindinput="input" />
     <textarea class="box memo" wx:else maxlength="140" placeholder="{{editor.hint}}" focus bindinput="input"></textarea>
+    <view class="row when">
+      <picker mode="date" value="{{whenDate}}" end="{{s.date}}" bindchange="whenDate"><view class="chip">发生日期 {{whenDate}}</view></picker>
+      <picker mode="time" value="{{whenTime}}" bindchange="whenTime"><view class="chip">时间 {{whenTime}}</view></picker>
+    </view>
+    <view class="muted" wx:if="{{editingId}}">修改只更新这一条记录，并在记录下方保留修改历史；跨天会自动移到对应日期。</view>
+    <view class="muted" wx:else>默认现在发生；改成更早的日期或时间即为补记（近 62 天内）。</view>
     <button class="primary" disabled="{{busy||!value}}" loading="{{busy}}" bindtap="save">保存记录</button>
+  </view>
+</view>
+
+<view class="shade" wx:if="{{sheet==='handoff'}}" bindtap="closeSheet">
+  <view class="sheet" catchtap="noop">
+    <view class="row"><text class="title">交接单</text><text class="link" bindtap="closeSheet">关闭</text></view>
+    <scroll-view scroll-y class="slip" wx:if="{{care.slip}}">
+      <view class="slip-title">{{care.caregiver?care.caregiver.name+' 照护中':'暂未指定照护人'}} · 自 {{care.slip.sinceText||care.sinceText}}</view>
+      <view class="slip-block"><view class="em">饮食</view>
+        <view wx:if="{{!care.slip.food.length}}" class="muted">接手后暂无饮食记录</view>
+        <view wx:for="{{care.slip.food}}" wx:key="index" class="muted">{{item.time}} {{item.by}} · {{item.value}}</view>
+      </view>
+      <view class="slip-block"><view class="em">睡眠</view>
+        <view wx:if="{{!care.slip.sleep.length}}" class="muted">接手后暂无睡眠记录</view>
+        <view wx:for="{{care.slip.sleep}}" wx:key="index" class="muted">{{item.time}} {{item.by}} · {{item.value}}</view>
+      </view>
+      <view class="slip-block"><view class="em">留言</view>
+        <view wx:if="{{!care.slip.messages.length}}" class="muted">接手后暂无留言</view>
+        <view wx:for="{{care.slip.messages}}" wx:key="index" class="muted">{{item.time}} {{item.by}} · {{item.value}}</view>
+      </view>
+      <view class="slip-block"><view class="em">未办事项</view>
+        <view wx:if="{{!care.slip.undone.length}}" class="muted">没有未完成的家庭待办</view>
+        <view wx:for="{{care.slip.undone}}" wx:key="index" class="muted">{{item.date}} {{item.clock}} {{item.title}} · {{item.owner}}</view>
+      </view>
+    </scroll-view>
+    <block wx:if="{{care.canStart}}">
+      <view class="slip-title" style="margin-top:18rpx">交给谁接手？</view>
+      <view class="row quick">
+        <text class="chip {{handoffTo===''?'picked':''}}" data-id="" bindtap="pickTo">不指定，由家人接手</text>
+        <text wx:for="{{membersPick}}" wx:key="id" class="chip {{handoffTo===item.id?'picked':''}}" data-id="{{item.id}}" bindtap="pickTo">{{item.name}} · {{item.caption}}</text>
+      </view>
+      <textarea class="box memo" maxlength="80" placeholder="交接留言（可选）" value="{{handoffNote}}" bindinput="note"></textarea>
+      <button class="primary" disabled="{{busy}}" bindtap="startHandoff">发起交接 · 等对方确认后切换</button>
+    </block>
+    <view wx:else class="muted">{{s.role==='viewer'?'只读成员可查看照护人与交接单，不能接手或发起交接。':care.pending?'请等待对方确认，或由发起人取消交接。':'当前无需操作。'}}</view>
   </view>
 </view>

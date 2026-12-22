@@ -1,7 +1,9 @@
 const {randomBytes}=require('crypto')
 const model=require('./model')
 const space=require('./space')
-const {check,clean,day}=model
+const care=require('./care')
+const recordsLib=require('./records')
+const {check,clean,day,clock}=model
 const key=()=>randomBytes(12).toString('hex')
 const MAX_FILE=20971520
 // PG 模式云存储的 cloudPath 第一段必须是已创建的 Bucket 名称；桶内路径仍保存为 morning/<家庭>/<随机名>.<扩展名>。
@@ -17,7 +19,8 @@ const MIME={
   mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',aac:'audio/aac',ogg:'audio/ogg',
   mp4:'video/mp4',mov:'video/quicktime',m4v:'video/x-m4v','3gp':'video/3gpp'
 }
-const OPS=new Set(['read','create','join','cancel','invite','manage','toggle','baby','add','undo','saveSpace','newChild','selectChild','reserve','verify','mediaUrl'])
+const DATE=/^\d{4}-\d{2}-\d{2}$/
+const OPS=new Set(['read','create','join','cancel','invite','manage','toggle','baby','add','edit','undo','handoff','history','migrate','saveSpace','newChild','selectChild','reserve','verify','mediaUrl'])
 
 function mediaRefs(space){
   const out=[]
@@ -53,6 +56,18 @@ const fileKey=path=>path.split('/').pop().split('.')[0]
 // 每次上传许可单独一条记录，按家庭与随机文件名定位，避免同一成员并发上传音频与封面时互相覆盖；记录内保存上传者 uid。
 const assetDocId=(family,path)=>family+'_'+fileKey(path)
 const matches=(x,y)=>!!(x&&y&&x.ref===y.ref&&x.size===y.size&&x.type===y.type)
+const summaryOf=list=>list.filter(r=>!r.hidden).map(r=>({
+  id:r.id,author:r.author,time:r.time,kind:r.kind,by:r.by,value:r.value,
+  ...(r.group?{group:r.group}:{}),...(r.suspected?{suspected:true}:{})
+}))
+function summaryRecords(summary,since){
+  const out=[]
+  if(!summary||typeof summary!=='object')return out
+  for(const d of Object.keys(summary)){
+    for(const r of summary[d]||[]){if(r&&(r.time||0)>=since)out.push({...r,day:d})}
+  }
+  return out
+}
 
 // All reads and writes in one operation use the same CloudBase transaction.
 // 所有读操作先于写操作，避免事务内先写后读带来的锁与兼容性问题。
@@ -75,9 +90,12 @@ async function run(io,uid,cmd,now=Date.now()){
       f.pending=[]
       f.accounts={[id]:uid}
       space.child(f,id)
+      care.ensure(f,id,now)
       await put('families',family,f)
       await put('users',uid,{family,id})
-      return space.snapshot(f,id,model.view(f,[],id,now))
+      const first=model.view(f,[],id,now)
+      first.care=care.view(f,id,id,now,null,[])
+      return space.snapshot(f,id,first)
     }
     check(op==='join','请先创建或加入家庭')
     const code=typeof cmd.code==='string'?cmd.code.trim().toUpperCase():''
@@ -146,23 +164,62 @@ async function run(io,uid,cmd,now=Date.now()){
     await put('assets',assetDocId(u.family,path),{family:u.family,path,child:current.id,type:asset.type,uid:u.id,ref:cmd.ref,size:io.verifiedSize,expires:now+900000})
     return {size:io.verifiedSize}
   }
-  if(op!=='read'&&cmd.child)check(cmd.child===current.id,'请先刷新当前宝宝')
+
   const action=(op==='create'||op==='join')?'read':op
+  if(op!=='read'&&cmd.child&&op!=='migrate')check(cmd.child===current.id,'请先刷新当前宝宝')
   f.baby=current.baby
   const today=day(now)
   const daily=u.family+'-'+space.namespace(f,u.id,today)
-  const records=((await get('days',daily))||{}).records||[]
+  let records=((await get('days',daily))||{}).records||[]
   const summaryKey=c=>u.family+'-'+c.id+'-summary'
+  const indexKey=u.family+'-'+current.id+'-index'
   const childWillChange=action==='newChild'||action==='selectChild'
   const wantHistory=!!cmd.history
-  const needSummaryWrite=action==='add'||action==='undo'
+  const needSummaryWrite=['add','edit','undo'].includes(action)
+  const wantSlip=!!cmd.slip||action==='handoff'
+  const needIndex=needSummaryWrite||action==='history'||action==='migrate'||action==='read'
+  let idx=null
+  if(needIndex){
+    idx=await get('days',indexKey)
+    if(!idx||typeof idx!=='object'||!idx.days||typeof idx.days!=='object')idx={days:{}}
+  }
   let summary=null
   let historySummary=null
-  if(needSummaryWrite||(wantHistory&&!childWillChange)){
+  if(needSummaryWrite||(wantHistory&&!childWillChange)||wantSlip||action==='migrate'||action==='history'){
     summary=(await get('days',summaryKey(current)))||{}
+    if(typeof summary!=='object'||Array.isArray(summary))summary={}
     if(wantHistory)historySummary=summary
   }
+  // 记录操作的目标日期桶（补记/改时间会落到其它日期）全部在写入前读好。
+  let at=0, targetDate='', targetKey='', targetBucket=null, sourceDate='', sourceKey='', sourceBucket=null
+  if(action==='add'){
+    at=recordsLib.atOf(cmd.at,now,current.baby)
+    targetDate=day(at)
+    targetKey=u.family+'-'+space.namespace(f,u.id,targetDate)
+    targetBucket=targetDate===today?{records:records.slice()}:(await get('days',targetKey))||{records:[]}
+    if(!Array.isArray(targetBucket.records))targetBucket={records:[]}
+  }else if(action==='edit'){
+    check(typeof cmd.date==='string'&&DATE.test(cmd.date),'请刷新后重试')
+    at=cmd.at===undefined?undefined:recordsLib.atOf(cmd.at,now,current.baby)
+    targetDate=at===undefined?cmd.date:day(at)
+    targetKey=u.family+'-'+space.namespace(f,u.id,targetDate)
+    targetBucket=targetDate===today?{records:records.slice()}:(await get('days',targetKey))||{records:[]}
+    if(!Array.isArray(targetBucket.records))targetBucket={records:[]}
+    if(targetDate!==cmd.date){
+      sourceDate=cmd.date
+      sourceKey=u.family+'-'+space.namespace(f,u.id,sourceDate)
+      sourceBucket=sourceDate===today?{records:records.slice()}:(await get('days',sourceKey))||{records:[]}
+      if(!Array.isArray(sourceBucket.records))sourceBucket={records:[]}
+    }else sourceBucket=targetBucket
+  }else if(action==='undo'){
+    targetDate=typeof cmd.date==='string'&&DATE.test(cmd.date)?cmd.date:today
+    targetKey=u.family+'-'+space.namespace(f,u.id,targetDate)
+    targetBucket=targetDate===today?{records:records.slice()}:(await get('days',targetKey))||{records:[]}
+    if(!Array.isArray(targetBucket.records))targetBucket={records:[]}
+  }
   let code
+  let migration=null
+  let currentRecords=records
   if(action==='invite'){
     check(admin,'仅管理员可邀请')
     code=randomBytes(8).toString('hex').toUpperCase()
@@ -176,16 +233,37 @@ async function run(io,uid,cmd,now=Date.now()){
       if(cmd.role!=='remove')f.members.push({...pending,role:cmd.role})
       f.version++
     }else model.update(f,records,u.id,cmd,now)
-    if(cmd.role==='remove'){
+    if(cmd.role==='remove'||cmd.role==='viewer'){
       const targetUid=f.accounts[cmd.target]
-      // 拒绝申请或移出成员后保留一次性状态提示；对方下次读取即可看到，且不暴露家庭内容。
-      if(targetUid)await put('users',targetUid,{family:null,notice:pending?'rejected':'removed'})
-      delete f.accounts[cmd.target]
+      if(cmd.role==='remove'&&targetUid){
+        // 拒绝申请或移出成员后保留一次性状态提示；对方下次读取即可看到，且不暴露家庭内容。
+        await put('users',targetUid,{family:null,notice:pending?'rejected':'removed'})
+      }
+      if(cmd.role==='remove')delete f.accounts[cmd.target]
+      care.remove(f,cmd.target)
     }
     await put('families',u.family,f)
+  }else if(action==='handoff'){
+    care.ensure(f)
+    care.apply(f,u.id,cmd,now,who)
+    await put('families',u.family,f)
+  }else if(action==='migrate'){
+    check(admin,'仅管理员可校验或迁移归档索引')
+    const dates=Object.keys(summary||{}).filter(d=>DATE.test(d)).sort()
+    const missing=dates.filter(d=>!(idx.days&&idx.days[d]))
+    if(cmd.apply&&missing.length){
+      // 迁移前把旧索引另存为可恢复备份；不改动任何原始日记录。
+      await put('days',indexKey+'-backup-'+now,{index:idx,at:now,family:u.family,child:current.id})
+      for(const d of missing)idx.days[d]=(summary[d]||[]).length
+      const keys=Object.keys(idx.days).sort()
+      for(const k of keys.slice(0,Math.max(0,keys.length-1000)))delete idx.days[k]
+      await put('days',indexKey,idx)
+    }
+    migration={dryRun:!cmd.apply,dates:dates.length,missing:missing.length,applied:cmd.apply?missing.length:0}
   }else if(['newChild','selectChild','saveSpace'].includes(action)){
     const before=action==='saveSpace'&&['media','music','care'].includes(cmd.key)?mediaRefs({[cmd.key]:current.space[cmd.key]}):null
     space.change(f,u.id,cmd,today)
+    care.ensure(f)
     let removed=[]
     if(action==='saveSpace'&&before){
       const after=mediaRefs({[cmd.key]:cmd.value})
@@ -210,27 +288,94 @@ async function run(io,uid,cmd,now=Date.now()){
     }
     if(wantHistory&&childWillChange)historySummary=(await get('days',summaryKey(space.child(f,u.id))))||{}
     await put('families',u.family,f)
+  }else if(['add','edit','undo'].includes(action)){
+    const touched=new Set()
+    if(action==='add'){
+      recordsLib.add(f,current.baby,targetBucket.records,u.id,who,cmd,now,at)
+      await put('days',targetKey,{records:targetBucket.records})
+      touched.add(targetDate)
+      if(targetDate===today)currentRecords=targetBucket.records
+    }else if(action==='edit'){
+      const res=recordsLib.edit(f,current.baby,sourceBucket.records,cmd,u.id,who,now,targetDate)
+      if(res.moved){
+        targetBucket.records.unshift(res.record)
+        await put('days',sourceKey,{records:sourceBucket.records})
+        await put('days',targetKey,{records:targetBucket.records})
+        touched.add(sourceDate);touched.add(targetDate)
+        if(sourceDate===today)currentRecords=sourceBucket.records
+        if(targetDate===today)currentRecords=targetBucket.records
+      }else{
+        await put('days',targetKey,{records:targetBucket.records})
+        touched.add(targetDate)
+        if(targetDate===today)currentRecords=targetBucket.records
+      }
+    }else{
+      recordsLib.undo(f,targetBucket.records,u.id,who,cmd,now)
+      await put('days',targetKey,{records:targetBucket.records})
+      touched.add(targetDate)
+      if(targetDate===today)currentRecords=targetBucket.records
+    }
+    // 摘要是按宝宝与日期的加速索引，只保留最近 32 天且不超过 100KB；完整明细仍在每日文档中。
+    for(const d of touched){
+      const list=d===targetDate?targetBucket.records:(d===sourceDate?sourceBucket.records:[])
+      summary[d]=summaryOf(list)
+    }
+    {
+      const keys=Object.keys(summary).sort()
+      for(const k of keys.slice(0,Math.max(0,keys.length-32)))delete summary[k]
+      while(JSON.stringify(summary).length>100000&&Object.keys(summary).length>1)delete summary[Object.keys(summary).sort()[0]]
+    }
+    await put('days',summaryKey(current),summary)
+    for(const d of touched){
+      const n=(summary[d]||[]).length
+      if(n)idx.days[d]=n
+      else delete idx.days[d]
+    }
+    {
+      const keys=Object.keys(idx.days).sort()
+      for(const k of keys.slice(0,Math.max(0,keys.length-1000)))delete idx.days[k]
+    }
+    await put('days',indexKey,idx)
+    if(wantHistory)historySummary=historySummary||summary
+  }else if(action==='history'){
+    // 只读分页：不写入；摘要之外的更早日期按归档索引逐日读取。
   }else if(action!=='read'){
     model.update(f,records,u.id,cmd,now)
     if(action==='baby')space.applyProfile(current,f.baby)
-    if(action==='add'||action==='undo'){
-      await put('days',daily,{records})
-      summary[today]=records.filter(r=>!r.hidden).map(r=>({time:r.time,kind:r.kind,by:r.by,value:r.value}))
-      for(const k of Object.keys(summary).sort().slice(0,-32))delete summary[k]
-      while(JSON.stringify(summary).length>100000&&Object.keys(summary).length>1)delete summary[Object.keys(summary).sort()[0]]
-      await put('days',summaryKey(current),summary)
-      if(wantHistory)historySummary=summary
-    }else{
-      await put('families',u.family,f)
-    }
+    await put('families',u.family,f)
   }
-  const result=model.view(f,childWillChange?[]:records,u.id,now)
+  const shown=space.child(f,u.id)
+  const historyView={}
   if(wantHistory){
     const saved=historySummary||{}
-    result.history=Object.keys(saved).filter(k=>k!==today).sort().flatMap(k=>saved[k])
+    for(const k of Object.keys(saved))if(k!==today)historyView[k]=saved[k]
   }
+  const result=model.view(f,childWillChange?[]:currentRecords,u.id,now,today)
+  if(wantHistory)result.history=Object.keys(historyView).sort().flatMap(k=>historyView[k].map(r=>({...r,day:k})))
+  if(action==='history'){
+    const before=typeof cmd.before==='string'&&DATE.test(cmd.before)?cmd.before:'9999-12-31'
+    const limit=Math.min(14,Math.max(1,Number.isInteger(cmd.limit)?cmd.limit:7))
+    const dates=[...new Set([...Object.keys(idx.days||{}),...Object.keys(summary||{})])].filter(d=>DATE.test(d)&&d<before).sort().reverse()
+    const pageDates=dates.slice(0,limit)
+    const daysOut=[]
+    for(const d of pageDates){
+      const bucketKey=u.family+'-'+space.namespace(f,u.id,d)
+      const doc=await get('days',bucketKey)
+      const list=doc&&Array.isArray(doc.records)?doc.records:[]
+      daysOut.push({date:d,records:list.filter(r=>!r.hidden).map(r=>({...r,stamp:clock(r.time),canUndo:admin||u.id===r.author,canEdit:admin||u.id===r.author}))})
+    }
+    result.archive={days:daysOut,nextBefore:dates.length>limit?pageDates[pageDates.length-1]:'',hasMore:dates.length>limit,total:dates.length}
+  }
+  if(migration)result.migration=migration
   if(admin)result.pending=f.pending
   if(code)result.code=code
+  let careRecords=null
+  if(wantSlip&&!childWillChange&&summary){
+    const states=care.ensure(f)
+    const since=(states[shown.id]&&states[shown.id].since)||0
+    careRecords=summaryRecords(summary,since)
+  }
+  result.care=care.view(f,shown.id,u.id,now,careRecords,shown.space.tasks)
   return space.snapshot(f,u.id,result)
 }
 module.exports={run,BUCKET}

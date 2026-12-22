@@ -53,3 +53,12 @@
 240 个内置菜谱由主食、蔬菜、蛋白食物组合成备餐模板，150 项亲子活动由 80 种道具玩法及不同互动方式组成。书目、玩法和月龄标签供家庭筛选，未做逐项专业审定。默认示例的已尝试食材和喂养能力是虚拟资料。切勿照搬到宝宝的真实档案。
 
 早产宝宝开始辅食与调整质地需要结合进食准备和随访意见，食材文字匹配无法识别所有过敏原。请家长核对实际配料、交叉接触风险和制作方法。参考 [剑桥大学医院早产宝宝辅食指引](https://www.cuh.nhs.uk/patient-information/weaning-babies-born-prematurely/)、[NHS 食物过敏](https://www.nhs.uk/best-start-in-life/baby/weaning/safe-weaning/food-allergies/) 和 [CDC 吞咽与呛噎风险](https://www.cdc.gov/infant-toddler-nutrition/foods-and-drinks/choking-hazards.html)。
+
+## 演进记录（底栏与第 5 期）
+
+- 底栏改为 `custom-tab-bar` 自定义组件（`app.json` `tabBar.custom=true`），顺序：吃饭 / 陪伴 / 今天 / 听听 / 我家，首页仍为 `pages/home/index`。选中态由实际路由同步；「今天」选中为暖橙太阳 `#FFB565`，其余页为淡橙 `#FFECD6`，其他选中项用浅杏胶囊 `#FFE7CB` 包裹图标并加粗文字。本地预览入口：`早安呀-底栏预览.html`（由 `node preview/tabbar.js` 生成）和重建的 `早安呀-离线演示.html`。真机/模拟器渲染与手势区仍待验证。
+- 第 5 期新增云函数操作：`handoff`（start / cancel / accept / claim）、`edit`、`history`、`migrate`；新增共享模块 `records.js`、`care.js`（`prepare-cloud.js` 会同步到 `cloudfunctions/family/`）。**部署前必须重新上传 `family` 云函数并安装依赖**，数据库集合、索引与存储桶无需改动。
+- 记录统一：首页辅食、菜谱记用餐、成长报告共用 `morning_days` 中同一条记录（`kind=meal`，可带 `plan` 关联计划餐次）；活动打卡与首页活动共用 `kind=play` 记录。10 分钟内相近记录先返回「相似提醒」，由家人选择「补充同一次 / 这是另一次 / 先不记录」；已有历史疑似重复只在记录上标记 `suspected`，不合并。支持实际发生时间、近 62 天补记、修改（保留最近 20 次修改历史）、撤回与跨天移动。
+- 交接：每个宝宝独立的照护状态保存在家庭文档 `care[childId]`；交接需被指定成员确认（或未指定时由其他照护成员接手），发起人或管理员可取消，只读成员不可接手或发起。交接单依据摘要计算上次接手后的饮食、睡眠、留言与未办事项。移出成员或降为只读时清理相关照护状态。
+- 同步与待同步：正式模式网络失败时将新增记录放入内存待同步队列（同一请求号，不落盘），首页/功能页分别显示待同步、同步失败、需核对、已同步；重试前先读取最新身份与当前宝宝，不一致或已只读时转为需核对。最后同步时间由 `store.getSyncedAt()` 提供，无高频轮询。
+- 归档与限额：记录写入同时维护按宝宝-日期的归档索引（最多 1000 个有记录日期），`history` 按日期分页读取完整日记录；摘要只保留最近 32 天且 ≤100KB。`migrate` 先只读校验缺失日期，管理员确认后另存旧索引副本再补索引。单项资料上限：food 150000、music 120000、care 90000、tasks/logs/media/prefs/events/recycle 分别收紧；成长日志上限 300 条。家庭数据导出与原件引用清单明确分开，不含媒体原件字节。

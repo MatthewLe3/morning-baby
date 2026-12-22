@@ -53,6 +53,26 @@ function ioFor(page){
      return shared
    },
    toast(text){wx.showToast({title:text,icon:'none',duration:2600})},
+   // 相似记录交由家人判定：同一次 / 另一次 / 先不记录，服务端不会自动吞掉或合并。
+   judge(message){
+     return new Promise(resolve=>{
+       const label=String(message||'').slice(0,80)
+       const done=res=>resolve(res)
+       if(typeof wx.showActionSheet!=='function'){done('');return}
+       wx.showActionSheet({alertText:label,itemList:['补充同一次记录','这是另一次','先不记录'],
+         success:res=>done(['same','separate',''][res.tapIndex]||''),fail:()=>done('')})
+     })
+   },
+   async exportFile(name,text){
+     const path=wx.env.USER_DATA_PATH+'/'+name
+     fs.writeFileSync(path,text,'utf8')
+     try{await call(wx.shareFileMessage,{filePath:path,fileName:name});return true}
+     catch(e){
+       if(/cancel/.test((e&&e.message)||''))return false
+       wx.showModal({title:'文件已生成',content:'当前微信版本不能直接转发文件，请升级微信后重试，或复制到电脑保存。',showCancel:false})
+       return false
+     }
+   },
    async confirm(content){const a=await call(wx.showModal,{title:'请确认',content});return !!(a&&a.confirm)},
    ask(title,fields){
      return new Promise(resolve=>{

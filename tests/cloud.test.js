@@ -79,7 +79,9 @@ test('跨家庭隔离、角色越权与参数校验',async()=>{
   await assert.rejects(d.request('b',{op:'toggle',kind:'milk',on:false,version:added.version}),/仅管理员/)
 
   const admin=await d.request('a',{op:'read'})
-  const own=await d.request('a',add('req-00000005'))
+  // 同一时段两位成员记录相同奶量：先提醒，由家人判定为另一次后再写入。
+  await assert.rejects(d.request('a',add('req-00000005')),/相似提醒/)
+  const own=await d.request('a',{...add('req-00000005'),duplicate:'separate'})
   await assert.rejects(d.request('b',{op:'undo',id:'req-00000005',author:own.me}),/只能撤回自己/)
 
   await assert.rejects(d.request('a',null),/请求无效/)
@@ -137,8 +139,8 @@ test('重复请求幂等、邀请码一次性与并发写入不丢数据',async(
   await d.request('a',add('req-10000001'))
   assert.equal((await d.request('a',{op:'read'})).records.length,1)
   const parallel=await Promise.all([
-    d.request('a',add('req-10000002')),
-    d.request('a',add('req-10000003'))
+    d.request('a',{...add('req-10000002'),duplicate:'separate'}),
+    d.request('a',{...add('req-10000003'),duplicate:'separate'})
   ])
   assert.equal(parallel[1].records.length,3)
 

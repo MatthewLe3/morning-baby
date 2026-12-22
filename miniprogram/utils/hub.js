@@ -1,5 +1,7 @@
 const store=require('./store')
-const {day,check}=require('./model')
+const syncHelp=require('./sync')
+const outbox=require('./outbox')
+const {day,check,types}=require('./model')
 const food=require('./food')
 const kitchen=require('./kitchen')
 const play=require('./play')
@@ -55,7 +57,39 @@ function hub(io){
   Object.assign(h,{button,row,tabs,pages,search,save,read,log,
     uid:()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),
     toggle:(arr,id)=>arr.includes(id)?arr.filter(x=>x!==id):[...arr,id],
-    remind:()=>io.toast('已保存')})
+    remind:()=>io.toast('已保存'),
+    // 统一记录入口：菜谱用餐、活动打卡等与首页记录共用一次写入、相似判定与待同步。
+    async addRecord(kind,value,extra={}){
+      check(h.write,'当前身份仅可查看')
+      const {label,done,plan,at,id,...rest}=extra
+      const data={...rest,kind,value,id:id||('rec-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8))}
+      if(at!==undefined)data.at=at
+      if(plan)data.plan=plan
+      const scopeLabel=label||((types.find(t=>t.id===kind)||{label:'记录'}).label+'记录')
+      const res=await syncHelp.record(io,store.send,{uid:h.s.me,child:h.s.child,label:scopeLabel},'add',data)
+      if(res.state)h.s=res.state
+      if(res.ok){if(done)io.toast(done);return {ok:true,state:res.state}}
+      io.toast(res.message)
+      return {ok:false,cancel:!!res.cancel,queued:!!res.queued}
+    },
+    async undoRecord(id,date){
+      try{const next=await store.send('undo',{id,date,author:h.s.me});h.s=next;return true}catch(e){return false}
+    },
+    syncUi(){
+      const items=outbox.list()
+      if(!items.length)return
+      row('记录同步',items.map(x=>x.label+' · '+x.statusText+(x.error?' · '+x.error:'')).join('\n'),[
+        button('重试同步',async()=>{
+          const res=await syncHelp.flush(store.send,io)
+          if(res.state){h.s=res.state;return}
+          if(res.error)io.toast(res.error)
+        }),
+        ...items.filter(x=>x.status==='conflict'&&x.similar).slice(0,1).flatMap(x=>[
+          button('补充同一次',async()=>{const r=await syncHelp.resolve(x.key,'same',store.send);if(r.state){h.s=r.state}else io.toast(r.message)}),
+          button('这是另一次',async()=>{const r=await syncHelp.resolve(x.key,'separate',store.send);if(r.state){h.s=r.state}else io.toast(r.message)})
+        ])
+      ])
+    }})
   function view(s){
     h.s=s;h.lines=[];callbacks=[]
     if(s.status!=='ready'){
@@ -66,6 +100,7 @@ function hub(io){
       h.prefs=read('prefs',{})
       row(s.baby.name+' · '+names[h.section],(h.age<0?'请核对宝宝档案':'参考月龄 '+h.age+' 个月')+'　'+s.name+' · '+require('./model').roles[s.role]+(h.demo?' · 演示':''),[],'banner')
       ;({eat:kitchen,play,growth,music})[h.section](h)
+      h.syncUi()
     }
     io.display(h.lines,!!(h.prefs&&h.prefs.large))
   }

@@ -1,5 +1,6 @@
 const F=require('./food')
-const {check}=require('./model')
+const records=require('./records')
+const {check,clock}=require('./model')
 module.exports=h=>{
  const {q,s,io,row,button:b,tabs,save,read,admin,toggle,uid}=h
  const f=read('food',F.blank(false))
@@ -13,13 +14,15 @@ module.exports=h=>{
  const tab=tabs('tab',pages)
  function show(id){q.recipe=id;q.tab=1}
  function fail(){q.recipe='';q.slot='';q.page=0}
+ // 菜谱记用餐与首页辅食写入同一条实际记录，计划餐次通过 plan.key 关联；报告不再重复计数。
  function rate(r,key){
    return h.write&&b('记用餐',async()=>{
-     const a=await io.ask('记录用餐',[['value','实吃量、喜好与反应',''],['date','日期',key?key.slice(0,10):s.date,'date']])
+     const a=await io.ask('记录用餐',[['value','实吃量、喜好与反应',''],['date','发生日期',key?key.slice(0,10):s.date,'date'],['clock','发生时间',clock(Date.now()),'time']])
      if(!a)return
-     check(a.value&&a.date<=s.date,'请核对日期与内容')
-     await h.log('用餐',r.title+' · '+a.value,a.date)
-     io.toast('已记入成长报告')
+     const at=records.timeOf(a.date,a.clock)
+     check(Number.isFinite(at)&&a.value&&a.value.trim(),'请核对日期、时间和内容')
+     await h.addRecord('meal',a.value,{at,label:'辅食记录',done:'已记入成长记录',
+       plan:key?{key,date:key.slice(0,10),slot:Number(key.slice(-1))||0,recipeId:r.id,title:r.title}:undefined})
    })
  }
  function week(){
@@ -44,7 +47,8 @@ module.exports=h=>{
    row(date+'　周'+'一二三四五六日'[d],date===s.date?'今天':'',[],'heading')
    for(let j=0;j<f.count;j++){
      const k=date+'_'+j,r=get(f.plan[k]),lock=f.locked.includes(k),reason=F.reason(r,f,s)
-     row(F.slots[j]+'　'+(r?r.title:'待安排')+(lock?' · 已锁':''),
+     const linked=s.records.some(x=>x.kind==='meal'&&x.plan&&x.plan.key===k)
+     row(F.slots[j]+'　'+(r?r.title:'待安排')+(lock?' · 已锁':'')+(linked?' · 已记实际用餐':''),
        reason||r.parts.join('、')+' · '+r.minutes+' 分钟',[
        r&&b('做法',()=>{q.slot='';show(r.id)}),r&&!reason&&rate(r,k),
        !lock&&edit('选菜',()=>{fail();q.slot=k;q.tab=1;q.only=true;q.search=''}),
