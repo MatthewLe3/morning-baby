@@ -1,21 +1,47 @@
-page{background:#fff9ef;color:#48342a;font-size:30rpx;line-height:1.55}
-.wrap{padding:22rpx 34rpx calc(228rpx + env(safe-area-inset-bottom));max-width:650px;margin:auto}
-.wrap .row,.wrap .section,.sheet .row,.wrap .line{display:flex;align-items:center;justify-content:space-between}
-.wrap .line{padding:24rpx 0;border-bottom:1rpx solid #f2e8dd}
-.wrap .line:last-child{border:0}
-.wrap .section{margin:40rpx 2rpx 18rpx;font-size:36rpx;font-weight:700}
-.wrap .title,.sheet .title{font-size:44rpx;font-weight:700;line-height:1.3}
-.wrap .intro{margin:22rpx 0;color:#775949}
-.wrap .em{font-weight:600}
-.wrap .muted,.wrap .link,.sheet .link{font-size:26rpx;font-weight:400;color:#856958}
-.wrap .link,.sheet .link{color:#ac4722;padding:10rpx 0 10rpx 12rpx}
-.wrap .chip{background:#faead7;border-radius:50rpx;padding:9rpx 20rpx;font-size:25rpx;color:#844018}
-.wrap .panel{padding:12rpx 28rpx;background:#fffefd;border:2rpx solid #f5eadb;border-radius:32rpx}
-.wrap .panel.muted,.wrap .empty{padding:32rpx}
-.wrap .grow{flex:1;min-width:0;overflow-wrap:anywhere}
-.wrap .box,.sheet .box{background:#fff8ed;border-radius:18rpx;padding:22rpx;margin:20rpx 0;width:100%;box-sizing:border-box;height:92rpx}
-.wrap .primary,.sheet .primary{background:#b64a21;color:white;border-radius:50rpx;font-size:32rpx;width:100%;margin:24rpx auto}
-.sheet .primary[disabled],.wrap .primary[disabled]{background:#f4dfce;color:#936955}
+/* 任务 005 统一视觉基础：底色 #FCFAF5、主字 #372F29、辅助 #76695D、主操作 #445E50、淡绿 #E4EADF、暖杏 #F7E8D3、选中橙 #A55028、太阳 #FFB565、分隔 #EAE4D9 */
+page{background:#FCFAF5;color:#372F29;font-size:30rpx;line-height:1.55;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+view,text,input,textarea,button,picker,scroll-view,image{box-sizing:border-box}
+.wrap{padding:8rpx 40rpx calc(190rpx + env(safe-area-inset-bottom));max-width:680px;margin:auto}
+.wrap .row,.sheet .row{display:flex;align-items:center;justify-content:space-between;gap:16rpx}
+.wrap .section{margin:34rpx 0 10rpx;font-size:34rpx;line-height:1.35;font-weight:600;font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;color:#372F29}
+.wrap .title,.sheet .title{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:50rpx;font-weight:600;line-height:1.28;color:#372F29}
+.wrap .intro{font-size:28rpx;color:#76695D;line-height:1.65;margin:12rpx 0}
+.wrap .em,.sheet .em{font-weight:600;color:#372F29}
+.wrap .muted,.sheet .muted,.muted{font-size:26rpx;line-height:1.55;color:#76695D}
+.wrap .grow,.sheet .grow,.grow{flex:1;min-width:0}
+.wrap .link,.sheet .link,.link{display:inline-flex;align-items:center;justify-content:center;min-height:88rpx;padding:0 10rpx;font-size:27rpx;line-height:1.3;color:#445E50;font-weight:600}
+.wrap .line,.sheet .line{display:flex;align-items:flex-start;justify-content:space-between;gap:16rpx;padding:20rpx 0;border-bottom:1rpx solid #EAE4D9}
+.wrap .line:last-child{border-bottom:0}
+.wrap .chip,.sheet .chip{display:inline-flex;align-items:center;justify-content:center;min-height:80rpx;padding:0 22rpx;border-radius:999rpx;background:#F7E8D3;color:#5F4633;font-size:25rpx;line-height:1.3;box-sizing:border-box}
+.wrap .chip.strong{background:#445E50;color:#FCFAF5;font-weight:600}
+.wrap .chip.picked{background:#445E50;color:#FCFAF5}
+.wrap .tag{font-size:23rpx;color:#445E50;background:#E4EADF;border-radius:10rpx;padding:2rpx 12rpx;margin-left:8rpx;white-space:nowrap}
+.wrap .tag.warn{color:#8A3A1C;background:#F7E8D3}
+.wrap .panel{display:block;background:transparent;border:0;border-radius:0;padding:14rpx 0}
+.wrap .panel.muted{padding:20rpx 0}
+.wrap .box,.sheet .box{display:block;width:100%;background:#FFFFFF;border:1rpx solid #EAE4D9;border-radius:22rpx;padding:0 24rpx;margin:16rpx 0;min-height:96rpx;line-height:96rpx;font-size:30rpx;color:#372F29}
+.wrap textarea.box,.sheet textarea.box{line-height:1.6;padding:18rpx 24rpx;height:auto;min-height:160rpx}
+.wrap .primary,.sheet .primary{background:#445E50;color:#FCFAF5;border-radius:999rpx;font-size:31rpx;font-weight:600;width:100%;min-height:96rpx;line-height:96rpx;padding:0;margin:20rpx auto;border:0}
+.wrap .primary::after,.sheet .primary::after{border:0}
+.wrap .primary[disabled],.sheet .primary[disabled]{background:#DDE3D9;color:#8A9487}
+.wrap .copy,.sheet .copy{font-size:27rpx;color:#372F29;line-height:1.6;margin-top:4rpx;white-space:pre-line;word-break:break-word}
+.wrap .stamp,.sheet .stamp{font-size:25rpx;color:#76695D;flex:none;min-width:78rpx;line-height:1.5}
+.wrap .empty,.sheet .empty{padding:18rpx 0;color:#76695D;font-size:26rpx}
+.wrap .row-actions{display:flex;align-items:center;gap:4rpx;flex:none}
+.wrap .ops{display:flex;align-items:center;gap:4rpx;flex:none}
+.wrap .shade{position:fixed;inset:0;top:0;bottom:0;left:0;right:0;background:rgba(55,47,41,.45);z-index:99;display:flex;align-items:flex-end}
+.wrap .sheet{background:#FCFAF5;padding:34rpx 40rpx calc(30rpx + env(safe-area-inset-bottom));border-radius:44rpx 44rpx 0 0;width:100%;box-sizing:border-box;max-height:88vh;display:flex;flex-direction:column;overflow-y:auto}
 
-/* 成员自己的长辈大字：覆盖我家、表单与弹窗文字 */
-.big .title{font-size:50rpx}.big .section{font-size:42rpx}.big .panel,.big .intro{font-size:35rpx}.big .em{font-size:37rpx}.big .muted,.big .link,.big .chip{font-size:31rpx}.big .box{font-size:35rpx;height:108rpx}.big .primary{font-size:37rpx;padding:8rpx 0}
+/* 成员自己的长辈大字：放大文字和点击区，长文字换行 */
+.big .title{font-size:58rpx}
+.big .section{font-size:40rpx}
+.big .em{font-size:36rpx}
+.big .muted,.big .link,.big .chip{font-size:32rpx}
+.big .muted{font-size:32rpx}
+.big .copy{font-size:32rpx}
+.big .panel{font-size:35rpx}
+.big .box{font-size:35rpx;min-height:108rpx;line-height:108rpx}
+.big .primary{font-size:36rpx;min-height:104rpx;line-height:104rpx}
+.big .link,.big .chip{min-height:96rpx}
+
+.link,.chip,.primary{min-height:44px}

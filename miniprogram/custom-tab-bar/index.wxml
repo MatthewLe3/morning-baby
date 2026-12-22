@@ -7,7 +7,8 @@
       <view class="label">{{item.label}}</view>
     </view>
     <view wx:else class="item {{selected===index?'on':''}}" data-index="{{index}}" bindtap="tap" hover-class="press" aria-role="tab" aria-label="{{item.label}}">
-      <view class="pill"><image class="icon" src="/assets/tab/{{item.key}}{{selected===index?'-on':''}}.svg" /></view>
+      <view class="indicator"></view>
+      <image class="icon" src="/assets/tab/{{item.key}}{{selected===index?'-on':''}}.svg" />
       <view class="label">{{item.label}}</view>
     </view>
   </block>

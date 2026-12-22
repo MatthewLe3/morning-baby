@@ -1,44 +1,42 @@
-/* 奶油白悬浮底栏：375 宽参考，高 74px、左右留白 10px、圆角 24px、底部避让手势区 */
+/* 任务 005 底栏：固定五栏；中间小太阳突出，其余四项选中用短线+加粗，去掉多余底块 */
 .bar{
-  position:fixed;left:20rpx;right:20rpx;bottom:calc(12rpx + env(safe-area-inset-bottom));
-  height:148rpx;padding:0 8rpx;box-sizing:border-box;z-index:60;
-  background:#FFFAF2;border-radius:48rpx;
-  box-shadow:0 8rpx 28rpx rgba(110,62,24,.14),0 0 0 2rpx rgba(244,232,216,.9);
+  position:fixed;left:0;right:0;bottom:0;z-index:60;
+  height:calc(116rpx + env(safe-area-inset-bottom));
+  padding:0 14rpx env(safe-area-inset-bottom);
+  box-sizing:content-box;
+  background:#FCFAF5;border-top:1rpx solid #EAE4D9;
   display:flex;align-items:stretch;
 }
 .item{
   position:relative;flex:1;min-width:0;min-height:88rpx;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
-  padding-top:6rpx;box-sizing:border-box;
+  padding-top:10rpx;box-sizing:border-box;
 }
 .item.press{opacity:.72}
-.pill{
-  width:92rpx;height:56rpx;border-radius:28rpx;background:transparent;
-  display:flex;align-items:center;justify-content:center;
-  transition:background-color .18s ease;
+.indicator{
+  position:absolute;top:0;left:50%;margin-left:-18rpx;width:36rpx;height:5rpx;
+  border-radius:3rpx;background:#A55028;opacity:0;
 }
-.icon{width:44rpx;height:44rpx;display:block}
-.item.on .pill{background:#FFE7CB}
+.item.on .indicator{opacity:1}
+.icon{width:46rpx;height:46rpx;display:block}
 .label{
-  margin-top:4rpx;font-size:26rpx;line-height:1.15;color:#80665A;
+  margin-top:5rpx;font-size:22rpx;line-height:1.2;color:#76695D;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
 }
-.item.on .label{color:#9E431D;font-weight:700}
-/* 正中「今天」：圆直径 54px、外圈 4px 奶白描边、顶部超出底栏约 19px */
-.center{justify-content:flex-end;padding:0 0 12rpx}
+.item.on .label{color:#A55028;font-weight:700}
+.center{justify-content:flex-end;padding:0 0 8rpx}
 .center .label{margin-top:0}
 .sun{
-  position:absolute;top:-38rpx;left:50%;margin-left:-62rpx;
-  width:108rpx;height:108rpx;border-radius:50%;border:8rpx solid #FFFAF2;
+  position:absolute;top:-34rpx;left:50%;margin-left:-58rpx;
+  width:100rpx;height:100rpx;border-radius:50%;border:8rpx solid #FCFAF5;
   box-sizing:content-box;display:flex;align-items:center;justify-content:center;
-  background:#FFECD6;box-shadow:0 6rpx 16rpx rgba(158,67,29,.16);
-  transition:background-color .18s ease;
+  background:#F7E8D3;box-shadow:0 4rpx 12rpx rgba(55,47,41,.10);
 }
 .sun.live{background:#FFB565}
-.sun.dim{background:#FFECD6}
-.sun-icon{width:68rpx;height:68rpx;display:block}
+.sun.dim{background:#F7E8D3}
+.sun-icon{width:64rpx;height:64rpx;display:block}
 /* 长辈大字：只放大标签与图标，不改变热区与层叠关系 */
-.bar.large .label{font-size:29rpx}
-.bar.large .icon{width:48rpx;height:48rpx}
-.bar.large .pill{width:96rpx;height:60rpx;border-radius:30rpx}
-.bar.large .center{padding-bottom:8rpx}
+.bar.large .label{font-size:25rpx}
+.bar.large .icon{width:50rpx;height:50rpx}
+.bar.large .sun{width:104rpx;height:104rpx;margin-left:-60rpx}
+.bar.large .sun-icon{width:68rpx;height:68rpx}

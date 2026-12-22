@@ -1,22 +1,49 @@
 {
-  "pages": ["pages/home/index","pages/eat/index","pages/play/index","pages/music/index","pages/family/index","pages/profile/index","pages/growth/index"],
+  "pages": [
+    "pages/home/index",
+    "pages/eat/index",
+    "pages/play/index",
+    "pages/music/index",
+    "pages/family/index",
+    "pages/profile/index",
+    "pages/growth/index",
+    "pages/members/index"
+  ],
   "window": {
     "navigationBarTitleText": "早安呀~",
-    "navigationBarBackgroundColor": "#FFF9EF",
+    "navigationBarBackgroundColor": "#FCFAF5",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#FFF9EF"
+    "backgroundColor": "#FCFAF5"
   },
   "tabBar": {
     "custom": true,
-    "color": "#80665A", "selectedColor": "#9E431D", "backgroundColor": "#FFFAF2", "borderStyle": "white",
+    "color": "#76695D",
+    "selectedColor": "#A55028",
+    "backgroundColor": "#FCFAF5",
+    "borderStyle": "white",
     "list": [
-      {"pagePath":"pages/eat/index","text":"吃饭"},
-      {"pagePath":"pages/play/index","text":"陪伴"},
-      {"pagePath":"pages/home/index","text":"今天"},
-      {"pagePath":"pages/music/index","text":"听听"},
-      {"pagePath":"pages/family/index","text":"我家"}
+      {
+        "pagePath": "pages/eat/index",
+        "text": "吃饭"
+      },
+      {
+        "pagePath": "pages/play/index",
+        "text": "陪伴"
+      },
+      {
+        "pagePath": "pages/home/index",
+        "text": "今天"
+      },
+      {
+        "pagePath": "pages/music/index",
+        "text": "听听"
+      },
+      {
+        "pagePath": "pages/family/index",
+        "text": "我家"
+      }
     ]
   },
-  "style":"v2",
-  "sitemapLocation":"sitemap.json"
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
 }
