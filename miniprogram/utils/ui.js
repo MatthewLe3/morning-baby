@@ -10,7 +10,7 @@ function storage(){
   try{return typeof wx!=='undefined'&&wx.getStorageSync?wx:null}catch(e){return null}
 }
 function sanitize(v){
-  const out={order:ORDER.slice(),large:null}
+  const out={order:ORDER.slice(),large:null,memories:{off:false,hidden:[]}}
   if(v&&typeof v==='object'){
     if(Array.isArray(v.order)){
       const seen=new Set()
@@ -19,6 +19,10 @@ function sanitize(v){
       out.order=order
     }
     if(typeof v.large==='boolean')out.large=v.large
+    if(v.memories&&typeof v.memories==='object'){
+      out.memories.off=!!v.memories.off
+      if(Array.isArray(v.memories.hidden))out.memories.hidden=v.memories.hidden.filter(x=>typeof x==='string'&&x.length<=80).slice(-300)
+    }
   }
   return out
 }
@@ -30,7 +34,8 @@ function get(me){
   catch(e){return sanitize(null)}
 }
 function save(me,patch){
-  const next=sanitize({...get(me),...patch})
+  const cur=get(me)
+  const next=sanitize({...cur,...patch,memories:patch&&patch.memories?{...cur.memories,...patch.memories}:cur.memories})
   const w=storage()
   if(w)try{w.setStorageSync(key(me),next)}catch(e){}
   return next
@@ -40,6 +45,13 @@ function largeFor(me,familyPrefs){
   const p=get(me)
   return typeof p.large==='boolean'?p.large:!!(familyPrefs&&familyPrefs.large)
 }
+function memoryPrefs(me){return get(me).memories}
+function hideMemory(me,key){
+  const cur=get(me).memories
+  if(cur.hidden.includes(key))return cur
+  return save(me,{memories:{...cur,hidden:[...cur.hidden,key].slice(-300)}}).memories
+}
+function setMemories(me,patch){return save(me,{memories:{...get(me).memories,...patch}}).memories}
 function move(order,key,dir){
   const list=sanitize({order}).order
   const i=list.indexOf(key),j=i+dir
@@ -47,4 +59,4 @@ function move(order,key,dir){
   list[i]=list[j];list[j]=key
   return list
 }
-module.exports={HOME_MODULES,ORDER,get,save,largeFor,move,sanitize}
+module.exports={HOME_MODULES,ORDER,get,save,largeFor,move,sanitize,memoryPrefs,hideMemory,setMemories}

@@ -73,6 +73,15 @@
       <view class="stat"><view class="stat-num">{{summary.sleepText}}</view><view class="muted">累计睡眠</view></view>
     </view>
 
+    <view class="panel memory" wx:if="{{memory}}">
+      <view class="row"><text class="em">一年前的今天 · {{memory.date}}</text><text class="link" bindtap="closeMemories">关闭</text></view>
+      <view class="muted" wx:if="{{memory.age}}">那天 {{memory.age.corrected}}（实际 {{memory.age.actual}}）· 只显示未隐藏的真实往年记录</view>
+      <view class="line" wx:for="{{memory.items}}" wx:key="id">
+        <view class="grow"><text class="em">{{item.kindLabel}}{{item.stamp?' · '+item.stamp:''}}{{item.by?' · '+item.by:''}}</text><view class="copy">{{item.value}}</view></view>
+        <text class="link" data-id="{{item.id}}" bindtap="hideMemory">隐藏</text>
+      </view>
+    </view>
+
     <!-- 后续安排：按时间排序 -->
     <view class="panel plan">
       <view class="row"><text class="em">后续安排</text><text class="link" bindtap="growth">成长与交接 ›</text></view>
@@ -260,6 +269,10 @@
       <text class="em grow">{{item==='activities'?'活动':item==='nextMeal'?'下一餐':item==='messages'?'置顶留言':'时间轴'}}</text>
       <text class="link" data-key="{{item}}" data-dir="-1" bindtap="moveModule">上移</text>
       <text class="link" data-key="{{item}}" data-dir="1" bindtap="moveModule">下移</text>
+    </view>
+    <view class="line">
+      <view class="grow"><text class="em">一年前的今天</text><view class="muted">只在自己有真实往年记录的当天出现；关闭后不再显示，也不删除历史。</view></view>
+      <switch checked="{{memoriesOn}}" bindchange="toggleMemories" color="#B64A21"/>
     </view>
     <view class="line">
       <view class="grow"><text class="em">长辈大字（仅自己）</text><view class="muted">放大首页、我家、表单与弹窗文字；不会改变其他家人的显示。</view></view>

@@ -110,7 +110,7 @@ function validateFood(v){
   if(v.deductions!==undefined)check(Array.isArray(v.deductions)&&v.deductions.length<=200&&v.deductions.every(d=>isObj(d)&&typeof d.id==='string'&&typeof d.recipeId==='string'&&Array.isArray(d.items)),'无效资料')
 }
 // 单项资料上限：家庭文档本身限制 235000 字符，这里提前给出可读提示，避免写到一半失败。
-const CAPS={food:150000,care:90000,music:120000,tasks:60000,logs:60000,prefs:8000,media:60000,events:60000,recycle:60000,sleep:120000,firsts:60000,calendar:60000}
+const CAPS={food:150000,care:90000,music:120000,tasks:60000,logs:60000,prefs:8000,media:60000,events:60000,recycle:60000,sleep:120000,firsts:60000,calendar:60000,wishes:80000}
 function validateSleep(v){
   check(isObj(v),'无效资料')
   const ok=s=>isObj(s)&&typeof s.id==='string'&&s.id.length<=80&&Number.isFinite(s.start)&&(s.end===undefined||(Number.isFinite(s.end)&&s.end>=s.start))
@@ -123,6 +123,19 @@ function validateFirsts(v){
     check(isObj(x)&&typeof x.id==='string'&&x.id.length<=60&&typeof x.title==='string'&&x.title.trim()&&x.title.length<=40&&typeof x.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date),'无效资料')
     if(x.note!==undefined)check(typeof x.note==='string'&&x.note.length<=200,'无效资料')
     if(x.media!==undefined)check(isObj(x.media)&&['image','video'].includes(x.media.type)&&isAsset(x.media,x.media.type),'无效资料')
+  }
+}
+function validateWishes(v){
+  check(Array.isArray(v)&&v.length<=100,'无效资料')
+  for(const w of v){
+    check(isObj(w)&&typeof w.id==='string'&&w.id.length<=60&&typeof w.title==='string'&&w.title.trim()&&w.title.length<=40,'无效资料')
+    if(w.note!==undefined)check(typeof w.note==='string'&&w.note.length<=120,'无效资料')
+    if(w.owners!==undefined)check(isStrArr(w.owners)&&w.owners.length<=6,'无效资料')
+    if(w.done!==undefined)check(typeof w.done==='string'&&(w.done===''||/^\d{4}-\d{2}-\d{2}$/.test(w.done)),'无效资料')
+    if(w.doneBy!==undefined)check(isStrArr(w.doneBy)&&w.doneBy.length<=6,'无效资料')
+    if(w.story!==undefined)check(typeof w.story==='string'&&w.story.length<=300,'无效资料')
+    if(w.photo!==undefined)check(isObj(w.photo)&&w.photo.type==='image'&&isAsset(w.photo,'image'),'无效资料')
+    if(w.skipped!==undefined)check(typeof w.skipped==='boolean','无效资料')
   }
 }
 function validateCalendar(v){
@@ -148,6 +161,7 @@ function validateSpaceValue(key,v,c,f){
   else if(key==='sleep')validateSleep(v)
   else if(key==='firsts')validateFirsts(v)
   else if(key==='calendar')validateCalendar(v)
+  else if(key==='wishes')validateWishes(v)
 }
 function change(f,id,cmd,date){
   const who=f.members.find(m=>m.id===id)
@@ -166,7 +180,7 @@ function change(f,id,cmd,date){
     f.selected[id]=next
   }else{
     check(who.role!=='viewer','仅供查看')
-    const keys=['food','care','music','events','tasks','media','logs','prefs','recycle','sleep','firsts','calendar']
+    const keys=['food','care','music','events','tasks','media','logs','prefs','recycle','sleep','firsts','calendar','wishes']
     check(keys.includes(cmd.key),'未知资料')
     const v=cmd.value
     check(v&&typeof v==='object','无效资料')

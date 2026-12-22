@@ -4,6 +4,8 @@ const store=require('./store')
 const config=require('./config')
 const sleepLib=require('./sleep')
 const calendar=require('./calendar')
+const trends=require('./trends')
+const wishes=require('./wishes')
 const records=require('./records')
 const sleep=require('./sleep')
 const categories=['身高 cm','体重 kg','头围 cm','饮水 ml','户外 分钟','睡眠 分钟','体温 ℃','换尿布','洗澡','出牙','纪念日','观察']
@@ -47,9 +49,9 @@ function summary(s,from,to){
   '照片及视频 '+(media.filter(x=>month(x.day)).length||'未记录')+' · 完成任务 '+(tasks.filter(t=>t.done&&month(t.done)).length||'未记录')].filter(Boolean).join('\n')
 }
 function growth(h){
- const {s,q,io,row,button:b,tabs,read,save,write,admin,uid}=h
+ const {s,q,io,row,button:b,tabs,read,save,write,admin,uid,toggle}=h
  const edit=(label,fn,active)=>write&&b(label,fn,active)
- const tab=tabs('tab',['成长记录','家庭交接','纪念册','报告','更多','成长日历'])
+ const tab=tabs('tab',['成长记录','家庭交接','纪念册','报告','更多','成长日历','100 件小事'])
  if(tab===0){
    const logs=read('logs',[])
    const prefs=h.prefs
@@ -190,6 +192,28 @@ function growth(h){
    const report=summary(s,from,s.date)
    row(s.baby.name+'的成长报告',from+' 至 '+s.date+'\n\n'+report,[b('保存报告图片',()=>io.report(s.baby.name+'的成长报告',from+' 至 '+s.date+'\n'+report))])
    row('统计口径','仅按家人录入的数据汇总。手写的睡眠备注不折算为分钟，请使用「睡眠 分钟」。没有记录的项目不能推断为零；同一餐的补充记录只计一次。')
+   const span=tabs('trendSpan',['近 7 天','近 30 天'])
+   const days=span===1?30:7
+   const space=s.space||{}
+   const sl=trends.sleepRows(space,s.date,days)
+   const mk=trends.milkRows(s,s.date,days),ml=trends.mealRows(s,s.date,days)
+   const hh=trends.growthRows(space,s.date,days,'身高 cm'),ww=trends.growthRows(space,s.date,days,'体重 kg')
+   const rd=trends.readingRows(s,space,s.date,days),ac=trends.activityRows(s,space,s.date,days)
+   row('睡眠趋势 · '+days+' 天',trends.line(sl,' 分钟')+'\n'+trends.summaryText(sl,' 分钟','睡眠')+'\n请以家庭「睡眠」记录的起止时刻为准；未记录的日子不显示为 0。')
+   row('进食趋势 · '+days+' 天','奶量：'+trends.line(mk,' ml')+'\n辅食次数：'+trends.line(ml,' 次')+'\n'+trends.summaryText(mk,' ml','奶量')+'\n'+trends.summaryText(ml,' 次','辅食'))
+   row('身高体重 · '+days+' 天','身高：'+trends.line(hh,' cm')+'\n体重：'+trends.line(ww,' kg')+'\n仅显示已记录的日期，空白为「未记录」，不补零、不连线推测。')
+   row('阅读与活动 · '+days+' 天','阅读：'+trends.line(rd,' 本')+'\n亲子活动：'+trends.line(ac,' 次')+'\n'+trends.summaryText(rd,' 本','阅读')+'\n'+trends.summaryText(ac,' 次','亲子活动'))
+   const wk=trends.weekly(s,space,s.date,7)
+   row('周报预览 · '+wk.from+' 至 '+wk.to,wk.lines.join('\n'),[b('保存周报图片',()=>io.report(wk.title,wk.lines.join('\n')))])
+   if(!Array.isArray(q.exportSel))q.exportSel=trends.ALL_SECTIONS.slice()
+   const fup=trends.followup(s,space,s.date,q.exportSel,days)
+   row('随访摘要 · 选择要包含的项目','只导出勾选的项目；缺失数据写明「未记录」，仅作就诊沟通参考，不做诊断。',trends.ALL_SECTIONS.map(k=>b((q.exportSel.includes(k)?'✓ ':'')+trends.SECTIONS[k].label,()=>{q.exportSel=toggle(q.exportSel,k)})))
+   row('随访摘要预览',fup.text,[b('保存摘要图片',()=>io.report(fup.title,fup.text)),b('导出所选（JSON）',()=>io.exportFile('morning-followup-'+s.date+'.json',JSON.stringify({app:'morning-baby',kind:'followup',title:fup.title,from:fup.from,to:fup.to,selected:fup.selected,text:fup.text,data:fup.data,note:'仅含所选项目，缺失为 null 或未记录；不含媒体原件'})))],'card')
+   row('家长就诊备注',(h.prefs&&h.prefs.followNote)||'未填写',[admin&&b('编辑备注',async()=>{
+     const d=await io.ask('就诊备注',[['note','想和医生沟通的问题或观察（300 字内）',(h.prefs&&h.prefs.followNote)||'','textarea']])
+     if(d)await save('prefs',{...h.prefs,followNote:String(d.note||'').trim().slice(0,300)})
+   })])
+   row('提醒方式','站内提醒为基础：待办与周报只在打开小程序时显示，不依赖订阅消息。订阅消息需当前主体有可用模板、成员自愿授权并在真机验证；当前未配置模板，不使用订阅消息也不影响站内提醒、周报、随访摘要和导出。')
  }else if(tab===4){
    row('切换宝宝','每位宝宝有独立的档案、日程、记录和歌单。',s.children.map(x=>b(x.name,async()=>{
      io.player().reset()
@@ -336,6 +360,60 @@ function growth(h){
      for(const t of cal.trash.slice(0,6))row(t.date+' · 已移出',new Date(t.removedAt).toISOString().slice(0,10),[edit('恢复',async()=>{calendar.restoreCover(cal,cal.trash.indexOf(t));await save('calendar',cal)})],'card',t.cover)
    }
    row('缩略图与容量','封面以缩略图方式展示并复用已保存照片（上传照片时已使用压缩图选项），不重复保存原件。视频额度与原件备份见「更多」。')
+ }else if(tab===6){
+   const list=read('wishes',[])
+   const who={id:s.me,name:s.name,role:s.role}
+   const names=id=>{const m=s.members.find(x=>x.id===id);return m?m.name:'家人'}
+   const commit=async()=>{await save('wishes',list)}
+   const act=(label,fn,on)=>write&&b(label,fn,on)
+   const doneCount=list.filter(w=>w&&w.done).length
+   row('我们的 100 件小事','完全可选的家庭愿望清单：可以认领、一起完成、补充照片和故事，也可以跳过或换一个。没有强制进度、连续打卡或排名。'+(list.length?' 已一起完成 '+doneCount+' 件 / 当前清单 '+list.length+' 件。':''),[
+     act('添加小事',async()=>{
+       const a=await io.ask('添加一件小事',[['title','想一起做的小事（40 字内）',''],['note','备注（可选）','']])
+       if(!a)return
+       try{wishes.add(list,{id:uid(),title:a.title,note:a.note,by:s.me,byName:s.name});await commit()}
+       catch(e){io.toast(e.message||'未能添加')}
+     },true),
+     act('从可选愿望挑一件',async()=>{
+       const rest=wishes.remainingIdeas(list)
+       if(!rest.length){io.toast('可选愿望都已在清单里，可以自己添加');return}
+       const a=await io.ask('可选愿望（共 '+rest.length+' 条，仅作灵感）',[['pick','挑一件想做的事',rest[0],rest]])
+       if(!a||!rest.includes(a.pick))return
+       wishes.add(list,{id:uid(),title:a.pick,by:s.me,byName:s.name});await commit()
+     })
+   ])
+   if(!list.length)row('清单还是空的','添加自家想法或从可选愿望里挑一件；不添加也完全不影响其他功能。')
+   for(const w of list){
+     const owners=(w.owners||[]).map(names).join('、')
+     row((w.skipped?'已跳过 · ':'')+w.title,(w.done?'一起完成：'+(w.doneBy||[]).map(names).join('、')+' · '+w.done+' · ':'')+(owners?'认领：'+owners:'')+(w.note?'\n'+w.note:'')+(w.story?'\n故事：'+w.story:'')+(w.photo?'\n已附照片':'')+(w.skipped&&!w.done?'\n已跳过，不参与完成统计，可随时恢复':''),
+       [ !w.done&&act((w.owners||[]).includes(s.me)?'取消认领':'认领',async()=>{try{wishes.claim(w,who);await commit()}catch(e){io.toast(e.message||'未能认领')}},(w.owners||[]).includes(s.me)),
+         !w.done&&act('一起完成',async()=>{
+           if(!await io.confirm('把「'+w.title+'」记为今天一起完成？完成后会保留认领人和故事。'))return
+           try{wishes.complete(w,who,s.date);await commit()}catch(e){io.toast(e.message||'未能完成')}
+         }),
+         w.done&&act('撤销完成',async()=>{if(await io.confirm('撤销完成？故事与照片会保留，可再次完成。')){wishes.reopen(w);await commit()}}),
+         !w.done&&act(w.skipped?'恢复':'跳过',async()=>{try{wishes.skip(w);await commit()}catch(e){io.toast(e.message||'未能跳过')}}),
+         act(w.done?'补充故事与照片':'换一个',async()=>{
+           const a=await io.ask(w.done?'补充故事与照片':'更换这件小事',[['title','标题',w.title],['story','小故事或想说的话（可选）',w.story||'','textarea'],['photo','添加/更换照片',['否','是'][0],['否','是']]])
+           if(!a)return
+           if(!w.done){
+             check(a.title&&a.title.trim(),'请填写标题')
+             w.title=a.title.trim().slice(0,40);w.note='';w.skipped=false
+             if(a.story&&a.story.trim())w.note=a.story.trim().slice(0,120)
+             await commit();return
+           }
+           let photo=w.photo
+           if(a.photo==='是'){
+             const f=await io.pick('image')
+             if(f){try{photo=await io.persist(f)}catch(e){io.toast(e.message||'照片上传失败');return}}
+           }
+           wishes.story(w,a.story,s.name,photo);await commit()
+         }),
+         w.done&&w.photo&&b('查看照片',()=>io.show(w.photo)),
+         act('移除',async()=>{if(await io.confirm('从清单移除「'+w.title+'」？已完成的记录与照片仍保留在家庭记录与媒体中。')){list.splice(list.indexOf(w),1);await commit()}})
+       ].filter(Boolean),'card',w.photo)
+   }
+   return
  }
 }
 module.exports=Object.assign(growth,{summary,categories})

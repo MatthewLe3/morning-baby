@@ -6,6 +6,8 @@ const sync=require('../../utils/sync')
 const records=require('../../utils/records')
 const sleepLib=require('../../utils/sleep')
 const ui=require('../../utils/ui')
+const memories=require('../../utils/memories')
+const {ages}=require('../../utils/age')
 const wechat=require('../../utils/wechat')
 const {ioFor}=wechat
 const {types,day,clock}=require('../../utils/model')
@@ -14,7 +16,7 @@ const clone=v=>JSON.parse(JSON.stringify(v))
 Page({
   ...base,
   data:{...base.data,editor:null,value:'',whenDate:'',whenTime:'',editingId:'',editingAuthor:'',editingDay:'',draftId:'',
-    sheet:'',handoffTo:'',handoffNote:'',membersPick:[],syncItems:[],lastSync:'',playing:null,
+    sheet:'',handoffTo:'',handoffNote:'',membersPick:[],syncItems:[],lastSync:'',playing:null,memory:null,memoriesOn:true,
     sleepTickText:'',sleepFix:null,first:null,mediaBusy:false},
   onLoad(){this.io=ioFor(this)},
   async onShow(){
@@ -24,6 +26,42 @@ Page({
     this.refreshSync()
     this.refreshPlayer()
     this.startTick()
+    await this.loadMemory()
+  },
+  // 一年前的今天：只在存在真实往年记录时显示；隐藏/关闭只记本机偏好，不删除历史。
+  async loadMemory(force){
+    const s=this.data.s
+    if(!s||s.status!=='ready'){this.setData({memory:null});return}
+    const pref=ui.memoryPrefs(s.me)
+    this.setData({memoriesOn:!pref.off})
+    if(pref.off){this.setData({memory:null});return}
+    const past=memories.pastDate(s.date)
+    if(!past){this.setData({memory:null});return}
+    const st=store.getState()
+    let res=st
+    if(force||!st||!st.archive||st.archive.exact!==past){
+      try{res=await store.send('history',{date:past})}catch(e){this.setData({memory:null});return}
+    }
+    const d=(res.archive&&res.archive.days||[]).find(x=>x.date===past)
+    const recs=memories.visible(d?d.records:[],past,pref.hidden)
+    if(!recs.length){this.setData({memory:null});return}
+    let age=null
+    try{if(s.baby.birthday)age=ages(s.baby.birthday,s.baby.earlyDays,past)}catch(e){}
+    this.setData({memory:{date:past,age,items:recs.map(r=>({id:r.id,kindLabel:(types.find(t=>t.id===r.kind)||{label:r.kind}).label,value:r.value,stamp:r.stamp||'',by:r.by||''}))}})
+  },
+  closeMemories(){ui.setMemories(this.data.s.me,{off:true});this.setData({memory:null,memoriesOn:false})},
+  hideMemory(e){
+    const id=e.currentTarget.dataset.id,m=this.data.memory
+    if(!m||!id)return
+    ui.hideMemory(this.data.s.me,memories.key(m.date,id))
+    const items=m.items.filter(x=>x.id!==id)
+    this.setData({memory:items.length?{...m,items}:null})
+  },
+  async toggleMemories(e){
+    const on=!!e.detail.value
+    ui.setMemories(this.data.s.me,{off:!on})
+    this.setData({memoriesOn:on,memory:on?this.data.memory:null})
+    if(on)await this.loadMemory(true)
   },
   refreshPlayer(){const st=wechat.playerState();this.setData({playing:st&&st.active?{title:st.active.title,playing:!!st.playing}:null})},
   async togglePlaying(){wechat.playerAction('toggle');this.refreshPlayer()},

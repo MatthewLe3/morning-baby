@@ -43,6 +43,8 @@ function mediaRefs(space){
   const cal=space&&space.calendar
   if(cal&&cal.covers&&typeof cal.covers==='object')for(const a of Object.values(cal.covers))if(a)out.push(a)
   if(cal&&Array.isArray(cal.trash))for(const t of cal.trash)if(t&&t.cover)out.push(t.cover)
+  // 100 件小事附带照片同样纳入家庭媒体引用检查。
+  if(Array.isArray(space&&space.wishes))for(const w of space.wishes)if(w&&w.photo)out.push(w.photo)
   return out
 }
 function validateAsset(asset,family){
@@ -314,7 +316,7 @@ async function run(io,uid,cmd,now=Date.now()){
     }
     migration={dryRun:!cmd.apply,dates:dates.length,missing:missing.length,applied:cmd.apply?missing.length:0}
   }else if(['newChild','selectChild','saveSpace'].includes(action)){
-    const before=action==='saveSpace'&&['media','music','care','firsts','calendar'].includes(cmd.key)?mediaRefs({[cmd.key]:current.space[cmd.key]}):null
+    const before=action==='saveSpace'&&['media','music','care','firsts','calendar','wishes'].includes(cmd.key)?mediaRefs({[cmd.key]:current.space[cmd.key]}):null
     space.change(f,u.id,cmd,today)
     care.ensure(f)
     let removed=[]
@@ -410,8 +412,13 @@ async function run(io,uid,cmd,now=Date.now()){
   if(wantHistory)result.history=Object.keys(historyView).sort().flatMap(k=>historyView[k].map(r=>({...r,day:k})))
   if(action==='history'){
     const before=typeof cmd.before==='string'&&DATE.test(cmd.before)?cmd.before:'9999-12-31'
+    const exact=typeof cmd.date==='string'&&DATE.test(cmd.date)?cmd.date:null
     const limit=Math.min(14,Math.max(1,Number.isInteger(cmd.limit)?cmd.limit:7))
-    const dates=[...new Set([...Object.keys(idx.days||{}),...Object.keys(summary||{})])].filter(d=>DATE.test(d)&&d<before).sort().reverse()
+    let dates
+    if(exact){
+      const known=Object.prototype.hasOwnProperty.call(idx.days||{},exact)||Object.prototype.hasOwnProperty.call(summary||{},exact)
+      dates=known?[exact]:[]
+    }else dates=[...new Set([...Object.keys(idx.days||{}),...Object.keys(summary||{})])].filter(d=>DATE.test(d)&&d<before).sort().reverse()
     const pageDates=dates.slice(0,limit)
     const daysOut=[]
     for(const d of pageDates){
@@ -420,7 +427,7 @@ async function run(io,uid,cmd,now=Date.now()){
       const list=doc&&Array.isArray(doc.records)?doc.records:[]
       daysOut.push({date:d,records:list.filter(r=>!r.hidden).map(r=>({...r,stamp:clock(r.time),canUndo:admin||u.id===r.author,canEdit:admin||u.id===r.author}))})
     }
-    result.archive={days:daysOut,nextBefore:dates.length>limit?pageDates[pageDates.length-1]:'',hasMore:dates.length>limit,total:dates.length}
+    result.archive={days:daysOut,nextBefore:dates.length>limit?pageDates[pageDates.length-1]:'',hasMore:dates.length>limit,total:dates.length,exact:exact||''}
   }
   if(migration)result.migration=migration
   if(admin)result.pending=f.pending

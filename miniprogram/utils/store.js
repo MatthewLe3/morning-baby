@@ -55,16 +55,17 @@ function archive(data,cmd){
   const c=space.child(data.family,data.id)
   const prefix=c.id==='first'?'':c.id+'-'
   const before=typeof cmd.before==='string'&&DATE.test(cmd.before)?cmd.before:'9999-12-31'
+  const exact=typeof cmd.date==='string'&&DATE.test(cmd.date)?cmd.date:null
   const limit=Math.min(14,Math.max(1,Number.isInteger(cmd.limit)?cmd.limit:7))
-  const dates=Object.keys(data.days).filter(k=>k.startsWith(prefix)&&DATE.test(k.slice(-10))&&k.slice(-10)<before)
-    .map(k=>k.slice(-10)).sort().reverse()
-  const page=dates.slice(0,limit)
+  const dates=(exact?[exact]:Object.keys(data.days).filter(k=>k.startsWith(prefix)&&DATE.test(k.slice(-10))&&k.slice(-10)<before)
+    .map(k=>k.slice(-10)).sort().reverse()).filter(d=>Array.isArray(data.days[prefix+d]))
+  const page=exact?dates.slice(0,limit):dates.slice(0,limit)
   const who=data.family.members.find(m=>m.id===data.id)
   const admin=who&&who.role==='admin'
   return {
     days:page.map(d=>({date:d,records:(data.days[prefix+d]||[]).filter(r=>!r.hidden).map(r=>({...r,stamp:model.clock(r.time),canUndo:admin||r.author===data.id,canEdit:admin||r.author===data.id}))
       .sort((a,b)=>(b.time||0)-(a.time||0))})),
-    nextBefore:dates.length>limit?page[page.length-1]:'',hasMore:dates.length>limit,total:dates.length
+    nextBefore:dates.length>limit?page[page.length-1]:'',hasMore:dates.length>limit,total:dates.length,exact:exact||''
   }
 }
 async function local(cmd) {
