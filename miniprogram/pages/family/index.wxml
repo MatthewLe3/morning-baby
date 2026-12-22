@@ -1,60 +1,76 @@
-<view class="wrap {{large?'big':''}}">
- <view wx:if="{{loading}}" class="muted">正在读取家庭…</view>
- <view wx:elif="{{error}}" class="panel">{{error}}<button class="primary" bindtap="reload">重试</button></view>
- <view wx:elif="{{s.status==='pending'}}" class="panel">
+<view class="wrap family {{large?'big':''}}">
+ <view wx:if="{{loading}}" class="state-loading">正在读取家庭…</view>
+ <view wx:elif="{{error}}" class="state-error panel"><view class="em">暂时无法读取</view><view class="muted">{{error}}</view><button class="primary" bindtap="reload">重试</button></view>
+ <view wx:elif="{{s.status==='pending'}}" class="panel onboard-card">
    <view class="title">等待管理员确认</view>
    <view class="intro">加入申请已提交，管理员同意后即可进入同一家庭。审批后点「更新状态」或下拉刷新。</view>
    <button class="primary" bindtap="reload" loading="{{busy}}">更新状态</button>
-   <view class="link" bindtap="cancel">撤销申请</view>
+   <view class="link center-link" bindtap="cancel">撤销申请</view>
    <view class="muted">管理员同意前，你看不到家庭的宝宝、成员和记录。</view>
  </view>
- <view wx:elif="{{s.status!=='ready'}}" class="panel">
+ <view wx:elif="{{s.status!=='ready'}}" class="panel onboard-card">
   <view class="title">{{s.notice==='rejected'?'申请未通过':s.notice==='removed'?'已离开家庭':'创建或加入家庭'}}</view>
   <view class="intro" wx:if="{{s.notice==='rejected'}}">管理员未通过你的加入申请。如需再次加入，请联系管理员重新生成邀请码。</view>
   <view class="intro" wx:elif="{{s.notice==='removed'}}">你已被移出家庭，无法继续查看家庭内容。如需重新加入，请联系管理员重新邀请。</view>
   <view class="intro" wx:else>填写你的称呼，创建新家庭；或输入管理员提供的 16 位邀请码申请加入。</view>
   <input class="box" placeholder="你的称呼，例如 爸爸" maxlength="12" value="{{alias}}" bindinput="alias" />
   <button class="primary" disabled="{{busy||!alias}}" bindtap="create">创建家庭</button>
-  <view class="muted">已有家庭？输入管理员在「家庭」页生成的邀请码（15 分钟内有效，仅可使用一次）。</view>
+  <view class="muted">已有家庭？输入管理员在「我家 → 家庭成员」生成的邀请码（15 分钟内有效，仅可使用一次）。</view>
   <input class="box" placeholder="16 位家庭邀请码" maxlength="16" value="{{code}}" bindinput="code"/>
   <button class="primary" disabled="{{busy||!alias||!code}}" bindtap="join">申请加入</button>
  </view>
  <block wx:else>
-  <view class="title">{{s.name}}的家庭</view>
-  <view class="intro">{{demo?'本机演示 · 仅用虚拟资料，未连接微信云端。':'下拉刷新可查看家人的最新记录。'}}</view>
-  <view class="panel" bindtap="profile"><view class="line"><text class="grow em">{{s.baby.name}}</text><text class="link">宝宝档案  ›</text></view></view>
-  <view class="panel" bindtap="growth"><view class="line"><text class="grow">纪念册与报告</text><text class="link">成长与交接  ›</text></view></view>
-  <view class="section">{{demo?'切换演示身份':'家庭成员'}}</view>
-  <view class="panel">
-   <view class="line" wx:for="{{members}}" wx:key="id">
-    <view class="grow">{{item.name}}<view class="muted">{{item.caption}}</view></view>
-    <text class="chip" wx:if="{{item.id===s.me}}">当前身份</text>
-    <text class="link" wx:elif="{{demo||s.role==='admin'}}" data-id="{{item.id}}" bindtap="change">{{demo?'切换':'管理'}}  ›</text>
+  <view class="page-title">我家</view>
+  <!-- 宝宝档案与多宝宝切换置顶 -->
+  <view class="baby-card" bindtap="profile" hover-class="press">
+   <view class="baby-avatar"><image src="/assets/tab/sun-on.svg" mode="aspectFit"/></view>
+   <view class="grow">
+    <view class="baby-name">{{s.baby.name||'宝宝'}}</view>
+    <view class="baby-sub">宝宝档案 · {{age?('矫正 '+age.corrected+' · 实际 '+age.actual):'完善出生日期与档案'}}</view>
    </view>
-   <view class="muted" wx:if="{{!demo&&s.role!=='admin'}}">只有管理员可以邀请家人、审核申请和调整成员角色。</view>
+   <text class="chev">›</text>
   </view>
-  <block wx:if="{{!demo&&s.role==='admin'}}">
-   <button class="primary" bindtap="invite" disabled="{{busy}}">生成一次性邀请码</button>
-   <view class="panel" wx:if="{{invite}}">
-    <view class="line"><text class="em">{{invite}}</text><text class="link" bindtap="copy">复制邀请码</text></view>
-    <button class="primary" open-type="share" disabled="{{busy}}">分享给家人</button>
-    <view class="muted">15 分钟内有效，仅可使用一次；对方在「家庭」页填写邀请码并申请，需你批准后才能看到家庭内容。</view>
+  <scroll-view wx:if="{{s.children && s.children.length>1}}" scroll-x class="child-strip" enhanced show-scrollbar="{{false}}">
+   <view class="child-chips">
+    <view wx:for="{{s.children}}" wx:key="id" class="child-chip {{item.id===s.child?'on':''}}" data-id="{{item.id}}" catchtap="switchChild">{{item.name}}</view>
    </view>
-   <view class="section" wx:if="{{s.pending.length}}">待审批申请（{{s.pending.length}}）</view>
-   <view class="panel" wx:if="{{s.pending.length}}">
-    <view class="line" wx:for="{{s.pending}}" wx:key="id">
-     <view class="grow">{{item.name}}<view class="muted">申请加入家庭</view></view>
-     <text class="link" data-id="{{item.id}}" data-pending="{{true}}" bindtap="change">审核  ›</text>
-    </view>
-    <view class="muted">同意后对方刷新即可进入同一家庭；拒绝后需重新生成邀请码再邀请。</view>
+  </scroll-view>
+
+  <view class="group-title">一起照护</view>
+  <view class="menu">
+   <view class="menu-row" bindtap="openMembers" hover-class="press">
+    <text class="menu-label">家庭成员</text>
+    <view class="menu-right"><text class="menu-sub">{{s.pending && s.pending.length ? s.pending.length+' 条待审批 · ' : ''}}{{s.members.length}} 人</text><text class="chev">›</text></view>
    </view>
-  </block>
-  <view class="section">记录开关</view>
-  <view class="panel">
-    <view wx:for="{{options}}" wx:key="id" class="line">
-      <text>{{item.label}}</text><switch checked="{{item.on}}" disabled="{{s.role!=='admin'||busy}}" color="#B64A21" data-id="{{item.id}}" bindchange="toggle"/>
-    </view>
+   <view class="menu-row" data-group="care" bindtap="openGroup" hover-class="press">
+    <text class="menu-label">家庭交接</text>
+    <view class="menu-right"><text class="menu-sub">{{s.care && s.care.caregiver ? s.care.caregiver.name+' 照护中' : '暂未指定照护人'}}</text><text class="chev">›</text></view>
+   </view>
   </view>
-  <view class="intro muted">{{s.role==='admin'?'关闭后隐藏全家首页的对应入口，之前的记录仍可查看。':'只有管理员可以调整全家的记录入口。'}}</view>
+
+  <view class="group-title">成长与回忆</view>
+  <view class="menu">
+   <view class="menu-row" data-group="records" bindtap="openGroup" hover-class="press">
+    <text class="menu-label">成长记录</text>
+    <view class="menu-right"><text class="menu-sub">日历、第一次、报告</text><text class="chev">›</text></view>
+   </view>
+   <view class="menu-row" data-group="album" bindtap="openGroup" hover-class="press">
+    <text class="menu-label">家庭纪念册</text>
+    <view class="menu-right"><text class="menu-sub">相册、未来信件、100 件小事</text><text class="chev">›</text></view>
+   </view>
+  </view>
+
+  <view class="group-title">偏好与数据</view>
+  <view class="menu">
+   <view class="menu-row" data-group="display" bindtap="openGroup" hover-class="press">
+    <text class="menu-label">显示与记录</text>
+    <view class="menu-right"><text class="menu-sub">大字、首页排序、记录开关</text><text class="chev">›</text></view>
+   </view>
+   <view class="menu-row" data-group="data" bindtap="openGroup" hover-class="press">
+    <text class="menu-label">数据管理</text>
+    <view class="menu-right"><text class="menu-sub">待同步、备份与导出</text><text class="chev">›</text></view>
+   </view>
+  </view>
+  <view class="family-foot muted">当前身份：{{s.name}} · {{s.role==='admin'?'管理员':s.role==='carer'?'照护成员':'只读成员'}}{{demo?' · 本机演示':''}}</view>
  </block>
 </view>

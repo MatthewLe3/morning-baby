@@ -1,0 +1,57 @@
+<view class="wrap members {{large?'big':''}}">
+ <view wx:if="{{loading}}" class="state-loading">正在读取家庭…</view>
+ <view wx:elif="{{error}}" class="state-error"><view class="em">暂时无法读取</view><view class="muted">{{error}}</view><button class="primary" bindtap="reload">重试</button></view>
+ <view wx:elif="{{s.status!=='ready'}}" class="panel">
+   <view class="title">请先加入家庭</view>
+   <view class="intro">当前没有可管理的家庭成员；请先在我的家庭页创建或加入家庭。</view>
+   <button class="primary" bindtap="goFamily">前往我家</button>
+ </view>
+ <block wx:else>
+  <view class="page-title">{{s.name}}的家庭</view>
+  <view class="identity-card">
+   <view class="grow"><view class="id-name">{{s.name}}</view><view class="muted">当前称呼 · {{s.role==='admin'?'管理员':s.role==='carer'?'照护成员':'只读成员'}}{{demo?' · 本机演示':''}}</view></view>
+   <text class="link" bindtap="goFamily">返回我家</text>
+  </view>
+  <block wx:if="{{demo}}">
+   <view class="group-title">切换演示身份</view>
+   <view class="menu">
+    <view class="member-row" wx:for="{{members}}" wx:key="id">
+     <view class="grow"><view class="mem-name">{{item.name}}<text wx:if="{{item.id===s.me}}" class="me-tag">当前身份</text></view><view class="muted">{{item.caption}}</view></view>
+     <text class="link" wx:if="{{item.id!==s.me}}" data-id="{{item.id}}" bindtap="change">切换</text>
+    </view>
+   </view>
+  </block>
+  <block wx:if="{{!demo&&s.role==='admin'}}">
+   <view class="group-title">邀请家人</view>
+   <view class="invite-card">
+    <view class="muted">15 分钟内有效，仅可使用一次；对方在「我家」页填写邀请码并申请，需你批准后才能看到家庭内容。</view>
+    <button class="primary" bindtap="invite" disabled="{{busy}}">{{invite?'重新生成邀请码':'生成一次性邀请码'}}</button>
+    <block wx:if="{{invite}}">
+     <view class="invite-code">{{invite}}</view>
+     <view class="invite-actions">
+      <text class="link" bindtap="copy">复制邀请码</text>
+      <button class="share-btn" open-type="share">分享给家人</button>
+     </view>
+    </block>
+   </view>
+   <block wx:if="{{s.pending && s.pending.length}}">
+    <view class="group-title">待审批申请（{{s.pending.length}}）</view>
+    <view class="menu">
+     <view class="member-row" wx:for="{{s.pending}}" wx:key="id">
+      <view class="grow"><view class="mem-name">{{item.name}}</view><view class="muted">申请加入家庭</view></view>
+      <text class="link" data-id="{{item.id}}" data-pending="{{true}}" bindtap="change">审核</text>
+     </view>
+    </view>
+    <view class="muted note">同意后对方刷新即可进入同一家庭；拒绝后需重新生成邀请码再邀请。</view>
+   </block>
+  </block>
+  <view class="group-title">家庭成员（{{members.length}}）</view>
+  <view class="menu">
+   <view class="member-row" wx:for="{{members}}" wx:key="id">
+    <view class="grow"><view class="mem-name">{{item.name}}<text wx:if="{{item.id===s.me}}" class="me-tag">当前身份</text></view><view class="muted">{{item.caption}}</view></view>
+    <text class="link" wx:if="{{!demo&&s.role==='admin'&&item.id!==s.me}}" data-id="{{item.id}}" bindtap="change">管理</text>
+   </view>
+  </view>
+  <view class="muted note">{{!demo&&s.role!=='admin'?'只有管理员可以邀请家人、审核申请和调整成员角色。':'管理员可审核申请、调整照护/只读角色或移出成员；被移出成员立即失去家庭访问权限。'}}</view>
+ </block>
+</view>

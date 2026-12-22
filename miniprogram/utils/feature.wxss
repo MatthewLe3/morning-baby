@@ -1,31 +1,208 @@
-.unit{background:#fffefd;border:2rpx solid #f0e2d4;border-radius:32rpx;margin:20rpx 0;padding:30rpx;word-break:break-all}
-.unit.banner,.unit.player{background:linear-gradient(125deg,#ffebc7,#ffdda1);border:0}
-.unit.tabs,.unit.heading{background:transparent;border:none;padding:0}
-.head{font-size:33rpx;font-weight:650}
-.banner .head{font-size:40rpx}
-.detail{font-size:28rpx;white-space:pre-line;color:#725344;margin-top:10rpx}
-.actions{display:flex;gap:12rpx;flex-wrap:wrap;margin-top:18rpx}
-.pill{color:#793d1d;background:#fbefde;padding:17rpx 22rpx;border-radius:22rpx;font-size:27rpx}
-.big .pill,.big .detail{font-size:35rpx}
-.big .head{font-size:40rpx}
-.solid{background:#ad4822;color:white}
-.fade{opacity:.75}
-.banner+.tabs .actions{display:grid;grid-template-columns:repeat(3,1fr)}
-.banner+.tabs .pill{text-align:center;padding:18rpx 6rpx}
-.unit.heading{display:flex;align-items:center;justify-content:space-between}
-.unit.heading .actions{margin-top:0}
-.mask{background:rgba(53,29,15,.4);position:fixed;top:0;left:0;right:0;bottom:0;z-index:99;display:flex;align-items:center;justify-content:center}
-.dialog{background:#fffaf2;border-radius:36rpx;padding:36rpx;width:600rpx}
-.fields{max-height:58vh}
-.field{margin-top:24rpx}
-.input{display:block;width:100%;height:90rpx;box-sizing:border-box;padding:18rpx 20rpx;background:white;border:1rpx solid #edd9c5;border-radius:18rpx;margin-top:8rpx}
-.input.area{height:180rpx}
-.photo{width:100%;height:320rpx;border-radius:22rpx}
+/* 任务 005 统一视觉：底色 #FCFAF5 / 主字 #372F29 / 辅助 #76695D / 主操作 #445E50 / 淡绿 #E4EADF / 暖杏 #F7E8D3 / 选中橙 #A55028 / 分隔 #EAE4D9 */
+.wrap.feat{padding:8rpx 40rpx calc(190rpx + env(safe-area-inset-bottom));max-width:680px;margin:auto}
+.page-head{padding:14rpx 0 4rpx;display:flex;align-items:baseline;justify-content:space-between;gap:16rpx}
+.page-title{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:50rpx;line-height:1.25;font-weight:600;color:#372F29;letter-spacing:1rpx}
+.tabs-row{white-space:nowrap;margin:8rpx 0 4rpx;width:100%}
+.tabs-inner{display:inline-flex;align-items:flex-end;gap:40rpx;padding:0 2rpx 10rpx}
+.tab-item{position:relative;min-height:88rpx;display:inline-flex;align-items:center;font-size:30rpx;color:#76695D;padding:0 2rpx;line-height:1.4}
+.tab-item.on{color:#372F29;font-weight:700}
+.tab-item.on:after{content:"";position:absolute;left:0;right:0;bottom:4rpx;height:5rpx;border-radius:3rpx;background:#A55028}
+.tabs-row.sub .tabs-inner{gap:32rpx}
+.tabs-row.sub .tab-item{font-size:27rpx;min-height:80rpx;color:#76695D}
+.tabs-row.sub .tab-item.on{color:#372F29}
+.tabs-row.sub .tab-item.on:after{background:#445E50;height:4rpx}
+.grow{flex:1;min-width:0}
+.press{opacity:.72}
 
-/* 长辈大字：放大表单、弹窗与操作按钮 */
-.big .dialog{padding:42rpx}
-.big .dialog .head{font-size:40rpx}
-.big .field{font-size:35rpx}
-.big .input{font-size:35rpx;height:104rpx}
-.big .input.area{height:220rpx}
-.big .unit{padding:34rpx}
+/* 文字块与通用列表 */
+.section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16rpx;margin:34rpx 0 12rpx}
+.sec-title{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:35rpx;line-height:1.35;font-weight:600;color:#372F29}
+.sec-sub{font-size:25rpx;color:#76695D;line-height:1.55;margin-top:6rpx}
+.sec-actions{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;flex:none}
+.list-row{display:flex;align-items:flex-start;gap:20rpx;padding:22rpx 0;border-bottom:1rpx solid #EAE4D9}
+.list-row:last-child{border-bottom:0}
+.list-row .thumb{width:132rpx;height:132rpx;border-radius:26rpx;flex:none;background:#F7E8D3}
+.row-title{font-size:31rpx;line-height:1.5;font-weight:600;color:#372F29;word-break:break-word}
+.row-body{font-size:26rpx;line-height:1.6;color:#76695D;margin-top:6rpx;white-space:pre-line;word-break:break-word}
+
+/* 操作：主操作实心深绿圆角，次级为文字/淡底；热区不小于 44px */
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:6rpx 8rpx;margin-top:10rpx}
+.act{display:inline-flex;align-items:center;justify-content:center;min-height:88rpx;min-width:72rpx;padding:0 14rpx;box-sizing:border-box;font-size:28rpx;line-height:1.25;color:#445E50;font-weight:600;white-space:nowrap}
+.act.small{font-size:26rpx;padding:0 10rpx;min-width:64rpx}
+.act.on{background:#445E50;color:#FCFAF5;border-radius:999rpx;padding:0 28rpx}
+.act.small.on{padding:0 22rpx}
+.act.warn{color:#8A3A1C}
+.press.act,.press{opacity:.72}
+
+/* 一周日期条 */
+.week-card{padding:6rpx 0 8rpx}
+.week-head{display:flex;align-items:center;justify-content:space-between;gap:12rpx;min-height:88rpx}
+.week-range{font-size:34rpx;font-weight:700;color:#372F29;font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif}
+.week-nav{display:flex;align-items:center;gap:2rpx}
+.week-sub{font-size:25rpx;color:#76695D;line-height:1.5;margin-top:2rpx}
+.week-scroll{width:100%;white-space:nowrap;margin-top:12rpx;overflow-x:auto}
+.week-days{display:inline-flex;align-items:center;gap:4px;min-width:100%}
+.week-day{position:relative;flex:1 0 44px;min-width:44px;min-height:56px;border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#76695D}
+.week-day .wd{font-size:24rpx;line-height:1.2}
+.week-day .wn{font-size:31rpx;line-height:1.2;font-weight:600;margin-top:6rpx}
+.week-day.on{background:#445E50;color:#FCFAF5}
+.week-day.on .wn{color:#FCFAF5}
+.today-dot{position:absolute;bottom:10rpx;width:7rpx;height:7rpx;border-radius:50%;background:#A55028}
+.week-day.on .today-dot{background:#FFB565}
+
+/* 下一餐暖杏卡片 */
+.nextmeal-card{background:#F7E8D3;border-radius:44rpx;padding:30rpx 24rpx 28rpx 34rpx;display:flex;align-items:center;gap:10rpx;margin:14rpx 0 26rpx;position:relative;overflow:hidden}
+.nm-text{flex:1;min-width:0}
+.nm-badge{font-size:24rpx;font-weight:700;color:#A55028;letter-spacing:1rpx;line-height:1.4}
+.nm-title{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:42rpx;font-weight:600;color:#372F29;line-height:1.35;margin-top:8rpx;word-break:break-word}
+.nm-sub{font-size:26rpx;color:#6E5B4A;line-height:1.55;margin-top:8rpx}
+.nm-actions{display:flex;align-items:center;flex-wrap:wrap;gap:4rpx 18rpx;margin-top:14rpx}
+.nm-art{width:196rpx;height:156rpx;flex:none}
+
+/* 餐次行 */
+.meal-row{display:flex;align-items:flex-start;gap:8rpx;padding:8rpx 0;min-height:96rpx}
+.meal-time{width:88rpx;flex:none;font-size:26rpx;color:#76695D;line-height:1.5;padding-top:20rpx}
+.meal-rail{width:22rpx;flex:none;display:flex;justify-content:center;position:relative;align-self:stretch}
+.meal-rail:before{content:"";position:absolute;top:30rpx;bottom:-24rpx;width:2rpx;background:#EAE4D9}
+.meal-row:last-child .meal-rail:before{display:none}
+.meal-dot{width:13rpx;height:13rpx;border-radius:50%;background:#CFC5B6;margin-top:30rpx;position:relative;z-index:1}
+.meal-dot.done{background:#445E50}
+.meal-dot.next{background:#A55028}
+.meal-main{flex:1;min-width:0;padding-left:6rpx}
+.meal-line{display:flex;align-items:flex-start;justify-content:space-between;gap:12rpx}
+.meal-title{font-size:31rpx;font-weight:600;line-height:1.5;color:#372F29;word-break:break-word}
+.meal-slot{font-size:25rpx;color:#76695D;font-weight:400}
+.meal-status{font-size:25rpx;white-space:nowrap;color:#76695D;line-height:1.5;padding-top:4rpx}
+.meal-status.done{color:#445E50}
+.meal-status.next{color:#A55028;font-weight:600}
+.meal-status.warn{color:#8A3A1C;font-weight:600}
+.meal-sub{font-size:26rpx;color:#76695D;line-height:1.55;margin-top:2rpx;white-space:pre-line}
+.meal-row.warn .meal-title{color:#8A3A1C}
+.meal-main .actions{margin-top:2rpx}
+
+/* 今日主题卡（淡绿 + 小鸟插画） */
+.theme-card{position:relative;background:#E4EADF;border-radius:44rpx;padding:34rpx 30rpx 30rpx;margin:14rpx 0 26rpx;overflow:hidden;min-height:360rpx;box-sizing:border-box}
+.theme-art{position:absolute;right:-18rpx;bottom:-8rpx;width:268rpx;height:366rpx}
+.theme-text{position:relative;z-index:1;width:71%;min-width:0}
+.theme-badge{font-size:24rpx;color:#445E50;font-weight:700;letter-spacing:1rpx}
+.theme-title{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:42rpx;line-height:1.35;font-weight:600;color:#372F29;margin-top:10rpx;word-break:break-word}
+.theme-body{font-size:27rpx;line-height:1.6;color:#55604F;margin-top:12rpx;white-space:pre-line;word-break:break-word}
+.theme-steps{font-size:26rpx;line-height:1.65;color:#3F5144;background:rgba(252,250,245,.72);border-radius:22rpx;padding:16rpx 18rpx;margin-top:14rpx;white-space:pre-line;word-break:break-word}
+.theme-actions{display:flex;align-items:center;flex-wrap:wrap;gap:4rpx 14rpx;margin-top:18rpx}
+.theme-actions .act{color:#2F4B3E}
+.theme-actions .act.on{background:#445E50;color:#FCFAF5}
+.theme-item{display:flex;align-items:center;gap:20rpx;padding:18rpx 0;border-bottom:1rpx solid #EAE4D9}
+.theme-item:last-child{border-bottom:0}
+.ti-icon{width:90rpx;height:90rpx;border-radius:28rpx;flex:none;display:flex;align-items:center;justify-content:center;background:#F7E8D3;color:#8C4A20}
+.ti-icon.audio,.ti-icon.toy,.ti-icon.outdoor,.ti-icon.game{background:#E4EADF;color:#445E50}
+.ti-glyph{font-family:"Songti SC","STSong",serif;font-size:33rpx;font-weight:600}
+.ti-main{flex:1;min-width:0}
+.ti-title{font-size:31rpx;font-weight:600;line-height:1.5;color:#372F29;word-break:break-word}
+.ti-sub{font-size:26rpx;color:#76695D;line-height:1.55;margin-top:2rpx;white-space:pre-line;word-break:break-word}
+.ti-act{font-size:26rpx;color:#445E50;font-weight:600;min-height:88rpx;display:flex;align-items:center;white-space:nowrap;flex:none}
+.ti-chev{color:#B5AA9A;font-size:34rpx;padding:0 6rpx;flex:none}
+
+/* 时长选择 */
+.duration-card{margin:28rpx 0 8rpx}
+.duration-opts{display:flex;gap:16rpx;margin-top:16rpx}
+.dur-pill{flex:1;min-height:88rpx;border-radius:44rpx;background:#F7E8D3;color:#6E5B4A;font-size:28rpx;font-weight:600;display:flex;align-items:center;justify-content:center;padding:0 8rpx}
+.dur-pill.on{background:#445E50;color:#FCFAF5}
+
+/* 播放器 */
+.player-card{padding:24rpx 0 10rpx;text-align:center}
+.cover-wrap{width:340rpx;height:340rpx;margin:0 auto 26rpx;border-radius:42rpx;overflow:hidden;background:#344F4A}
+.cover-img{width:100%;height:100%;display:block}
+.player-title{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:46rpx;font-weight:600;line-height:1.35;color:#372F29;word-break:break-word}
+.player-sub{font-size:27rpx;color:#76695D;margin-top:8rpx}
+.player-badge{display:inline-block;font-size:23rpx;color:#445E50;background:#E4EADF;border-radius:999rpx;padding:4rpx 18rpx;margin-top:10rpx}
+.player-progress{margin:22rpx 8rpx 0}
+.player-progress slider{margin:0}
+.times{display:flex;justify-content:space-between;font-size:23rpx;color:#76695D;margin-top:2rpx;padding:0 6rpx}
+.player-controls{display:flex;align-items:center;justify-content:space-between;margin:10rpx 0 0}
+.p-side{font-size:26rpx;color:#372F29;min-height:88rpx;min-width:100rpx;display:flex;align-items:center;justify-content:center;font-weight:500}
+.p-btn{width:88rpx;height:88rpx;display:flex;align-items:center;justify-content:center}
+.p-btn image{width:46rpx;height:46rpx}
+.p-play{width:112rpx;height:112rpx;border-radius:50%;background:#445E50;display:flex;align-items:center;justify-content:center;margin:0 6rpx}
+.p-play image{width:46rpx;height:46rpx}
+.queue-row{display:flex;align-items:center;gap:18rpx;padding:14rpx 0;border-bottom:1rpx solid #EAE4D9;min-height:88rpx}
+.q-num{font-size:24rpx;color:#76695D;width:54rpx;flex:none}
+.q-title{font-size:30rpx;font-weight:500;color:#372F29;line-height:1.45}
+.q-sub{font-size:24rpx;color:#76695D;margin-top:4rpx;line-height:1.4}
+.q-play{font-size:26rpx;color:#445E50;font-weight:600;min-height:88rpx;min-width:88rpx;display:flex;align-items:center;justify-content:flex-end;flex:none}
+
+/* 音频库行 */
+.track-row{display:flex;gap:20rpx;padding:18rpx 0;border-bottom:1rpx solid #EAE4D9;align-items:flex-start}
+.track-cover{width:108rpx;height:108rpx;border-radius:24rpx;overflow:hidden;flex:none;background:#344F4A}
+.track-cover image{width:100%;height:100%;display:block}
+.track-main{flex:1;min-width:0}
+.track-title{font-size:30rpx;font-weight:600;line-height:1.5;color:#372F29;word-break:break-word}
+.track-sub{font-size:25rpx;color:#76695D;line-height:1.55;margin-top:2rpx}
+
+/* 提示 / 空状态 / 工具条 / 文字块 */
+.notice{background:#F7E8D3;border-radius:28rpx;padding:22rpx 26rpx;margin:16rpx 0}
+.notice.warn{border-left:8rpx solid #A55028;background:#F8E9D6}
+.notice-title{font-size:30rpx;font-weight:700;line-height:1.5;color:#7A3518}
+.notice-body{font-size:26rpx;line-height:1.6;color:#5D4636;white-space:pre-line;margin-top:6rpx;word-break:break-word}
+.empty-state{padding:32rpx 4rpx 24rpx}
+.empty-title{font-size:32rpx;font-weight:600;line-height:1.45;color:#372F29}
+.empty-body{font-size:26rpx;color:#76695D;line-height:1.6;margin-top:8rpx;white-space:pre-line}
+.empty-actions{display:flex;flex-wrap:wrap;gap:8rpx;margin-top:14rpx}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12rpx;padding:14rpx 0;border-bottom:1rpx solid #EAE4D9;flex-wrap:wrap}
+.toolbar-main{flex:1;min-width:260rpx}
+.toolbar-title{font-size:28rpx;font-weight:600;line-height:1.5;color:#372F29}
+.toolbar-body{font-size:25rpx;color:#76695D;line-height:1.55;margin-top:4rpx;white-space:pre-line}
+.toolbar .actions{margin-top:0;justify-content:flex-end}
+.text-block{padding:16rpx 0;border-bottom:1rpx solid #EAE4D9}
+.text-block.note{padding:18rpx 0}
+.text-title{font-size:29rpx;font-weight:600;line-height:1.5;color:#372F29}
+.text-body{font-size:26rpx;color:#76695D;line-height:1.65;white-space:pre-line;margin-top:6rpx;word-break:break-word}
+
+/* 表单弹层：底部半屏，遮罩盖住底栏，不能点穿 */
+.mask{background:rgba(55,47,41,.45);position:fixed;top:0;left:0;right:0;bottom:0;z-index:99;display:flex;align-items:flex-end}
+.dialog{background:#FCFAF5;border-radius:44rpx 44rpx 0 0;padding:34rpx 40rpx calc(30rpx + env(safe-area-inset-bottom));width:100%;box-sizing:border-box;max-height:88vh;display:flex;flex-direction:column}
+.dialog-head{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:40rpx;font-weight:600;line-height:1.35;color:#372F29;padding:4rpx 0 10rpx}
+.fields{max-height:56vh}
+.field{margin-top:22rpx}
+.field-label{font-size:26rpx;color:#76695D;line-height:1.5;margin-bottom:8rpx}
+.input{display:block;width:100%;height:96rpx;box-sizing:border-box;padding:0 24rpx;background:#FFFFFF;border:1rpx solid #EAE4D9;border-radius:22rpx;font-size:30rpx;color:#372F29;margin:0}
+.input.select{line-height:96rpx}
+.input.area{height:196rpx;padding:18rpx 24rpx;line-height:1.6}
+.dialog-actions{display:flex;align-items:center;justify-content:flex-end;gap:12rpx;margin-top:20rpx}
+.dialog-actions .act{min-height:88rpx;padding:0 32rpx}
+
+/* 长辈大字：字体与热区同步放大，避免挤成一行 */
+.big .page-title{font-size:58rpx}
+.big .tab-item{font-size:35rpx;min-height:96rpx}
+.big .sec-title{font-size:41rpx}
+.big .row-title,.big .ti-title,.big .meal-title,.big .q-title,.big .track-title,.big .toolbar-title,.big .text-title,.big .empty-title{font-size:37rpx}
+.big .row-body,.big .sec-sub,.big .toolbar-body,.big .text-body,.big .ti-sub,.big .meal-sub,.big .track-sub,.big .q-sub,.big .nm-sub,.big .theme-body,.big .empty-body,.big .notice-body{font-size:33rpx}
+.big .act,.big .act.small,.big .p-side,.big .q-play,.big .ti-act{font-size:34rpx;min-height:96rpx}
+.big .tab-item{min-height:96rpx}
+.big .dur-pill{font-size:33rpx;min-height:96rpx}
+.big .week-day{min-height:132rpx}
+.big .week-day .wd{font-size:28rpx}
+.big .week-day .wn{font-size:36rpx}
+.big .nm-badge,.big .theme-badge{font-size:28rpx}
+.big .nm-title,.big .theme-title,.big .player-title{font-size:50rpx}
+.big .theme-text{width:100%}
+.big .theme-art{opacity:.22;width:220rpx;height:300rpx;right:-30rpx}
+.big .theme-card{min-height:0}
+.big .dialog{padding:40rpx 36rpx calc(34rpx + env(safe-area-inset-bottom))}
+.big .dialog-head{font-size:47rpx}
+.big .field-label{font-size:32rpx}
+.big .input{font-size:36rpx;height:108rpx}
+.big .input.area{height:230rpx}
+.big .dialog-actions .act{font-size:36rpx;min-height:104rpx}
+
+/* 触控热区下限：以实际像素保证 44×44px，不随 320/375/430 缩放变小 */
+.act,.act.small{min-height:44px;min-width:44px;padding:0 8px}
+.act.on,.act.small.on{padding:0 16px}
+.tab-item{min-height:44px}
+.tabs-row.sub .tab-item{min-height:44px}
+.dur-pill{min-height:44px}
+.p-side{min-height:44px;min-width:52px}
+.p-btn{width:44px;height:44px}
+.p-play{width:56px;height:56px}
+.q-play,.ti-act{min-height:44px;min-width:44px}
+.ti-act{padding-left:8px}
+.dialog-actions .act{min-height:44px}

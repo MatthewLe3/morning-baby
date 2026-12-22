@@ -13,13 +13,19 @@ const names={eat:'吃饭',play:'陪伴',music:'音乐',growth:'成长与交接'}
 function hub(io){
   let callbacks=[],busy=false
   const h={io,q:{},section:'eat',s:null,lines:[],demo:store.demo}
-  function button(label,fn,active=false){
+  function button(label,fn,active=false,kind=''){
     if(!fn)return null
     const id=callbacks.push(fn)-1
-    return {label,id,active}
+    return {label,id,active,kind}
   }
   function row(title='',body='',actions=[],style='card',media=''){
     h.lines.push({title:String(title),body:String(body),actions:actions.filter(Boolean),style,media})
+  }
+  // 新版页面组件：在保留 title/body/actions 可点击结构的同时，附带布局所需的只读数据。
+  function block(type,data={}){
+    const item={...data,type,style:data.style||type,title:String(data.title||''),body:String(data.body||''),actions:(data.actions||[]).filter(Boolean),media:data.media||''}
+    h.lines.push(item)
+    return item
   }
   const tabs=(field,labels,init=0)=>{
     if(h.q[field]===undefined)h.q[field]=init
@@ -55,7 +61,7 @@ function hub(io){
     logs.unshift({kind,text,day:date,by:h.s.name,time:Date.now()})
     await save('logs',logs)
   }
-  Object.assign(h,{button,row,tabs,pages,search,save,read,log,
+  Object.assign(h,{button,row,block,tabs,pages,search,save,read,log,
     uid:()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),
     toggle:(arr,id)=>arr.includes(id)?arr.filter(x=>x!==id):[...arr,id],
     remind:()=>io.toast('已保存'),
@@ -99,15 +105,17 @@ function hub(io){
       h.admin=s.role==='admin';h.write=s.role!=='viewer'
       h.age=food.months(s)
       h.prefs=read('prefs',{})
-      row(s.baby.name+' · '+names[h.section],(h.age<0?'请核对宝宝档案':'参考月龄 '+h.age+' 个月')+'　'+s.name+' · '+require('./model').roles[s.role]+(h.demo?' · 演示':''),[],'banner')
+      const title=h.section==='growth'?(growth.groupTitle?growth.groupTitle(h):'成长与记录'):({eat:'吃饭',play:'陪伴',music:'听听'})[h.section]
+      block('page-head',{title,sub:(h.demo?'演示 · ':'')+s.baby.name+' · '+s.name+' · '+require('./model').roles[s.role]})
       ;({eat:kitchen,play,growth,music})[h.section](h)
       h.syncUi()
     }
     io.display(h.lines,ui.largeFor(s.me,h.prefs))
   }
-  async function open(section,reset=true){
+  async function open(section,reset=true,options){
     if(reset||section!==h.section){h.q={};h.section=section}
-    let s=await store.send('read',{history:section==='growth'})
+    if(options&&typeof options.group==='string'&&section==='growth')h.q.group=options.group
+    let s=await store.send('read',{history:true})
     if(s.status==='ready'&&s.role==='admin'&&section==='eat'){
       const f=s.space.food||food.blank(false)
       const start=food.monday(s.date)

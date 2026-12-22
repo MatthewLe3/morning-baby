@@ -1,36 +1,220 @@
-<view class="wrap {{large?'big':''}}">
- <view wx:if="{{failed}}" class="unit">{{failed}}</view>
- <view wx:for="{{lines}}" wx:for-item="r" wx:key="index" class="unit {{r.style}}">
-  <image wx:if="{{r.img}}" mode="aspectFill" class="photo" src="{{r.img}}"/>
-  <block wx:if="{{r.style==='player'}}">
-   <view class="head">{{current||r.title}}</view>
-   <view class="detail">{{playing}}</view>
-   <slider min="0" max="{{length}}" value="{{position}}" bindchange="seek" block-size="18" activeColor="#b64a21"/>
-  </block>
-  <view wx:elif="{{r.title}}" class="head">{{r.title}}</view>
-  <view class="detail" wx:if="{{r.body}}">{{r.body}}</view>
-  <view class="actions" wx:if="{{r.actions.length}}">
-   <view class="pill {{a.active?'solid':''}}" wx:for="{{r.actions}}" wx:for-item="a" wx:key="id" bindtap="hit" data-id="{{a.id}}" data-tabs="{{r.style==='tabs'}}" hover-class="fade">{{a.label}}</view>
+<template name="acts">
+  <view class="actions" wx:if="{{actions.length}}">
+    <view wx:for="{{actions}}" wx:key="id" class="act {{item.active?'on':''}} {{item.kind||''}}" data-id="{{item.id}}" bindtap="hit" hover-class="press">{{item.label}}</view>
   </view>
- </view>
+</template>
+<view class="wrap feat {{large?'big':''}}">
+  <view wx:if="{{failed}}" class="notice warn"><view class="notice-title">{{failed}}</view></view>
+  <block wx:for="{{lines}}" wx:for-item="r" wx:key="index">
+    <!-- 页面标题 -->
+    <view wx:if="{{r.style==='page-head'}}" class="page-head">
+      <view class="page-title">{{r.title}}</view>
+    </view>
+    <!-- 顶部与分组内文字页签 -->
+    <scroll-view wx:elif="{{r.style==='tabs'||r.style==='tabs sub'}}" scroll-x class="tabs-row {{r.style==='tabs sub'?'sub':''}}" enhanced show-scrollbar="{{false}}">
+      <view class="tabs-inner">
+        <view wx:for="{{r.actions}}" wx:for-item="a" wx:key="id" class="tab-item {{a.active?'on':''}}" data-id="{{a.id}}" data-tabs="{{true}}" bindtap="hit" hover-class="press">{{a.label}}</view>
+      </view>
+    </scroll-view>
+    <!-- 一周日期条 -->
+    <view wx:elif="{{r.style==='weekbar'}}" class="week-card">
+      <view class="week-head">
+        <view class="week-range">{{r.title}}</view>
+        <view class="week-nav">
+          <view wx:for="{{r.actions}}" wx:for-item="a" wx:key="id" class="act small {{a.active?'on':''}}" data-id="{{a.id}}" bindtap="hit">{{a.label}}</view>
+        </view>
+      </view>
+      <view class="week-sub" wx:if="{{r.body}}">{{r.body}}</view>
+      <scroll-view scroll-x class="week-scroll" enhanced show-scrollbar="{{false}}">
+      <view class="week-days">
+        <view wx:for="{{r.days}}" wx:for-item="d" wx:key="date" class="week-day {{d.active?'on':''}}" data-id="{{d.act.id}}" data-tabs="{{true}}" bindtap="hit" hover-class="press">
+          <text class="wd">{{d.week}}</text>
+          <text class="wn">{{d.num}}</text>
+          <view class="today-dot" wx:if="{{d.isToday}}"></view>
+        </view>
+      </view>
+      </scroll-view>
+    </view>
+    <!-- 下一餐卡片 -->
+    <view wx:elif="{{r.style==='nextmeal'}}" class="nextmeal-card">
+      <view class="nm-text">
+        <view class="nm-badge">{{r.badge}}</view>
+        <view class="nm-title">{{r.title}}</view>
+        <view class="nm-sub">{{r.body}}</view>
+        <view class="nm-actions">
+          <block wx:for="{{r.actions}}" wx:for-item="a" wx:key="id" wx:for-index="i">
+            <view wx:if="{{i===0}}" class="act on" data-id="{{a.id}}" bindtap="hit">{{a.label}}</view>
+            <view wx:else class="act" data-id="{{a.id}}" bindtap="hit">{{a.label}}</view>
+          </block>
+        </view>
+      </view>
+      <image class="nm-art" src="{{r.art}}" mode="aspectFit"/>
+    </view>
+    <!-- 餐次时间轴行 -->
+    <view wx:elif="{{r.style==='meal'}}" class="meal-row {{r.warn?'warn':''}}">
+      <view class="meal-time">{{r.time}}</view>
+      <view class="meal-rail"><view class="meal-dot {{r.status==='已记录'?'done':r.status==='下一餐'?'next':''}}"></view></view>
+      <view class="meal-main">
+        <view class="meal-line">
+          <view class="meal-title">{{r.name}}<text class="meal-slot"> · {{r.slot}}</text></view>
+          <view class="meal-status {{r.status==='已记录'?'done':r.status==='下一餐'?'next':r.warn?'warn':''}}">{{r.status}}</view>
+        </view>
+        <view class="meal-sub" wx:if="{{r.body}}">{{r.body}}</view>
+        <template is="acts" data="{{...r}}"/>
+      </view>
+    </view>
+    <!-- 主题玩法主卡片 -->
+    <view wx:elif="{{r.style==='theme'}}" class="theme-card">
+      <image class="theme-art" src="{{r.art}}" mode="aspectFit"/>
+      <view class="theme-text">
+        <view class="theme-badge">{{r.badge}}</view>
+        <view class="theme-title">{{r.title}}</view>
+        <view class="theme-body">{{r.body}}</view>
+        <view class="theme-steps" wx:if="{{r.steps}}">{{r.steps}}</view>
+        <view class="theme-actions">
+          <block wx:for="{{r.actions}}" wx:for-item="a" wx:key="id" wx:for-index="i">
+            <view class="act {{a.active||i===0?'on':''}}" data-id="{{a.id}}" bindtap="hit" hover-class="press">{{a.label}}</view>
+          </block>
+        </view>
+      </view>
+    </view>
+    <!-- 主题关联条目 -->
+    <view wx:elif="{{r.style==='theme-item'}}" class="theme-item">
+      <view class="ti-icon {{r.kind}}"><view class="ti-glyph">{{r.kind==='book'?'文':r.kind==='audio'?'音':r.kind==='toy'?'玩':r.kind==='outdoor'?'外':'动'}}</view></view>
+      <view class="ti-main">
+        <view class="ti-title">{{r.title}}</view>
+        <view class="ti-sub">{{r.body}}</view>
+      </view>
+      <block wx:for="{{r.actions}}" wx:for-item="a" wx:key="id">
+        <view class="ti-act" data-id="{{a.id}}" bindtap="hit">{{a.label}} ›</view>
+      </block>
+      <view wx:if="{{!r.actions.length}}" class="ti-chev">›</view>
+    </view>
+    <!-- 时长选择 -->
+    <view wx:elif="{{r.style==='duration'}}" class="duration-card">
+      <view class="sec-title">{{r.title}}</view>
+      <view class="duration-opts">
+        <view wx:for="{{r.actions}}" wx:for-item="a" wx:key="id" class="dur-pill {{a.active?'on':''}}" data-id="{{a.id}}" bindtap="hit" hover-class="press">{{a.label}}</view>
+      </view>
+    </view>
+    <!-- 播放器 -->
+    <view wx:elif="{{r.style==='player'}}" class="player-card">
+      <view class="cover-wrap">
+        <image wx:if="{{r.img}}" class="cover-img" src="{{r.img}}" mode="aspectFill"/>
+        <image wx:else class="cover-img" src="{{r.defaultCover}}" mode="aspectFill"/>
+      </view>
+      <view class="player-title">{{r.title}}</view>
+      <view class="player-sub">{{r.subtitle}}</view>
+      <view class="player-badge" wx:if="{{r.badge}}">{{r.badge}}</view>
+      <view class="player-progress">
+        <slider wx:if="{{r.active}}" min="0" max="{{r.length}}" value="{{r.position}}" bindchange="seek" block-size="14" activeColor="#445E50" backgroundColor="#EAE4D9" block-color="#445E50"/>
+        <view class="times"><text>{{r.elapsed}}</text><text>{{r.total}}</text></view>
+      </view>
+      <view class="player-controls" wx:if="{{r.active}}">
+        <view class="p-side" data-id="{{r.modeAct.id}}" bindtap="hit">{{r.modeLabel}}</view>
+        <view class="p-btn" data-id="{{r.prevAct.id}}" bindtap="hit" hover-class="press"><image src="/assets/player/prev.svg"/></view>
+        <view class="p-play" data-id="{{r.playAct.id}}" bindtap="hit" hover-class="press"><image src="/assets/player/{{r.playing?'pause':'play'}}.svg"/></view>
+        <view class="p-btn" data-id="{{r.nextAct.id}}" bindtap="hit" hover-class="press"><image src="/assets/player/next.svg"/></view>
+        <view class="p-side" data-id="{{r.timerAct.id}}" bindtap="hit">{{r.timerLabel==='未开启'?'定时':'定时'}}</view>
+      </view>
+    </view>
+    <!-- 队列行 -->
+    <view wx:elif="{{r.style==='queue'}}" class="queue-row">
+      <text class="q-num">{{r.num}}</text>
+      <view class="grow">
+        <view class="q-title">{{r.title}}</view>
+        <view class="q-sub">{{r.sub}}</view>
+      </view>
+      <block wx:for="{{r.actions}}" wx:for-item="a" wx:key="id">
+        <view class="q-play" data-id="{{a.id}}" bindtap="hit">{{a.label}}</view>
+      </block>
+    </view>
+    <!-- 音频库行 -->
+    <view wx:elif="{{r.style==='track'}}" class="track-row">
+      <view class="track-cover">
+        <image wx:if="{{r.img}}" src="{{r.img}}" mode="aspectFill"/>
+        <image wx:else src="/assets/za005-moon.svg" mode="aspectFill"/>
+      </view>
+      <view class="track-main">
+        <view class="track-title">{{r.title}}</view>
+        <view class="track-sub">{{r.body}}</view>
+        <view class="actions" wx:if="{{r.actions.length}}">
+          <block wx:for="{{r.actions}}" wx:for-item="a" wx:key="id">
+            <view class="act small {{a.active?'on':''}}" data-id="{{a.id}}" bindtap="hit" hover-class="press">{{a.label}}</view>
+          </block>
+        </view>
+      </view>
+    </view>
+    <!-- 提示 / 警示 -->
+    <view wx:elif="{{r.style==='notice'}}" class="notice {{r.tone==='warn'?'warn':''}}">
+      <view class="notice-title">{{r.title}}</view>
+      <view class="notice-body" wx:if="{{r.body}}">{{r.body}}</view>
+      <template is="acts" data="{{...r}}"/>
+    </view>
+    <!-- 空状态 -->
+    <view wx:elif="{{r.style==='empty'}}" class="empty-state">
+      <view class="empty-title">{{r.title}}</view>
+      <view class="empty-body" wx:if="{{r.body}}">{{r.body}}</view>
+      <view class="empty-actions" wx:if="{{r.actions.length}}">
+        <block wx:for="{{r.actions}}" wx:for-item="a" wx:key="id">
+          <view class="act {{a.active?'on':''}}" data-id="{{a.id}}" bindtap="hit">{{a.label}}</view>
+        </block>
+      </view>
+    </view>
+    <!-- 分组标题 -->
+    <view wx:elif="{{r.style==='sectionhead'||r.style==='heading'}}" class="section-head">
+      <view class="grow">
+        <view class="sec-title">{{r.title}}</view>
+        <view class="sec-sub" wx:if="{{r.body}}">{{r.body}}</view>
+      </view>
+      <view class="sec-actions" wx:if="{{r.actions.length}}">
+        <block wx:for="{{r.actions}}" wx:for-item="a" wx:key="id">
+          <view class="act small {{a.active?'on':''}}" data-id="{{a.id}}" bindtap="hit">{{a.label}}</view>
+        </block>
+      </view>
+    </view>
+    <!-- 工具条/设置组 -->
+    <view wx:elif="{{r.style==='toolbar'}}" class="toolbar">
+      <view class="toolbar-main">
+        <view class="toolbar-title" wx:if="{{r.title}}">{{r.title}}</view>
+        <view class="toolbar-body" wx:if="{{r.body}}">{{r.body}}</view>
+      </view>
+      <template is="acts" data="{{...r}}"/>
+    </view>
+    <!-- 备注与明细 -->
+    <view wx:elif="{{r.style==='note'||r.style==='detail'}}" class="text-block {{r.style}}">
+      <view class="text-title" wx:if="{{r.title}}">{{r.title}}</view>
+      <view class="text-body" wx:if="{{r.body}}">{{r.body}}</view>
+      <template is="acts" data="{{...r}}"/>
+    </view>
+    <!-- 普通列表行 -->
+    <view wx:else class="list-row {{r.style}}">
+      <image wx:if="{{r.img}}" class="thumb" src="{{r.img}}" mode="aspectFill"/>
+      <view class="grow">
+        <view class="row-title" wx:if="{{r.title}}">{{r.title}}</view>
+        <view class="row-body" wx:if="{{r.body}}">{{r.body}}</view>
+        <template is="acts" data="{{...r}}"/>
+      </view>
+    </view>
+  </block>
 </view>
-<view class="mask" wx:if="{{fields.length||recording}}">
- <view class="dialog" wx:if="{{recording}}">
-  <view class="head">正在录音 · 最长 3 分钟</view>
-  <view class="actions"><view class="pill" bindtap="finish" data-cancel="{{true}}">取消</view><view class="pill solid" bindtap="finish">结束录音</view></view>
- </view>
- <view class="dialog" wx:else>
-  <view class="head">{{formTitle}}</view>
-  <scroll-view scroll-y class="fields">
-   <view class="field" wx:for="{{fields}}" wx:key="name">
-    <view>{{item.label}}</view>
-    <picker wx:if="{{item.type==='select'}}" range="{{item.options}}" value="{{item.index}}" data-index="{{index}}" bindchange="field"><view class="input">{{item.value}}　⌄</view></picker>
-    <picker wx:elif="{{item.type==='date'||item.type==='time'}}" mode="{{item.type}}" value="{{item.value}}" data-index="{{index}}" bindchange="field"><view class="input">{{item.value}}　⌄</view></picker>
-    <textarea class="input area" wx:elif="{{item.type==='textarea'}}" maxlength="500" value="{{item.value}}" data-index="{{index}}" bindinput="field"/>
-    <input class="input" wx:else type="{{item.type==='decimal'?'digit':item.type}}" value="{{item.value}}" data-index="{{index}}" maxlength="140" bindinput="field"/>
-   </view>
-  </scroll-view>
-  <view class="actions"><view class="pill" bindtap="cancel">取消</view><view class="pill solid" bindtap="submit">确定</view></view>
- </view>
+<view class="mask" wx:if="{{fields.length||recording}}" bindtap="cancel">
+  <view class="dialog" catchtap="noop" wx:if="{{recording}}">
+    <view class="dialog-head">正在录音 · 最长 3 分钟</view>
+    <view class="dialog-actions"><view class="act" bindtap="finish" data-cancel="{{true}}">取消</view><view class="act on" bindtap="finish">结束录音</view></view>
+  </view>
+  <view class="dialog" catchtap="noop" wx:else>
+    <view class="dialog-head">{{formTitle}}</view>
+    <scroll-view scroll-y class="fields">
+      <view class="field" wx:for="{{fields}}" wx:key="name">
+        <view class="field-label">{{item.label}}</view>
+        <picker wx:if="{{item.type==='select'}}" range="{{item.options}}" value="{{item.index}}" data-index="{{index}}" bindchange="field"><view class="input select">{{item.value}}　⌄</view></picker>
+        <picker wx:elif="{{item.type==='date'||item.type==='time'}}" mode="{{item.type}}" value="{{item.value}}" data-index="{{index}}" bindchange="field"><view class="input select">{{item.value}}　⌄</view></picker>
+        <textarea class="input area" wx:elif="{{item.type==='textarea'}}" maxlength="500" value="{{item.value}}" data-index="{{index}}" bindinput="field"/>
+        <input class="input" wx:else type="{{item.type==='decimal'?'digit':item.type}}" value="{{item.value}}" data-index="{{index}}" maxlength="140" bindinput="field"/>
+      </view>
+    </scroll-view>
+    <view class="dialog-actions"><view class="act" bindtap="cancel">取消</view><view class="act on" bindtap="submit">确定</view></view>
+  </view>
 </view>
 <canvas type="2d" id="report" style="position:fixed;top:-2200px;left:-1200px;width:800px;height:1600px"/>

@@ -44,6 +44,21 @@ function addWake(v,who,at,note,text){
   v.active.wakes=(v.active.wakes||[]).concat({at,by:who.id,byName:who.name,note:cleanNote})
   return v
 }
+// 补记一段已结束的睡眠：不得与已有睡眠（含进行中）重叠，避免后续统计重复。
+function backfill(v,who,start,end,now){
+  ensure(v)
+  check(who&&who.id&&who.role!=='viewer','当前为只读成员')
+  check(typeof start==='number'&&Number.isFinite(start)&&typeof end==='number'&&Number.isFinite(end),'请检查起止时间')
+  check(end>start,'醒来时间必须晚于入睡时间')
+  check(start>=now-62*DAY,'只能补记近 62 天内的睡眠')
+  check(end<=now+60000,'醒来时间不能晚于现在')
+  const spansNow=[...v.sessions.map(x=>[x.start,x.end]),...(v.active?[[v.active.start,Math.max(now,v.active.start)]]:[])]
+  check(!spansNow.some(([a,b])=>start<b&&end>a),'与已有睡眠时间重叠，请先修正或结束当前睡眠')
+  const item={id:'sl-'+Math.round(start).toString(36)+'-'+Math.random().toString(36).slice(2,6),start,end,by:who.id,byName:who.name,endedBy:who.id,endedByName:who.name,wakes:[],note:''}
+  v.sessions.unshift(item)
+  if(v.sessions.length>500)v.sessions.length=500
+  return item
+}
 // 修正时间：进行中的睡眠可改入睡时刻；已结束可改起止时刻。保留修改历史。
 function correct(v,who,cmd,now){
   ensure(v)
@@ -115,4 +130,4 @@ function trend(v,dates,now=Date.now()){
   return {rows,recordedDays:recorded.length,insufficient:recorded.length<3,
     avg:recorded.length?Math.round(recorded.reduce((a,r)=>a+r.total,0)/recorded.length):0}
 }
-module.exports={fresh,ensure,start,wake,addWake,correct,minutesOn,minutesBetween,elapsed,fmt,trend,DAY}
+module.exports={fresh,ensure,start,wake,addWake,backfill,correct,minutesOn,minutesBetween,elapsed,fmt,trend,DAY}

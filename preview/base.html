@@ -6,130 +6,62 @@
 <title>早安呀~ · 家庭照护演示</title>
 <style>
 /*style*/
-*{box-sizing:border-box}
 :root{--unit:min(.133333vw,.57px)}
-body{margin:0;background:#f3ebde;color:#48342a;font:16px/1.55 system-ui,'Microsoft YaHei',sans-serif}
-main{max-width:428px;min-height:100dvh;margin:auto;background:#fff9ef;box-shadow:0 0 70px #78521c15;padding-bottom:74px}
-button,input,textarea{color:inherit;font:inherit;border:0}
-button{cursor:pointer;background:none;padding:0}
-button:hover{filter:brightness(.965)}
-header,nav{display:flex;align-items:center;justify-content:center;font-weight:650}
-header{padding:18px 0 4px;font-size:18px}
-nav{position:fixed;bottom:0;background:#fffcf7;border-top:1px solid #f1e4d4;width:min(428px,100vw);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;padding:15px 0;color:#755648;font-size:16px}
-nav button.active{color:#a3411e}
-nav button.active:before{content:'';display:inline-block;border-radius:100%;width:7px;height:7px;margin:0 7px 3px 0;background:#e68c48}
-.hero,.note{cursor:pointer}
-.wrap .panel{margin:12px 0}
-.wrap .primary,.sheet .primary{padding:12px}
-.sheet{max-width:428px;margin:0 auto}
-.sheet textarea,.wrap textarea{min-height:110px}
-label{display:block;font-size:15px;margin-top:12px}
-label .box{display:block}
-input[type=checkbox]{accent-color:#b64a21;width:23px;height:23px}
-.agebox{border-radius:18px;background:#ffe8bd;padding:18px;margin:16px 0;font-weight:600}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:#EFE8DC;color:#372F29;font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid #445E50;outline-offset:2px}
+main{position:relative;max-width:428px;min-height:100dvh;margin:0 auto;background:#FCFAF5;overflow-x:hidden}
+main>#app{min-height:100dvh}
+nav.bar{position:fixed;left:50%;transform:translateX(-50%);width:min(428px,100vw);bottom:0;right:auto}
+#notice{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20;max-width:90vw;padding:8px 14px;border-radius:14px;background:#F7E8D3;color:#7A3518;font-size:13px}
+#notice[hidden]{display:none}
 #editor:empty{display:none}
-.sheet{align-self:flex-end}
-.shade{justify-content:center}
-.alert{margin:12px 18px;padding:12px 16px;border-radius:14px;background:#ffe6bd;color:#754024;font-size:14px}
-.alert[hidden],main:not(.ready) nav{display:none}
-.sample summary{cursor:pointer;font-weight:650;padding:12px 0;color:#95411f}
-.sample+section{margin-top:12px}
-.sample .wrap{padding-bottom:18px}
-.sample #ages:empty{display:none}
-.wrap .name-row{display:flex;align-items:center;gap:8px;white-space:nowrap}
-.profile-link{font-size:14px;color:#843715;background:#fff9ede8;border-radius:16px;padding:4px 10px;flex:none}
-.wrap .info{width:63%}
-.wrap .intro{font-size:15px}
-.wrap .profile-actions{display:flex;align-items:center;justify-content:space-between}
-fieldset{min-width:0}
-.wrap .switches input{appearance:none;position:relative;margin:0;width:46px;height:28px;background:#ddd5cb;border-radius:20px;cursor:pointer}
-.switches input:after{content:'';display:block;width:22px;height:22px;background:#fff;border-radius:50%;position:absolute;left:3px;top:3px}
-.switches input:checked{background:#b64a21}
-.switches input:checked:after{left:21px}
-.switches input:disabled{opacity:.65;cursor:default}
-:focus-visible{outline:3px solid #9b5825}
-.unit{background:#fffefd;border:1px solid #f0e2d4;border-radius:18px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
-.unit strong{font-size:1.08em;line-height:1.4}
-.unit p{font-size:.93em;margin:7px 0 0;white-space:pre-line;color:#725344}
-.unit.banner,.unit.player{background:linear-gradient(125deg,#ffebc7,#ffdda1);border:0}
-.unit.banner strong{font-size:1.28em}
-.unit.tabs,.unit.heading{background:transparent;padding:0;border:none}
-.unit.heading{margin-top:25px}
-.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
-.actions button,dialog button{background:#fbefde;border-radius:13px;color:#7b401f;font-size:14px;padding:9px 12px;font-weight:550}
-.actions .solid,dialog .solid{background:#ad4822;color:#fff}
-.unit.tabs .actions{margin-top:0}
-.banner+.tabs .actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.banner+.tabs .actions button{padding:10px 4px}
-.unit.heading{display:flex;justify-content:space-between;align-items:center}
-.unit.heading p,.unit.heading .actions{margin:0}
-.unit.tabs button{padding:8px 11px}
-.unit.tabs .actions:has(:nth-child(7):last-child){display:grid;grid-template-columns:repeat(7,1fr)}
-.unit.tabs .actions:has(:nth-child(7):last-child) button{padding:9px 0}
-.unit.card .actions button{padding:9px 10px}
-.unit.card p{line-height:1.68}
-.unit.banner{position:relative;overflow:hidden}
-.unit.banner:after{content:"";position:absolute;right:-16px;bottom:-24px;width:96px;height:96px;border-radius:50%;background:#fff9ef6e;box-shadow:0 0 0 12px #fff9ef40;pointer-events:none}
-.unit.banner p{max-width:85%}
-.wrap .plan-actions{margin:6px 0}
-.wrap .plan-actions button{flex:1;padding:10px 0}
-.large,.large .actions button{font-size:19px}
-.pop{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);padding:12px 16px;background:#523c30;color:#fff;border-radius:15px;z-index:8;width:max-content;max-width:80vw}
-dialog{max-width:min(92vw,410px);width:100%;max-height:84dvh;border:0;background:#fffaf2;color:#48342a;padding:22px;border-radius:24px}
-dialog::backdrop{background:#44281260}
-dialog h2{margin:0 0 14px;font-size:21px}
-dialog input,dialog select,dialog textarea{display:block;width:100%;padding:12px;background:white;border:1px solid #ead9c6;border-radius:12px;font:inherit;margin-top:6px}
-dialog footer{display:flex;justify-content:flex-end;gap:12px;margin-top:18px}
-dialog img,dialog video,.photo{width:100%;max-height:55vh;object-fit:contain;border-radius:14px}
-.photo{max-height:192px;object-fit:cover}
-#now-playing output,#now-playing input{width:100%;display:block;margin:12px 0;accent-color:#b64a21}
-nav{z-index:2}
-nav button{font-size:15px}
-.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#editor .shade{z-index:99}
+#editor .sheet-wrap{width:100%}
+.pop{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);padding:10px 16px;background:#372F29;color:#FCFAF5;border-radius:14px;z-index:120;font-size:14px;max-width:82vw}
+dialog{max-width:min(92vw,410px);width:100%;max-height:84dvh;border:0;background:#FCFAF5;color:#372F29;padding:22px;border-radius:26px}
+dialog::backdrop{background:#372f2970}
+dialog h2{margin:0 0 14px;font-size:21px;font-family:"Songti SC","STSong",serif}
+dialog label{display:block;font-size:14px;color:#76695D;margin-top:12px}
+dialog input,dialog select,dialog textarea{display:block;width:100%;padding:11px 12px;background:#fff;border:1px solid #EAE4D9;border-radius:14px;font:inherit;margin-top:6px;color:#372F29}
+dialog footer{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+dialog footer button{padding:10px 18px;border-radius:999px;background:#F7E8D3}
+dialog footer button.solid{background:#445E50;color:#FCFAF5}
+.samples{display:none}
+main:not(.ready) .samples{display:block}
+.sample{margin:14px 0;border-top:1px solid #EAE4D9;padding-top:10px}
+.sample summary{cursor:pointer;font-weight:600;padding:12px 0;color:#445E50}
+.sample .wrap{padding-bottom:24rpx}
+.sample .wrap{padding-bottom:24px}
+#editor img,dialog img,dialog video{max-width:100%;max-height:55vh;object-fit:contain;border-radius:14px}
+.player-progress input{width:100%;accent-color:#445E50}
 </style>
 <main>
-<header>早安呀~</header>
-<div id="notice" class="alert" role="status" hidden></div>
-<div id="app" class="wrap">
-  <div class="alert">静态样例 · 可展开下方页面查看。请用浏览器打开本地 HTML 文件进行操作。</div>
+<div id="notice" role="status" hidden></div>
+<div id="app" class="wrap"></div>
+<nav id="tabbar" class="bar" aria-label="主菜单"></nav>
+<section class="samples" style="padding:0 18px 30px;background:#FCFAF5">
   <!--sample-->
-</div>
-<nav aria-label="主菜单"><button data-act="eat">吃饭</button><button data-act="play">陪伴</button><button data-act="home">今天</button><button data-act="music">听听</button><button data-act="family">我家</button></nav>
+</section>
 </main>
 <div id="editor"></div>
 <script>
 ;(function(){
 const modules={},require=id=>modules[id]
-const notice=text=>{
-  const area=document.querySelector('#notice')
-  area.hidden=false
-  area.textContent=text
-}
+const notice=text=>{const a=document.querySelector('#notice');a.hidden=false;a.textContent=text}
 let temporary=false
 const memory=new Map()
-function fallback(){
-  temporary=true
-  notice('临时演示 · 本窗口无法保存本地资料，刷新后会恢复示例。')
-}
+function fallback(){temporary=true;notice('临时演示 · 本窗口无法保存本地资料，刷新后会恢复示例。')}
 const wx={
-  getStorageSync(key){
-    if(!temporary){
-      try{
-        const raw=localStorage.getItem(key)
-        if(!raw)return null
-        const data=JSON.parse(raw)
-        if(key==='morning.demo.v1'&&(!data?.family?.members?.some(m=>m.id===data.id)||!data.days))throw Error()
-        return data
-      }catch{fallback()}
-    }
-    return memory.has(key)?JSON.parse(memory.get(key)):null
-  },
-  setStorageSync(key,data){
-    const raw=JSON.stringify(data)
-    memory.set(key,raw)
-    if(!temporary)try{localStorage.setItem(key,raw)}catch{fallback()}
-  }
+ getStorageSync(key){
+  if(!temporary){try{const raw=localStorage.getItem(key);if(!raw)return null;const data=JSON.parse(raw);if(key==='morning.demo.v1'&&(!data?.family?.members?.some(m=>m.id===data.id)||!data.days))throw Error();return data}catch{fallback()}}
+  return memory.has(key)?JSON.parse(memory.get(key)):null
+ },
+ setStorageSync(key,data){const raw=JSON.stringify(data);memory.set(key,raw);if(!temporary)try{localStorage.setItem(key,raw)}catch{fallback()}},
+ removeStorageSync(key){memory.delete(key);if(!temporary)try{localStorage.removeItem(key)}catch{}}
 }
 /*code*/
 })()

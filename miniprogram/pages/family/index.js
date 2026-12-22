@@ -37,6 +37,9 @@ Page({
     if(await this.action('invite'))this.setData({invite:this.data.s.code})
   },
   copy(){if(this.data.invite)wx.setClipboardData({data:this.data.invite})},
+  openGroup(e){const g=String(e.currentTarget.dataset.group||'records');if(typeof wx.navigateTo==='function')wx.navigateTo({url:'/pages/growth/index?group='+g})},
+  openMembers(){if(typeof wx.navigateTo==='function')wx.navigateTo({url:'/pages/members/index'})},
+  async switchChild(e){const id=e.currentTarget.dataset.id;if(!id)return;if(await this.action('selectChild',{target:id}))wx.showToast({title:'已切换宝宝',icon:'none'})},
   onShareAppMessage(){
     const code=this.data.invite
     return code?{title:'邀请你加入早安呀家庭',path:'/pages/family/index?code='+code}:{title:'早安呀~ 家庭照护',path:'/pages/home/index'}

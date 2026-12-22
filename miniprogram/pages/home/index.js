@@ -21,8 +21,8 @@ function authFailure(e){
 Page({
   ...base,
   data:{...base.data,editor:null,value:'',whenDate:'',whenTime:'',editingId:'',editingAuthor:'',editingDay:'',draftId:'',
-    sheet:'',handoffTo:'',handoffNote:'',membersPick:[],syncItems:[],lastSync:'',playing:null,memory:null,memoriesOn:true,syncError:'',hasConflict:false,pendingSave:false,
-    sleepTickText:'',sleepFix:null,first:null,mediaBusy:false},
+    sheet:'',handoffTo:'',handoffNote:'',membersPick:[],syncItems:[],lastSync:'',playing:null,memory:null,memoriesOn:true,syncError:'',hasConflict:false,pendingSave:false,storageNote:'',legacyCount:0,legacyStored:false,legacyError:'',
+    sleepTickText:'',sleepFix:null,first:null,mediaBusy:false,sleepCompact:false,showAllRecords:false,sleepAdd:null,moreTime:''},
   onLoad(){this.io=ioFor(this)},
   async onShow(){
     this.isVisible=true
@@ -79,6 +79,64 @@ Page({
     this.setData({memoriesOn:on,memory:on?this.data.memory:null})
     if(on)await this.loadMemory(true)
   },
+  // 顶部宝宝名：多宝宝时可切换，否则进入宝宝档案。
+  async openBaby(){
+    const s=this.data.s
+    if(!s||s.status!=='ready')return
+    const kids=Array.isArray(s.children)?s.children:[]
+    if(kids.length<=1||typeof wx.showActionSheet!=='function'){this.profile();return}
+    wx.showActionSheet({itemList:kids.map(k=>k.name+' · 切换').concat(['宝宝档案']),success:async r=>{
+      if(r.tapIndex===kids.length){this.profile();return}
+      const target=kids[r.tapIndex]
+      if(!target)return
+      const ok=await this.action('selectChild',{target:target.id})
+      if(ok){this.syncSleepTimer();await this.loadMemory(true)}
+    },fail:()=>{}})
+  },
+  openCare(){
+    const c=this.data.care
+    if(!c)return
+    this.setData({sheet:'handoff',handoffTo:'',handoffNote:'',membersPick:c.canStart?this.data.s.members.filter(m=>m.id!==this.data.s.me&&m.role!=='viewer').map(m=>({...m,caption:m.role==='admin'?'管理员':'照护成员'})):[]})
+  },
+  openMore(){
+    if(this.data.s.role==='viewer')return
+    this.setData({sheet:'more',moreTime:clock(Date.now())})
+  },
+  moreTap(e){
+    const key=String(e.currentTarget.dataset.key||'')
+    if(!key)return
+    if(key.startsWith('type:')){const kind=key.slice(5);this.setData({sheet:''});this.start({currentTarget:{dataset:{kind}}})}
+    else if(key==='first'){this.setData({sheet:''});this.openFirst()}
+    else if(key==='sleepAdd'){this.openSleepAdd()}
+    else if(key==='settings'){this.setData({sheet:''});this.gotoSettings()}
+  },
+  gotoSettings(){
+    if(typeof wx.navigateTo==='function')wx.navigateTo({url:'/pages/growth/index?group=display',fail:()=>{if(wx.switchTab)wx.switchTab({url:'/pages/family/index'})}})
+  },
+  openSleepAdd(){
+    if(!this.data.s||this.data.s.role==='viewer')return
+    const now=Date.now(),start=now-30*60000
+    this.setData({sheet:'sleepAdd',sleepAdd:{startDate:day(start),startTime:clock(start),endDate:day(now),endTime:clock(now)}})
+  },
+  sleepAddField(e){const k=e.currentTarget.dataset.k;this.setData({['sleepAdd.'+k]:e.detail.value})},
+  async saveSleepAdd(){
+    const a=this.data.sleepAdd
+    if(!a||this.data.busy)return
+    const start=records.timeOf(a.startDate,a.startTime),end=records.timeOf(a.endDate,a.endTime)
+    if(!Number.isFinite(start)||!Number.isFinite(end)){toast('请选择起止日期和时间');return}
+    const v=sleepLib.ensure(this.rawSpace('sleep',sleepLib.fresh()))
+    try{
+      sleepLib.backfill(v,this.who(),start,end,Date.now())
+      const ok=await this.action('saveSpace',{key:'sleep',value:v})
+      if(ok){this.setData({sheet:'',sleepAdd:null});toast('已补记睡眠')}
+    }catch(e){toast(e.message||'无法补记睡眠')}
+  },
+  openSleepMenu(){if(!this.data.sleepActive)return;this.setData({sheet:'sleepMenu'})},
+  wakeFromMenu(){this.setData({sheet:''});this.addWake()},
+  fixFromMenu(){const id=this.data.sleepActive&&this.data.sleepActive.id;this.setData({sheet:''});if(id)this.openSleepFix({currentTarget:{dataset:{id}}})},
+  openTasks(){if(this.data.upcoming.length)this.setData({sheet:'tasks'})},
+  toggleTimeline(){this.setData({showAllRecords:!this.data.showAllRecords})},
+  closeAndTimeline(){this.setData({sheet:'',showAllRecords:true})},
   refreshPlayer(){const st=wechat.playerState();this.setData({playing:st&&st.active?{title:st.active.title,playing:!!st.playing}:null})},
   async togglePlaying(){wechat.playerAction('toggle');this.refreshPlayer()},
   async nextPlaying(){wechat.playerAction('next');this.refreshPlayer()},
@@ -98,8 +156,9 @@ Page({
   refreshSync(){
     const items=outbox.list()
     const s=this.data.s
-    const pendingSave=s&&s.me&&s.status==='ready'?ui.pendingPref(s.me):false
-    this.setData({syncItems:items,hasConflict:items.some(x=>x.status==='conflict'),lastSync:store.getSyncedAt()?clock(store.getSyncedAt()):'',pendingSave})
+    const cap=outbox.capability()
+    const info=s&&s.me&&s.status==='ready'?outbox.legacyInfo():{count:0,stored:false,error:''}
+    this.setData({syncItems:items,hasConflict:items.some(x=>x.status==='conflict'),lastSync:store.getSyncedAt()?clock(store.getSyncedAt()):'',pendingSave:!!(info.count||info.stored),storageNote:cap.message,legacyCount:info.count,legacyStored:info.stored,legacyError:info.error})
   },
   // 前台数据核对：仅在页面可见、空闲且没有编辑/弹层时每 20 秒静默核对一次；后台停止，回前台由 onShow 立即刷新。
   startReconcile(){this.stopReconcile();this.reconTimer=setInterval(()=>{if(this.isVisible!==false)this.reconcile()},20000)},
@@ -134,10 +193,27 @@ Page({
     const on=!!e.detail.value
     const s=this.data.s
     if(!s||s.status!=='ready')return
-    ui.setPending(s.me,on)
-    outbox.configure({uid:s.me,child:s.child,persist:on})
-    this.setData({pendingSave:on})
-    toast(on?'已开启本机暂存：同步成功后自动清理':'已关闭本机暂存：待同步仅留在内存，退出小程序可能丢失')
+    const cap=outbox.capability()
+    if(on){
+      // 运行环境不满足安全持久化要求：禁止新写入，不能把落盘失败显示为已保存。
+      ui.setPending(s.me,false)
+      this.setData({pendingSave:false})
+      toast(cap.message+'；当前设备不支持安全的本机暂存，仅本次打开期间保留，未保存到本机')
+      this.refreshSync()
+      return
+    }
+    const info=outbox.legacyInfo()
+    if(info.count||info.stored){
+      const ok=await new Promise(resolve=>wx.showModal({title:'清理本机旧暂存副本？',content:'关闭将清理当前成员与宝宝在本机的旧版暂存副本'+(info.count?'（'+info.count+' 条）':'')+'；当前内存里的未同步记录会保留，但退出小程序后仍可能丢失。',confirmText:'清理并关闭',cancelText:'先保留',success:r=>resolve(!!r.confirm),fail:()=>resolve(false)}))
+      if(!ok){this.setData({pendingSave:true});return}
+      outbox.clearLegacyScope()
+      ui.setPending(s.me,false)
+      this.setData({pendingSave:false})
+      toast('已清理本机旧副本；当前内存未同步记录仍保留，退出可能丢失')
+    }else{
+      ui.setPending(s.me,false)
+      toast(cap.message)
+    }
     this.refreshSync()
   },
   judge(message){
@@ -246,7 +322,7 @@ Page({
     const a=this.data.sleepActive
     if(!a){
       this.stopTick();this.tickId=''
-      if(this.data.sleepTickText)this.setData({sleepTickText:''})
+      if(this.data.sleepTickText||this.data.sleepCompact)this.setData({sleepTickText:'',sleepCompact:false})
       return
     }
     if(this.timer&&this.tickId===a.id){this.syncTick();return}
@@ -260,7 +336,8 @@ Page({
     const a=this.data.sleepActive
     if(!a)return
     const mins=Math.floor(Math.max(0,Date.now()-a.start)/60000)
-    if(this.data.sleepTickText!==sleepLib.fmt(mins))this.setData({sleepTickText:sleepLib.fmt(mins)})
+    const compact=mins>=300
+    if(this.data.sleepTickText!==sleepLib.fmt(mins)||!!this.data.sleepCompact!==compact)this.setData({sleepTickText:sleepLib.fmt(mins),sleepCompact:compact})
   },
   async toggleSleep(){
     if(this.data.busy||this.data.s.role==='viewer')return
@@ -369,7 +446,7 @@ Page({
     this.setData({handoffTo:this.data.handoffTo===id?'':id})
   },
   note(e){this.setData({handoffNote:e.detail.value})},
-  closeSheet(){if(!this.data.busy&&!this.data.mediaBusy)this.setData({sheet:'',handoffTo:'',handoffNote:'',sleepFix:null,first:null})},
+  closeSheet(){if(!this.data.busy&&!this.data.mediaBusy)this.setData({sheet:'',handoffTo:'',handoffNote:'',sleepFix:null,first:null,sleepAdd:null})},
   async startHandoff(){
     if(this.data.busy||!this.data.care||!this.data.care.canStart)return
     const id='ho-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6)

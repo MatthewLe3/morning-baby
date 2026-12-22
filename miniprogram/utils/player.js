@@ -40,7 +40,7 @@ function createPlayer(driver){
      move.catch(()=>driver.toast('下一首无法播放'))
    }
  })
- return {status,reset,pause,next,choose,
+ return {status,reset,pause,next,choose,queue:()=>queue.slice(),
    attach(fn){notify=fn;signal()},
    async play(items,index,key,restore=false){
      const last=driver.recall('resume-'+key)

@@ -193,7 +193,7 @@ function playRecordId(date,id){
   return ('pl-'+date.replace(/-/g,'')+'-'+code).slice(0,60)
 }
 function play(h){
- const {q,s,io,row,button:b,tabs,read,save,toggle,uid,write}=h
+ const {q,s,io,row,button:b,tabs,read,save,toggle,uid,write,block}=h
  const c=Object.assign(fresh(),read('care',fresh()))
  c.off=Array.isArray(c.off)?c.off:[]
  c.stash=Array.isArray(c.stash)?c.stash:[]
@@ -202,7 +202,19 @@ function play(h){
  if(!c.done)c.done=[]
  const edit=(label,fn,on)=>write&&b(label,fn,on)
  const commit=async()=>save('care',c)
- const tab=tabs('tab',['今日安排','亲子活动','绘本','玩具','成长树','本周'])
+ // 顶部五个入口：今天 / 活动 / 绘本 / 玩具 / 更多（更多内含成长树、本周）
+ const topNow=()=>[4,5].includes(q.tab)?4:(q.tab||0)
+ const top=topNow()
+ if(q.tab===undefined)q.tab=0
+ row('','',['今天','活动','绘本','玩具','更多'].map((label,i)=>b(label,()=>{
+   q.detail='';q.page=0;q.search='';q.rotation=false
+   if(i===4){if(![4,5].includes(q.tab))q.tab=4}
+   else q.tab=i
+ },top===i)),'tabs')
+ if(top===4){
+   row('','',['成长树','本周'].map((label,i)=>b(label,()=>{q.tab=4+i;q.page=0;q.search=''},Math.min(1,Math.max(0,(q.tab||4)-4))===i)),'tabs sub')
+ }
+ const tab=q.tab||0
  const labels={game:'活动',book:'绘本',toy:'玩具'}
  const flip=(key,id)=>async()=>{c[key]=toggle(c[key],id);await commit()}
  function requirementsHint(list){return list.map(k=>k+'：'+(stateOf(c,k)==='try'?'尝试中':'尚未观察')).join('、')}
@@ -253,44 +265,73 @@ function play(h){
    const minutes=[5,10,20].includes(q.minutes)?q.minutes:(c.minutes||10)
    if(q.minutes===undefined)q.minutes=minutes
    const off=Array.isArray(q.off)?q.off:(c.off||[])
-   let shown=briefPlays({...c,off},h.age,s.date,minutes,3+q.briefRotate)
+   let shown=briefPlays({...c,off},h.age,s.date,minutes,3+(q.briefRotate||0))
    if(q.briefRotate)shown=shown.slice(q.briefRotate)
-   row(h.s.name+'回家陪我玩','选择 5 / 10 / 20 分钟，结合已掌握能力、家中已有玩具和近期兴趣，给出能在所选时间内完成的简短玩法。任何家人都能查看和换一组；推荐只作参考，不打分、不诊断。',[
-     ...[5,10,20].map(m=>b(m+' 分钟',async()=>{
-       q.minutes=m;q.briefRotate=0
-       if(write){c.minutes=m;await commit()}
-     },minutes===m)),
-     b('换一组',async()=>{
-       if(!write){q.briefRotate=(q.briefRotate||0)+3;return}
-       const k='brief-'+s.date+'-'+minutes;c.swaps[k]=(c.swaps[k]||0)+3;await commit()
-     })
-   ])
-   if(!shown.length)row('这个时长暂时没有合适的玩法','可以换到 10 或 20 分钟，或先记录宝宝已掌握的能力。已收起的玩具不会推荐，未确认前置能力的玩法也不会出现。')
-   for(const p of shown){
-     row(p.title+' · 约 '+p.minutes+' 分钟',p.reason+'\n'+p.text.slice(0,110)+(p.text.length>110?'…':''),[
-       !write?null:edit('完成打卡',async()=>{
-         if(c.done.some(d=>d.id===p.id&&d.date===s.date))return
-         c.done.unshift({id:p.id,type:p.type||'game',title:p.title,date:s.date,by:s.name})
-         await commit()
-         await h.addRecord('play','一起玩了「'+p.title+'」',{id:playRecordId(s.date,p.id),at:Date.now(),label:'活动记录'})
-       })
-     ])
-   }
    const tp=themePlan({...c,off},h.age,s.date,(h.s.space&&h.s.space.music&&h.s.space.music.items)||[])
-   row('今日主题 · '+tp.theme,tp.reason+'；结合月龄与兴趣轮换，不做能力评分或诊断。'+(tp.extra?'\n'+tp.extra:''),
-     ['game','book','toy','audio','outdoor'].map(k=>b((CATS[k]||k)+(off.includes(k)?'（已关）':''),async()=>{
-       if(write){c.off=toggle(c.off,k);q.off=null;await commit()}
-       else{q.off=toggle(off,k)}
-     },!off.includes(k))))
-   for(const item of tp.items)row(item.title,item.body+'\n推荐理由：'+item.reason)
-   if(tp.skipped.length)row('已关闭或跳过的类别','已关闭：'+tp.skipped.join('、')+'。其余类别照常生成计划，不影响其他模块。')
-   row('每日设置',['每天计划数：'+c.count,'优先书架：'+(c.lang==='zh'?'中文':'英文'),'已收起 '+(c.hidden.filter(id=>String(id).startsWith('toy')).length)+' 个玩具；收起后不再推荐'].join(' · '),[
-     edit('修改每日设置',async()=>{
-       const d=await io.ask('陪伴偏好',[['n','每天计划数',String(c.count),['1','2','3','4','5']],['lang','优先书架',c.lang==='zh'?'中文':'英文',['中文','英文']]])
-       if(d){c.count=+d.n;c.lang=d.lang==='中文'?'zh':'en';await commit()}
-     })
-   ])
-   return
+   const featured=shown[0]||null
+   const openPlay=featured&&q.playOpen===featured.id
+   block('sectionhead',{title:h.s.name+'回家陪我玩',body:'按当前能力与所选时长，每天一个先能玩起来的小活动。',actions:[edit('每日设置',async()=>{
+     const d=await io.ask('陪伴偏好',[['n','每天计划数',String(c.count),['1','2','3','4','5']],['lang','优先书架',c.lang==='zh'?'中文':'英文',['中文','英文']]])
+     if(d){c.count=+d.n;c.lang=d.lang==='中文'?'zh':'en';await commit()}
+   })]})
+   if(featured){
+     block('theme',{badge:'今日主题 / '+tp.theme,title:featured.title,body:featured.reason,art:'/assets/za005-bird.svg',
+       steps:openPlay?featured.text+'\n约 '+featured.minutes+' 分钟可完成；宝宝移开目光或转头就休息。':'',
+       open:openPlay,
+       actions:[
+         b(openPlay?'收起玩法':'看看玩法',()=>{q.playOpen=openPlay?'':featured.id},openPlay),
+         b('换一组',async()=>{
+           q.playOpen=''
+           if(!write){q.briefRotate=(q.briefRotate||0)+3;return}
+           const k='brief-'+s.date+'-'+minutes;c.swaps[k]=(c.swaps[k]||0)+3;await commit()
+         }),
+         openPlay&&write?b('完成打卡',async()=>{
+           if(c.done.some(d=>d.id===featured.id&&d.date===s.date))return
+           c.done.unshift({id:featured.id,type:featured.type||'game',title:featured.title,date:s.date,by:s.name})
+           await commit()
+           await h.addRecord('play','一起玩了「'+featured.title+'」',{id:playRecordId(s.date,featured.id),at:Date.now(),label:'活动记录'})
+         }):null
+       ].filter(Boolean)})
+   }else{
+     block('empty',{title:'这个时长暂时没有合适的玩法',body:'可以换到 10 或 20 分钟，或先记录宝宝已掌握的能力。已收起的玩具不会推荐，未确认前置能力的玩法也不会出现。'})
+   }
+   block('duration',{title:'今天有多久？',actions:[5,10,20].map(m=>b(m+' 分钟',async()=>{
+     q.minutes=m;q.briefRotate=0;q.playOpen=''
+     if(write){c.minutes=m;await commit()}
+   },minutes===m))})
+   if(shown.length>1){
+     block('sectionhead',{title:'还可以这样玩',body:'点一下看看步骤，或直接完成打卡。'})
+     for(const p of shown.slice(1)){
+       const done=c.done.some(d=>d.id===p.id&&d.date===s.date)
+       const open=q.detail===p.id
+       row(p.title+' · 约 '+p.minutes+' 分钟',p.reason+(open?'\n'+p.text:''),[
+         b(open?'收起':'看看步骤',()=>{q.detail=open?'':p.id}),
+         !write?null:edit(done?'撤销今日':'完成打卡',async()=>{
+           if(done){
+             c.done=c.done.filter(d=>d.id!==p.id||d.date!==s.date);await commit()
+             await h.undoRecord(playRecordId(s.date,p.id),s.date)
+           }else{
+             if(c.done.some(d=>d.id===p.id&&d.date===s.date))return
+             c.done.unshift({id:p.id,type:p.type||'game',title:p.title,date:s.date,by:s.name})
+             await commit()
+             await h.addRecord('play','一起玩了「'+p.title+'」',{id:playRecordId(s.date,p.id),at:Date.now(),label:'活动记录'})
+           }
+         },done)
+       ].filter(Boolean))
+     }
+   }
+   block('sectionhead',{title:'顺着主题玩',body:'书、声音、玩具和户外活动按主题与当前能力筛选。'})
+   const icons={book:'book',audio:'music',toy:'toy',outdoor:'nature',game:'game'}
+   for(const item of tp.items){
+     const act=item.type==='book'?()=>{q.tab=2}:item.type==='game'?()=>{q.tab=1}:item.type==='toy'?()=>{q.tab=3}:item.type==='audio'?()=>{if(typeof wx!=='undefined'&&wx.switchTab)wx.switchTab({url:'/pages/music/index'})}:null
+     block('theme-item',{kind:item.type,icon:icons[item.type]||'play',title:item.title,body:item.body,reason:item.reason,
+       actions:act?[b(item.type==='audio'?'去听听':'去看看',act)]:[]})
+   }
+   if(tp.skipped.length)row('已关闭或跳过的类别','已关闭：'+tp.skipped.join('、')+'。其余类别照常生成计划，不影响其他模块。',[],'note')
+   row('主题类别','点一下打开或关闭对应类别；关闭只跳过该类，其余照常生成。',['game','book','toy','audio','outdoor'].map(k=>b((CATS[k]||k)+(off.includes(k)?'（已关）':''),async()=>{
+     if(write){c.off=toggle(c.off,k);q.off=null;await commit()}
+     else{q.off=toggle(off,k)}
+   },!off.includes(k))),'toolbar')
  }
  if(tab===4){
    const firsts=h.read('firsts',[])
