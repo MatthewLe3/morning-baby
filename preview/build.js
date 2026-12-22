@@ -5,7 +5,7 @@ const read=file=>fs.readFileSync(path.join(root,file),'utf8')
 const assets=Object.fromEntries(fs.readdirSync(path.join(root,'assets'),{withFileTypes:true}).filter(d=>d.isFile()).map(d=>[d.name.split('.')[0],'data:image/svg+xml;base64,'+Buffer.from(read('assets/'+d.name)).toString('base64')]))
 const styles=['app.wxss','pages/home/index.wxss'].map(read).join('\n')
   .replace(/(\d+)rpx/g,(_,n)=>'calc(var(--unit) * '+n+')').replace('.symbol image','.symbol img')
-const modules=['age','model','space','store','food','books','toys','kitchen','play','growth','melody','music','player','backup','hub','views'].map(name=>
+const modules=['age','model','space','records','care','sleep','stats','config','ui','outbox','sync','fullbackup','calendar','wishes','trends','memories','food','books','toys','kitchen','play','growth','melody','music','player','backup','hub','views','tabbar'].map(name=>
   "modules['./"+name+"']=(()=>{const module={};\n"+read((name==='views'?'../preview/':'utils/')+name+'.js')+"\nreturn module.exports})();").join('\n')
 const model=require('../miniprogram/utils/model')
 const {ages}=require('../miniprogram/utils/age')

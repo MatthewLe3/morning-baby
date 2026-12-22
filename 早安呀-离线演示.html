@@ -694,286 +694,1275 @@ function change(f,id,cmd,date){
 module.exports={child,namespace,snapshot,change,applyProfile}
 
 return module.exports})();
-modules['./store']=(()=>{const module={};
-const model=require('./model')
-const space=require('./space')
-const care=require('./care')
-const recordsLib=require('./records')
-const {day:today}=model
-const KEY='morning.demo.v1'
-// 真实 AppID 使用云端家庭；游客 AppID 或 Node/浏览器环境使用本机演示。
-// 云端异常时只提示错误，绝不回退到演示数据。
-const CLOUD_ENV='morning-baby-d2gxs9pun5e0db88b'
-function cloudEnabled(){
-  if(!CLOUD_ENV||typeof wx==='undefined')return false
-  try{
-    const info=typeof wx.getAccountInfoSync==='function'?wx.getAccountInfoSync():null
-    const appid=info&&info.miniProgram&&info.miniProgram.appId
-    return !!appid&&appid!=='touristappid'
-  }catch(e){return false}
+modules['./records']=(()=>{const module={};
+const {check,clean,types,day}=require('./model')
+// 记录长度与补记窗口：单日 300 条、单条 140 字、只允许补记近 62 天且不能晚于现在。
+const LIMIT=300, WINDOW=10*60000, BACKFILL=62*86400000, AHEAD=60000
+const ID=/^[a-z0-9-]{8,60}$/
+const typeLabel=kind=>(types.find(t=>t.id===kind)||{label:kind}).label
+function timeOf(date,clockText){
+  if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return NaN
+  const c=typeof clockText==='string'&&/^\d{2}:\d{2}$/.test(clockText)?clockText:'12:00'
+  return Date.parse(date+'T'+c+':00+08:00')
 }
-const ENV=cloudEnabled()?CLOUD_ENV:''
-let state={status:'loading'}
-const demo=!ENV
-let initialized=false
-const DATE=/^\d{4}-\d{2}-\d{2}$/
-function init(){
-  if(demo||initialized||typeof wx==='undefined'||!wx.cloud)return
-  wx.cloud.init({env:ENV,traceUser:false})
-  initialized=true
+function atOf(at,now,baby){
+  const t=at===undefined||at===null?now:at
+  check(typeof t==='number'&&Number.isFinite(t),'请检查发生时间')
+  check(t<=now+AHEAD,'发生时间不能晚于现在')
+  check(t>=now-BACKFILL,'只能补记近 62 天内的记录')
+  if(baby&&baby.birthday)check(day(t)>=baby.birthday,'发生日期不能早于出生日期')
+  return Math.round(t)
 }
-function seed(now){
-  const family=model.create('a','妈妈')
-  family.members.push({id:'b',name:'爸爸',role:'carer'},{id:'c',name:'奶奶',role:'viewer'})
-  family.baby={name:'小宝',birthday:today(now-402*86400000),earlyDays:42,note:'小宝最近喜欢翻绘本，今天可以一起读一读。'}
-  const date=today(now)
-  const start=Date.parse(date+'T00:00:00+08:00')
-  const days={[date]:[]}
-  ;[['milk','160'],['play','一起读了两遍小熊绘本']].forEach(([kind,value],i)=>{
-    model.update(family,days[date],i?'b':'a',{op:'add',id:'sample-00'+i,kind,value},Math.max(start,now-(2-i)*3600000))
+function valueOf(kind,raw){
+  let value=clean(raw,140)
+  if(kind==='milk'){
+    check(/^[1-9]\d{0,3}( ml)?$/.test(value),'请填写正整数奶量')
+    value=value.replace(/ ml$/,'')+' ml'
+  }
+  return value
+}
+function norm(v){return String(v||'').toLowerCase().replace(/ ml$/,'').replace(/[\s，。,.、·:：;；!！?？"'“”‘’]/g,'')}
+function similarValue(a,b){
+  const x=norm(a),y=norm(b)
+  if(!x||!y)return false
+  if(x===y||x.includes(y)||y.includes(x))return true
+  const n=Math.min(x.length,y.length,8)
+  let k=0
+  while(k<n&&x[k]===y[k])k++
+  return k>=4
+}
+const samePlan=(a,b)=>!!(a&&b&&a.plan&&b.plan&&a.plan.key&&a.plan.key===b.plan.key)
+// 仅作提醒与历史标记：同一计划餐次或短时间内相近记录需要家人判定，不吞掉真正的第二顿，也不自动合并已有记录。
+function near(a,b){
+  if(!(a&&b&&a.kind===b.kind&&a.id!==b.id&&!a.hidden&&!b.hidden))return false
+  if(samePlan(a,b))return true
+  if(Math.abs((a.time||0)-(b.time||0))>WINDOW)return false
+  // 奶量在短时间内多次记录（数量可能不同）也要先提醒，由家人判断同一次并选正确值或另一次。
+  if(a.kind==='milk')return true
+  return similarValue(a.value,b.value)
+}
+function findNear(list,draft){
+  let best=null,gap=Infinity
+  for(const r of list){
+    if(!near(r,draft))continue
+    const d=samePlan(r,draft)?0:Math.abs((r.time||0)-(draft.time||0))
+    if(d<gap){gap=d;best=r}
+  }
+  return best
+}
+function suspects(records){
+  const sorted=records.filter(r=>!r.hidden).slice().sort((a,b)=>(a.time||0)-(b.time||0))
+  const marked=new Set()
+  for(let i=0;i<sorted.length;i++){
+    for(let j=0;j<i;j++){
+      if(near(sorted[i],sorted[j])){marked.add(sorted[i].id);break}
+    }
+  }
+  return marked
+}
+function planOf(plan){
+  if(plan===undefined||plan===null)return undefined
+  check(typeof plan==='object'&&!Array.isArray(plan),'无效资料')
+  const out={}
+  if(typeof plan.key==='string'&&plan.key)out.key=plan.key.slice(0,80)
+  if(typeof plan.title==='string'&&plan.title)out.title=plan.title.slice(0,80)
+  if(typeof plan.recipeId==='string'&&plan.recipeId)out.recipeId=plan.recipeId.slice(0,40)
+  if(typeof plan.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(plan.date))out.date=plan.date
+  if(Number.isInteger(plan.slot)&&plan.slot>=0&&plan.slot<=4)out.slot=plan.slot
+  return Object.keys(out).length?out:undefined
+}
+const SIMILAR_CODE='RECORD_SIMILAR'
+function add(f,baby,list,uid,who,cmd,now,at){
+  check(who&&(who.role==='admin'||who.role==='carer'),'当前为只读成员')
+  check(typeof cmd.id==='string'&&ID.test(cmd.id),'请重试')
+  const prior=list.find(r=>r.id===cmd.id&&r.author===uid)
+  if(prior)return {record:prior,duplicate:true,idempotent:true,matched:false,group:prior.group||prior.id}
+  check(types.some(t=>t.id===cmd.kind)&&f.enabled.includes(cmd.kind),'这类记录已关闭')
+  const value=valueOf(cmd.kind,cmd.value)
+  const draft={id:cmd.id,kind:cmd.kind,value,time:at}
+  const plan=planOf(cmd.plan)
+  if(plan)draft.plan=plan
+  const decision=cmd.duplicate==='same'||cmd.duplicate==='separate'?cmd.duplicate:''
+  let match=null
+  if(decision==='same'){
+    check(typeof cmd.matchId==='string'&&cmd.matchId,'请重新记录后确认匹配项')
+    match=list.find(r=>r.id===cmd.matchId&&!r.hidden)
+    check(match&&match.kind===draft.kind&&near(match,draft),'匹配记录已变化，请重新记录')
+  }else{
+    match=findNear(list,draft)
+  }
+  if(match&&!decision){
+    // 不抛普通异常：由云函数返回明确结果码与匹配标识，客户端在这条结果上请家人判定。
+    return {similar:{code:SIMILAR_CODE,matchId:match.id,matchValue:match.value,kind:match.kind,plan:!!samePlan(match,draft),message:'发现相似记录，请选择补充同一次或另一次'}}
+  }
+  check(list.length<LIMIT,'当天记录已满')
+  const record={id:cmd.id,author:uid,by:who.name,kind:cmd.kind,value,time:at,created:now}
+  if(plan)record.plan=plan
+  if(match&&decision==='same'){
+    const group=match.group||match.id
+    match.group=group;record.group=group
+    record.dup='same';record.matchId=match.id;record.keep=cmd.keep==='match'?'match':'new'
+    list.unshift(record)
+    // 同一次只保留一个代表值；数量不同由家人选择以哪次为准，两条原始记录与操作者都保留。
+    for(const r of list)if(r&&(r.id===group||r.group===group))r.rep=cmd.keep==='match'?r.id===match.id:r.id===record.id
+    return {record,duplicate:false,matched:true,merged:true,idempotent:false,group}
+  }
+  if(match&&decision==='separate')record.dup='separate'
+  list.unshift(record)
+  return {record,duplicate:false,matched:!!match,idempotent:false,group:record.group||record.id}
+}
+// source 是记录当前所在日期的列表；moved 为 true 时调用方需把 record 放入新日期桶。
+function edit(f,baby,source,cmd,uid,who,now,newDate){
+  check(who&&who.role!=='viewer','当前为只读成员')
+  check(typeof cmd.id==='string','请重试')
+  const index=source.findIndex(r=>r.id===cmd.id&&!r.hidden)
+  check(index>=0,'记录不存在或已撤回')
+  const r=source[index]
+  check(who.role==='admin'||r.author===uid,'只能修改自己的记录')
+  const value=cmd.value===undefined?r.value:valueOf(r.kind,cmd.value)
+  const nextTime=cmd.at===undefined?r.time:atOf(cmd.at,now,baby)
+  const oldDate=day(r.time)
+  if(value===r.value&&nextTime===r.time)return {record:r,moved:false,unchanged:true,from:oldDate,to:oldDate}
+  const entry={by:uid,byName:who.name,at:now,from:{value:r.value,time:r.time},to:{value,time:nextTime}}
+  r.edits=(Array.isArray(r.edits)?r.edits:[]).concat(entry).slice(-20)
+  r.value=value;r.time=nextTime;r.edited=now;r.editedBy=who.name
+  const moved=oldDate!==newDate
+  if(moved)source.splice(index,1)
+  return {record:r,moved,unchanged:false,from:oldDate,to:newDate}
+}
+function undo(f,source,uid,who,cmd,now){
+  check(typeof cmd.id==='string','请重试')
+  const admin=who&&who.role==='admin'
+  const r=source.find(x=>x.id===cmd.id&&(cmd.author?x.author===cmd.author:admin))
+  check(r&&(admin||r.author===uid),'只能撤回自己的记录')
+  check(!r.hidden,'记录已撤回')
+  r.hidden=true;r.hiddenBy=uid;r.hiddenAt=now
+  return {record:r}
+}
+module.exports={LIMIT,WINDOW,BACKFILL,ID,SIMILAR_CODE,timeOf,atOf,valueOf,similarValue,near,findNear,samePlan,suspects,planOf,add,edit,undo,typeLabel}
+
+return module.exports})();
+modules['./care']=(()=>{const module={};
+const {check,clean,clock,day}=require('./model')
+// 每个宝宝各自记录「当前照护人 / 接手时间 / 待确认交接」。交接需指定成员确认，也只接受成员 ID。
+function ensure(f,starter,now){
+  if(!f.care||typeof f.care!=='object'||Array.isArray(f.care))f.care={}
+  const children=Array.isArray(f.children)?f.children:[]
+  for(const c of children){
+    const s=f.care[c.id]
+    if(!s||typeof s!=='object'){
+      f.care[c.id]={caregiver:starter||'',since:starter?(now||Date.now()):0,pending:null}
+    }else{
+      if(typeof s.caregiver!=='string')s.caregiver=''
+      if(!Number.isFinite(s.since))s.since=0
+      if(s.pending&&typeof s.pending!=='object')s.pending=null
+      if(!Array.isArray(s.history))s.history=[]
+    }
+  }
+  return f.care
+}
+function when(time,now){
+  if(!time)return ''
+  const d=day(time),t=day(now)
+  if(d===t)return '今天 '+clock(time)
+  const diff=Math.round((Date.parse(t+'T00:00:00Z')-Date.parse(d+'T00:00:00Z'))/86400000)
+  return (diff===1?'昨天':d.slice(5).replace('-','月')+'日')+' '+clock(time)
+}
+function view(f,childId,uid,now,records,tasks){
+  const states=ensure(f)
+  const st=states[childId]||{caregiver:'',since:0,pending:null}
+  const who=f.members.find(m=>m.id===uid)
+  const write=!!who&&who.role!=='viewer'
+  const admin=!!who&&who.role==='admin'
+  const find=id=>f.members.find(m=>m.id===id)
+  const cg=st.caregiver?find(st.caregiver):null
+  let p=st.pending&&find(st.pending.from)&&(!st.pending.to||find(st.pending.to))?st.pending:null
+  const pending=p?{
+    id:p.id||'',from:{id:p.from,name:find(p.from).name},fromId:p.from,
+    to:p.to?{id:p.to,name:find(p.to).name}:null,toId:p.to||'',
+    at:p.at,atText:when(p.at,now),note:p.note||'',
+    canAccept:write&&(p.to?p.to===uid:p.from!==uid),
+    canCancel:admin||p.from===uid
+  }:null
+  const since=st.since||0
+  let slip=null
+  if(Array.isArray(records)){
+    const after=r=>r&&!r.hidden&&(r.time||0)>=since&&(r.time||0)<=now
+    const pick=(kinds,n)=>records.filter(r=>after(r)&&kinds.includes(r.kind))
+      .sort((a,b)=>(b.time||0)-(a.time||0)).slice(0,n)
+      .map(r=>({time:clock(r.time),day:day(r.time),kind:r.kind,by:r.by||'',value:r.value||''}))
+    slip={
+      sinceText:since?when(since,now):'',
+      food:pick(['milk','meal'],8),sleep:pick(['sleep'],6),messages:pick(['message'],6),
+      undone:(Array.isArray(tasks)?tasks:[]).filter(t=>t&&!t.done)
+        .sort((a,b)=>String(a.date+a.clock).localeCompare(String(b.date+b.clock))).slice(0,8)
+        .map(t=>({title:t.title,date:t.date||'',clock:t.clock||'',owner:t.owner||''}))
+    }
+  }
+  return {
+    caregiver:cg?{id:cg.id,name:cg.name,role:cg.role}:null,
+    since,sinceText:since?when(since,now):'',
+    pending,
+    canClaim:write&&!st.caregiver&&!pending,
+    canStart:write&&!!st.caregiver&&st.caregiver===uid&&!pending,
+    canHandoff:write,
+    slip
+  }
+}
+function apply(f,uid,cmd,now,who){
+  const states=ensure(f)
+  const childId=cmd.child||(Array.isArray(f.children)&&f.children[0]&&f.children[0].id)
+  const st=states[childId]
+  check(st,'请先刷新当前宝宝')
+  who=who||f.members.find(m=>m.id===uid)
+  check(who,'还没有家庭访问权限')
+  check(cmd.version===f.version,'家庭资料已变化，请刷新后再试')
+  const action=cmd.action
+  if(action==='start'){
+    check(who.role!=='viewer','当前为只读成员')
+    check(!st.pending,'已有一条待确认的交接，请先完成或取消')
+    check(!st.caregiver||st.caregiver===uid,'只有当前照护人可发起交接')
+    check(typeof cmd.id==='string'&&/^[a-z0-9-]{8,60}$/.test(cmd.id),'请重试')
+    let to=''
+    if(cmd.to){
+      const target=f.members.find(m=>m.id===cmd.to)
+      check(target&&target.role!=='viewer','请选择可接手的家人')
+      check(target.id!==uid,'请选择另一位家人')
+      to=target.id
+    }
+    st.pending={id:cmd.id,from:uid,to,at:now,note:clean(cmd.note,80,true)}
+  }else if(action==='cancel'){
+    check(st.pending,'没有待确认的交接')
+    check(who.role==='admin'||st.pending.from===uid,'仅发起人或管理员可取消交接')
+    st.pending=null
+  }else if(action==='accept'){
+    check(who.role!=='viewer','当前为只读成员')
+    const p=st.pending
+    check(p,'没有待确认的交接')
+    if(p.to)check(p.to===uid,'请由被指定的家人确认')
+    else check(p.from!==uid,'请由其他家人接手')
+    const from=p.from
+    st.caregiver=uid;st.since=now;st.pending=null
+    st.history=[{from,to:uid,at:p.at,accepted:now,note:p.note||''},...(st.history||[])].slice(0,10)
+  }else if(action==='claim'){
+    check(who.role!=='viewer','当前为只读成员')
+    check(!st.caregiver&&!st.pending,'当前已有照护人或待确认交接')
+    st.caregiver=uid;st.since=now
+    st.history=[{from:'',to:uid,at:now,accepted:now,note:''},...(st.history||[])].slice(0,10)
+  }else check(false,'未知操作')
+  f.version++
+  return st
+}
+// 成员被移出或降为只读时清理相关照护状态，避免交接悬空。
+function remove(f,targetId){
+  const states=ensure(f)
+  for(const id of Object.keys(states)){
+    const st=states[id]
+    if(!st)continue
+    if(st.caregiver===targetId){st.caregiver='';st.since=0}
+    if(st.pending&&(st.pending.from===targetId||st.pending.to===targetId))st.pending=null
+  }
+}
+module.exports={ensure,view,apply,remove,when}
+
+return module.exports})();
+modules['./sleep']=(()=>{const module={};
+const {check,day,clock}=require('./model')
+// 睡眠按「起止时刻」保存：同一宝宝同一时刻只有一段进行中的睡眠；跨天按北京时间自然日拆分统计。
+const DAY=86400000
+const TZ=8*3600000
+function fresh(){return {active:null,sessions:[]}}
+function ensure(v){
+  if(!v||typeof v!=='object'||Array.isArray(v))return fresh()
+  if(!v.active||typeof v.active!=='object')v.active=null
+  if(!Array.isArray(v.sessions))v.sessions=[]
+  if(v.active&&!Array.isArray(v.active.wakes))v.active.wakes=[]
+  return v
+}
+function nowId(now){return 'sl-'+now.toString(36)+'-'+Math.random().toString(36).slice(2,6)}
+function start(v,who,at){
+  ensure(v)
+  check(who&&who.id&&who.role!=='viewer','当前为只读成员')
+  check(!v.active,'已有一段进行中的睡眠，请先醒来或修正时间')
+  check(typeof at==='number'&&Number.isFinite(at),'请检查入睡时间')
+  check(at<=Date.now()+60000,'入睡时间不能晚于现在')
+  check(at>=Date.now()-62*DAY,'只能补记近 62 天内的睡眠')
+  v.active={id:nowId(at),start:at,by:who.id,byName:who.name,wakes:[]}
+  return v
+}
+function wake(v,who,at){
+  ensure(v)
+  check(who&&who.id&&who.role!=='viewer','当前为只读成员')
+  check(v.active,'当前没有进行中的睡眠')
+  check(typeof at==='number'&&Number.isFinite(at),'请检查醒来时间')
+  check(at>=v.active.start,'醒来时间不能早于入睡时间')
+  check(at<=Date.now()+60000,'醒来时间不能晚于现在')
+  const s={id:v.active.id,start:v.active.start,end:at,by:v.active.by,byName:v.active.byName,endedBy:who.id,endedByName:who.name,wakes:v.active.wakes||[],note:''}
+  v.sessions.unshift(s)
+  if(v.sessions.length>500)v.sessions.length=500
+  v.active=null
+  return s
+}
+function addWake(v,who,at,note,text){
+  ensure(v)
+  check(who&&who.id&&who.role!=='viewer','当前为只读成员')
+  check(v.active,'当前没有进行中的睡眠')
+  check(typeof at==='number'&&Number.isFinite(at)&&at>=v.active.start&&at<=Date.now()+60000,'请检查夜醒时间')
+  check(!String(text||'').trim(),'夜醒只需选择时间，补充说明请填写备注')
+  const cleanNote=String(note||'').trim().slice(0,80)
+  v.active.wakes=(v.active.wakes||[]).concat({at,by:who.id,byName:who.name,note:cleanNote})
+  return v
+}
+// 修正时间：进行中的睡眠可改入睡时刻；已结束可改起止时刻。保留修改历史。
+function correct(v,who,cmd,now){
+  ensure(v)
+  check(who&&who.id&&who.role!=='viewer','当前为只读成员')
+  const isActive=v.active&&v.active.id===cmd.id
+  const target=isActive?v.active:v.sessions.find(x=>x.id===cmd.id)
+  check(target,'没有找到这段睡眠')
+  const startAt=cmd.start===undefined?target.start:cmd.start
+  const endAt=cmd.end===undefined?(isActive?undefined:target.end):cmd.end
+  check(typeof startAt==='number'&&Number.isFinite(startAt),'请检查入睡时间')
+  check(startAt<=now+60000&&startAt>=now-62*DAY,'只能修正近 62 天内的入睡时间')
+  if(endAt!==undefined){
+    check(typeof endAt==='number'&&Number.isFinite(endAt),'请检查醒来时间')
+    check(endAt>startAt,'醒来时间必须晚于入睡时间')
+    check(endAt<=now+60000,'醒来时间不能晚于现在')
+  }
+  if(startAt===target.start&&(endAt===undefined||endAt===target.end))return target
+  target.edits=(Array.isArray(target.edits)?target.edits:[]).concat({by:who.id,byName:who.name,at:now,from:{start:target.start,end:isActive?undefined:target.end},to:{start:startAt,end:endAt}}).slice(-20)
+  target.start=startAt
+  if(endAt!==undefined)target.end=endAt
+  target.editedBy=who.name
+  return target
+}
+function spans(v,now){
+  ensure(v)
+  const out=v.sessions.map(s=>[s.start,s.end])
+  if(v.active)out.push([v.active.start,now])
+  return out
+}
+function minutesOn(v,date,now=Date.now()){
+  const dayStart=Date.parse(date+'T00:00:00+08:00'), dayEnd=dayStart+DAY
+  let total=0,night=0
+  for(const [a,b] of spans(v,now)){
+    const lo=Math.max(a,dayStart),hi=Math.min(b,dayEnd)
+    if(hi<=lo)continue
+    total+=(hi-lo)/60000
+    const n1=Math.max(lo,dayStart),n2=Math.min(hi,dayStart+6*3600000)
+    if(n2>n1)night+=(n2-n1)/60000
+    const n3=Math.max(lo,dayStart+21*3600000),n4=Math.min(hi,dayEnd)
+    if(n4>n3)night+=(n4-n3)/60000
+  }
+  return {total:Math.round(total),night:Math.round(night),day:Math.round(total-night)}
+}
+function minutesBetween(v,from,to,now=Date.now()){
+  let at=Date.parse(from+'T00:00:00+08:00')
+  const end=Date.parse(to+'T00:00:00+08:00')
+  let total=0,night=0,recordedDays=0
+  for(let d=at;d<=end;d+=DAY){
+    const m=minutesOn(v,new Date(d+TZ).toISOString().slice(0,10),now)
+    total+=m.total;night+=m.night
+    if(m.total>0)recordedDays++
+  }
+  return {total,night,day:total-night,recordedDays}
+}
+function elapsed(active,now){
+  if(!active)return 0
+  return Math.max(0,Math.floor((now-active.start)/60000))
+}
+function fmt(minutes){
+  if(!minutes||minutes<=0)return '0 分钟'
+  if(minutes<60)return minutes+' 分钟'
+  const h=Math.floor(minutes/60),m=minutes%60
+  return h+' 小时'+(m?' '+m+' 分钟':'')
+}
+// 趋势：按家庭日期统计，数据不足 3 天时明确返回 insufficient，不做预测。
+function trend(v,dates,now=Date.now()){
+  const rows=dates.map(d=>({date:d,...minutesOn(v,d,now)}))
+  const recorded=rows.filter(r=>r.total>0)
+  return {rows,recordedDays:recorded.length,insufficient:recorded.length<3,
+    avg:recorded.length?Math.round(recorded.reduce((a,r)=>a+r.total,0)/recorded.length):0}
+}
+module.exports={fresh,ensure,start,wake,addWake,correct,minutesOn,minutesBetween,elapsed,fmt,trend,DAY}
+
+return module.exports})();
+modules['./stats']=(()=>{const module={};
+// 首页、成长报告、趋势与导出共用的统计口径：
+// 1. 以 group（同一次记录的组）为单位统计；未分组视为独立一次。
+// 2. 同组选一个代表值（rep 标记优先，其次时间最新），原始记录与操作者都保留。
+// 3. 旧「用餐」日志只有在没有与之对应的统一辅食记录时才计为一次；同一天存在其它新餐次时不会被整日忽略。
+function visible(records){return (records||[]).filter(r=>r&&!r.hidden)}
+function groupKey(r){return r.group||r.id}
+function groupsOf(records,kind){
+  const map=new Map()
+  for(const r of visible(records)){
+    if(kind&&r.kind!==kind)continue
+    const k=groupKey(r)
+    if(!map.has(k))map.set(k,[])
+    map.get(k).push(r)
+  }
+  return map
+}
+function repOf(list){
+  if(!list||!list.length)return null
+  const marked=list.filter(r=>r.rep===true)
+  const pool=marked.length?marked:list
+  return pool.slice().sort((a,b)=>(b.time||0)-(a.time||0)||String(b.created||0).localeCompare(String(a.created||0)))[0]
+}
+function numberValue(v){
+  const n=parseFloat(String(v==null?'':v))
+  return Number.isFinite(n)?n:null
+}
+function milkByGroup(records){
+  const map=groupsOf(records,'milk'),rows=[]
+  for(const [group,list] of map){
+    const rep=repOf(list)
+    const value=numberValue(rep&&rep.value)
+    rows.push({group,value:value===null?0:value,rep:rep&&rep.id,records:list})
+  }
+  return rows
+}
+function milkTotal(records){
+  return milkByGroup(records).reduce((a,r)=>a+r.value,0)
+}
+function mealGroups(records){return groupsOf(records,'meal')}
+function playGroups(records){return groupsOf(records,'play')}
+// 旧版菜谱记用餐日志：文本为「菜名 · 实吃量」。只有同一天存在对应统一记录（计划菜名 + 实吃量）才视为已并入。
+function legacyMealLogs(records,logs,from,to){
+  const meals=visible(records).filter(r=>r.kind==='meal')
+  return (logs||[]).filter(l=>{
+    if(!l||l.kind!=='用餐')return false
+    if(from&&l.day<from)return false
+    if(to&&l.day>to)return false
+    const text=String(l.text||'')
+    const matched=meals.some(r=>r.time&&new Date(r.time+28800000).toISOString().slice(0,10)===l.day&&r.plan&&r.plan.title&&
+      (text===r.plan.title+' · '+r.value||text.startsWith(r.plan.title+' · ')))
+    return !matched
   })
-  space.child(family,'a')
-  care.ensure(family,'a',now)
-  return {family,days,id:'a'}
 }
-function bucketRecords(data){
-  const c=space.child(data.family,data.id)
-  const prefix=c.id==='first'?'':c.id+'-'
-  const out=[]
-  for(const k of Object.keys(data.days)){
-    if(!k.startsWith(prefix))continue
-    const date=k.slice(-10)
-    if(!DATE.test(date))continue
-    for(const r of data.days[k]||[])out.push({...r,day:date})
+// 旧版活动打卡（care.done）只有同一天存在同标题的统一活动记录时才视为已并入。
+function legacyActivityDone(records,done,from,to){
+  const plays=visible(records).filter(r=>r.kind==='play')
+  return (done||[]).filter(x=>{
+    if(!x||!['game','toy'].includes(x.type))return false
+    if(from&&x.date<from)return false
+    if(to&&x.date>to)return false
+    const matched=plays.some(r=>r.time&&new Date(r.time+28800000).toISOString().slice(0,10)===x.date&&String(r.value||'').includes(x.title))
+    return !matched
+  })
+}
+function mealCount(records,logs,from,to){
+  return mealGroups(records).size+legacyMealLogs(records,logs,from,to).length
+}
+function playCount(records,done,from,to){
+  return playGroups(records).size+legacyActivityDone(records,done,from,to).length
+}
+module.exports={visible,groupKey,groupsOf,repOf,numberValue,milkByGroup,milkTotal,mealGroups,playGroups,legacyMealLogs,legacyActivityDone,mealCount,playCount}
+
+return module.exports})();
+modules['./config']=(()=>{const module={};
+// 体验版云环境信息：仅作到期与备份提示，不参与鉴权，也不在客户端保存任何密钥。
+module.exports={
+  cloudEnv:'morning-baby-d2gxs9pun5e0db88b',
+  envExpiry:'2027-06-21'
+}
+
+return module.exports})();
+modules['./ui']=(()=>{const module={};
+// 每个家庭成员各自的界面偏好：首页模块顺序与长辈大字。只保存界面设置，不保存家庭资料。
+const HOME_MODULES=[
+  {key:'activities',label:'活动'},
+  {key:'nextMeal',label:'下一餐'},
+  {key:'messages',label:'置顶留言'},
+  {key:'timeline',label:'时间轴'}
+]
+const ORDER=HOME_MODULES.map(x=>x.key)
+function storage(){
+  try{return typeof wx!=='undefined'&&wx.getStorageSync?wx:null}catch(e){return null}
+}
+function sanitize(v){
+  const out={order:ORDER.slice(),large:null,memories:{off:false,hidden:[]},pendingSave:false}
+  if(v&&typeof v==='object'){
+    if(Array.isArray(v.order)){
+      const seen=new Set()
+      const order=v.order.filter(k=>ORDER.includes(k)&&!seen.has(k)&&seen.add(k))
+      for(const k of ORDER)if(!order.includes(k))order.push(k)
+      out.order=order
+    }
+    if(typeof v.large==='boolean')out.large=v.large
+    if(typeof v.pendingSave==='boolean')out.pendingSave=v.pendingSave
+    if(v.memories&&typeof v.memories==='object'){
+      out.memories.off=!!v.memories.off
+      if(Array.isArray(v.memories.hidden))out.memories.hidden=v.memories.hidden.filter(x=>typeof x==='string'&&x.length<=80).slice(-300)
+    }
   }
   return out
 }
-function archive(data,cmd){
-  const c=space.child(data.family,data.id)
-  const prefix=c.id==='first'?'':c.id+'-'
-  const before=typeof cmd.before==='string'&&DATE.test(cmd.before)?cmd.before:'9999-12-31'
-  let exact=null
-  if(cmd.date!==undefined){
-    model.check(typeof cmd.date==='string'&&DATE.test(cmd.date)&&new Date(cmd.date+'T00:00:00Z').toISOString().slice(0,10)===cmd.date,'日期无效')
-    if(c.baby&&c.baby.birthday)model.check(cmd.date>=c.baby.birthday,'日期早于宝宝出生日期')
-    model.check(cmd.date<=model.day(),'日期不能晚于今天')
-    exact=cmd.date
-  }
-  const limit=Math.min(14,Math.max(1,Number.isInteger(cmd.limit)?cmd.limit:7))
-  const dates=exact?[exact]:Object.keys(data.days).filter(k=>k.startsWith(prefix)&&DATE.test(k.slice(-10))&&k.slice(-10)<before)
-    .map(k=>k.slice(-10)).sort().reverse()
-  const page=dates.slice(0,limit)
-  const who=data.family.members.find(m=>m.id===data.id)
-  const admin=who&&who.role==='admin'
-  const days=[]
-  for(const d of page){
-    const records=(data.days[prefix+d]||[]).filter(r=>!r.hidden).map(r=>({...r,stamp:model.clock(r.time),canUndo:admin||r.author===data.id,canEdit:admin||r.author===data.id}))
-      .sort((a,b)=>(b.time||0)-(a.time||0))
-    if(exact&&!records.length)continue
-    days.push({date:d,records})
-  }
-  return {
-    days,
-    nextBefore:dates.length>limit?page[page.length-1]:'',hasMore:dates.length>limit,total:exact?days.length:dates.length,exact:exact||''
-  }
+function key(me){return 'morning.ui.'+String(me||'guest')}
+function get(me){
+  const w=storage()
+  if(!w)return sanitize(null)
+  try{return sanitize(w.getStorageSync(key(me)))}
+  catch(e){return sanitize(null)}
 }
-async function local(cmd) {
-  const now=Date.now(), date=today(now)
-  const data=wx.getStorageSync(KEY)||seed(now)
-  // 仅给最初的虚拟档案补一份样例，不覆盖后来建立的宝宝或手工清空的计划。
-  const current=space.child(data.family,data.id)
-  if(current.id==='first'&&!current.space.food){
-    const F=require('./food')
-    const sample=current.baby.name==='小宝'&&current.baby.earlyDays===42&&current.baby.note==='小宝最近喜欢翻绘本，今天可以一起读一读。'
-    const f=F.blank(sample)
-    const st={date,baby:current.baby}
-    if(sample&&F.months(st)>=6)F.generate(f,st,F.monday(date))
-    current.space.food=f
-  }
-  const family=data.family
-  const group=()=>space.namespace(family,data.id,date)
-  if(!data.days[group()])data.days[group()]=[]
-  const records=data.days[group()]
-  let migration=null
-  let letterResult=null
-  let similarOut=null
-  let savedOut=null
-  if(['letters','letterSave','letterOpen'].includes(cmd.op)){
-    const who=family.members.find(m=>m.id===data.id)
-    data.letters=data.letters||{}
-    const list=Object.values(data.letters)
-    const visible=e=>e&&e.child===current.id&&(e.to.includes('*')||e.to.includes(data.id)||e.author===data.id)
-    if(cmd.op==='letters'){
-      const locator=e=>(e.createdAt||0)+'|'+e.id
-      const before=typeof cmd.before==='string'?cmd.before:''
-      const limit=Math.min(50,Math.max(1,Number.isInteger(cmd.limit)?cmd.limit:20))
-      const all=list.filter(visible).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)||String(b.id).localeCompare(String(a.id)))
-      const filtered=before?all.filter(e=>locator(e)<before):all
-      const page=filtered.slice(0,limit)
-      letterResult={envelopes:page.map(e=>({id:e.id,title:e.title,author:e.authorName,to:e.to.includes('*')?['全家']:e.to.map(id=>{const m=family.members.find(x=>x.id===id);return m?m.name:'已离开成员'}),toIds:e.to,openAt:e.openAt,createdAt:e.createdAt,due:Date.now()>=e.openAt})),
-        nextBefore:filtered.length>limit?locator(page[page.length-1]):'',hasMore:filtered.length>limit,total:all.length}
-    }
-    else if(cmd.op==='letterSave'){
-      model.check(who&&who.role!=='viewer','当前为只读成员')
-      model.check(typeof cmd.title==='string'&&cmd.title.trim()&&cmd.title.trim().length<=40,'请填写信封标题（40 字以内）')
-      model.check(typeof cmd.text==='string'&&cmd.text.trim()&&cmd.text.trim().length<=2000,'请填写信件内容（2000 字以内）')
-      model.check(typeof cmd.openAt==='number'&&Number.isFinite(cmd.openAt)&&cmd.openAt>Date.now(),'开信日需晚于现在')
-      const to=Array.isArray(cmd.to)&&cmd.to.length?[...new Set(cmd.to)]:['*']
-      model.check(to.length<=20,'可见成员过多')
-      model.check(to.every(id=>id==='*'||family.members.some(m=>m.id===id)),'可见成员无效')
-      if(cmd.audio){
-        model.check(cmd.audio.type==='audio'&&Number.isSafeInteger(cmd.audio.size)&&cmd.audio.size>0&&cmd.audio.size<=20971520,'音频无效')
-      }
-      const id='lt-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)
-      data.letters[id]={id,child:current.id,title:cmd.title.trim(),text:cmd.text.trim(),audio:cmd.audio?{type:'audio',size:cmd.audio.size,ref:cmd.audio.ref}:null,author:data.id,authorName:who.name,to,openAt:cmd.openAt,createdAt:Date.now()}
-      letterResult={saved:id}
-    }else{
-      model.check(typeof cmd.id==='string'&&data.letters[cmd.id],'没有找到这封信')
-      const l=data.letters[cmd.id]
-      model.check(l.child===current.id,'请先切换到写信时的宝宝再打开')
-      model.check(l.to.includes('*')||l.to.includes(data.id)||l.author===data.id,'这封信不在你的可见成员里')
-      model.check(Date.now()>=l.openAt,'还没到开信日，不能提前查看')
-      letterResult={letter:{...l,audioUrl:l.audio&&l.audio.ref?l.audio.ref:'',audio:l.audio||null}}
-    }
-  }else if(cmd.op==='switch'){
-    model.member(family,cmd.target)
-    data.id=cmd.target
-  }else if(cmd.op==='handoff'){
-    care.ensure(family)
-    care.apply(family,data.id,{...cmd,child:space.child(family,data.id).id},now)
-  }else if(['saveSpace','newChild','selectChild'].includes(cmd.op)){
-    space.change(family,data.id,cmd,date)
-    care.ensure(family)
-  }else if(['add','edit','undo'].includes(cmd.op)){
-    const who=family.members.find(m=>m.id===data.id)
-    const c=space.child(family,data.id)
-    if(cmd.op==='add'){
-      const at=recordsLib.atOf(cmd.at,now,c.baby)
-      const k=space.namespace(family,data.id,model.day(at))
-      if(!data.days[k])data.days[k]=[]
-      const res=recordsLib.add(family,c.baby,data.days[k],data.id,who,cmd,now,at)
-      if(res.similar)similarOut=res.similar
-      else savedOut={id:res.record.id,group:res.group||res.record.group||res.record.id,date:model.day(at),merged:!!res.merged,idempotent:!!res.idempotent}
-    }else if(cmd.op==='edit'){
-      model.check(typeof cmd.date==='string'&&DATE.test(cmd.date),'请刷新后重试')
-      const at=cmd.at===undefined?undefined:recordsLib.atOf(cmd.at,now,c.baby)
-      const toDate=at===undefined?cmd.date:model.day(at)
-      const sk=space.namespace(family,data.id,cmd.date)
-      if(!data.days[sk])data.days[sk]=[]
-      const res=recordsLib.edit(family,c.baby,data.days[sk],cmd,data.id,who,now,toDate)
-      if(res.moved){
-        const nk=space.namespace(family,data.id,toDate)
-        if(!data.days[nk])data.days[nk]=[]
-        data.days[nk].unshift(res.record)
-      }
-    }else{
-      const d=typeof cmd.date==='string'&&DATE.test(cmd.date)?cmd.date:date
-      const k=space.namespace(family,data.id,d)
-      if(!data.days[k])data.days[k]=[]
-      recordsLib.undo(family,data.days[k],data.id,who,cmd,now)
-    }
-  }else if(cmd.op==='migrate'){
-    const who=family.members.find(m=>m.id===data.id)
-    model.check(who,'请重新加入家庭')
-    if(cmd.apply)model.check(who.role==='admin','仅管理员可迁移归档索引')
-    const dates=Object.keys(data.days).filter(k=>DATE.test(k.slice(-10)))
-    migration={dryRun:!cmd.apply,dates:dates.length,missing:0,stale:0,changed:0,plan:[],applied:0,note:'演示模式明细保存在本机，无需迁移'}
-  }else if(cmd.op!=='read'&&cmd.op!=='history'){
-    model.check(cmd.op!=='manage','演示模式请直接切换身份')
-    const c=space.child(family,data.id)
-    family.baby=c.baby
-    model.update(family,records,data.id,cmd,now)
-    if(cmd.op==='baby')space.applyProfile(c,family.baby)
-  }
-  if(cmd.op!=='history'&&cmd.op!=='migrate')wx.setStorageSync(KEY,data)
-  const shown=space.child(family,data.id)
-  const result=model.view(family,data.days[group()]||[],data.id,now)
-  const prefix=group().slice(0,-10)
-  result.history=Object.keys(data.days).filter(k=>k.slice(0,-10)===prefix&&k!==group()&&DATE.test(k.slice(-10))).sort().slice(-31)
-    .reduce((a,k)=>a.concat(data.days[k].filter(r=>!r.hidden).map(r=>({...r,day:k.slice(-10)}))),[])
-  if(cmd.op==='history')result.archive=archive(data,cmd)
-  if(migration)result.migration=migration
-  if(similarOut)result.similar=similarOut
-  if(savedOut)result.saved=savedOut
-  if(cmd.op==='letters'){result.letters=letterResult.envelopes;result.lettersNext=letterResult.nextBefore;result.lettersHasMore=letterResult.hasMore;result.lettersTotal=letterResult.total}
-  else if(cmd.op==='letterSave')result.letterSaved=letterResult.saved
-  else if(cmd.op==='letterOpen')result.letter=letterResult.letter
-  const wantSlip=!!cmd.slip||cmd.op==='handoff'
-  result.care=care.view(family,shown.id,data.id,now,wantSlip?bucketRecords(data):null,shown.space.tasks)
-  return space.snapshot(family,data.id,result)
-}
-function callFailure(e){
-  const text=(e&&(e.errMsg||e.message))||''
-  return /FUNCTIONS_NOT_FOUND|-505005|FunctionName parameter could not be found/i.test(text)?
-    '家庭服务正在准备中，请稍后重试':'暂时无法连接家庭服务，请检查网络后重试'
-}
-function retryable(message){const e=new Error(message);e.retryable=true;return e}
-async function request(data){
-  if(typeof wx==='undefined'||!wx.cloud){
-    throw retryable('当前微信版本不支持云服务，请升级微信后重试')
-  }
-  try{init()}
-  catch(e){throw new Error('云服务初始化失败，请稍后重试')}
-  let res
-  try{
-    res=await wx.cloud.callFunction({name:'family',data})
-  }catch(e){
-    console.warn('family',e&&e.errCode)
-    throw retryable(callFailure(e))
-  }
-  if(!res||!res.result||!res.result.ok){
-    throw new Error((res&&res.result&&res.result.message)||'连接失败，请刷新')
-  }
-  if(!res.result.data||typeof res.result.data!=='object'){
-    throw retryable('家庭服务返回异常，请稍后重试')
-  }
-  return res.result.data
-}
-let queue=Promise.resolve()
-let syncedAt=0
-// 待同步队列作用域与成员的「本机暂存」开关同步；仅在状态就绪且已有成员/宝宝标识时配置。
-function syncOutboxScope(){
-  try{
-    if(!state||state.status!=='ready'||!state.me||!state.child)return
-    require('./outbox').configure({uid:state.me,child:state.child,persist:require('./ui').pendingPref(state.me)})
-  }catch(e){}
-}
-function send(op='read',data={}){
-  const cmd={version:state.version,child:state.child,...data,op}
-  const work=async()=>{
-    if(demo){
-      state=await local(cmd)
-      syncedAt=Date.now()
-      syncOutboxScope()
-      return state
-    }
-    try{
-      const next=await request(cmd)
-      if(typeof next.status!=='string')throw retryable('家庭服务返回异常，请稍后重试')
-      state=next
-      syncedAt=Date.now()
-      syncOutboxScope()
-      return state
-    }catch(e){
-      // 断网等可重试失败保留上次已同步的页面快照；业务拒绝（如只读、无权限）仍进入错误态。
-      if(!(e&&e.retryable)||!state||state.status!=='ready')state={status:'error'}
-      throw e
-    }
-  }
-  const next=queue.then(work)
-  queue=next.catch(()=>{})
+function save(me,patch){
+  const cur=get(me)
+  const next=sanitize({...cur,...patch,memories:patch&&patch.memories?{...cur.memories,...patch.memories}:cur.memories})
+  const w=storage()
+  if(w)try{w.setStorageSync(key(me),next)}catch(e){}
   return next
 }
-// 供媒体上传/读取等非家庭快照操作使用：复用同一初始化与错误映射，不改写页面状态。
-async function callCloud(op,data={}){
-  if(demo)throw new Error('演示模式不连接云端')
-  return request({...data,op})
+// 成员自己设置过就用成员设置，否则沿用家庭默认（管理员在成长页设置的长辈模式）。
+function largeFor(me,familyPrefs){
+  const p=get(me)
+  return typeof p.large==='boolean'?p.large:!!(familyPrefs&&familyPrefs.large)
 }
-function getState(){return state}
-function getSyncedAt(){return syncedAt}
-function add(kind,value,id){return send('add',{kind,value,id})}
-function saveBaby(baby){return send('baby',{baby})}
-module.exports={init,getState,getSyncedAt,send,callCloud,saveBaby,add,demo,today}
+function pendingPref(me){return get(me).pendingSave}
+function setPending(me,on){return save(me,{pendingSave:!!on}).pendingSave}
+function memoryPrefs(me){return get(me).memories}
+function hideMemory(me,key){
+  const cur=get(me).memories
+  if(cur.hidden.includes(key))return cur
+  return save(me,{memories:{...cur,hidden:[...cur.hidden,key].slice(-300)}}).memories
+}
+function setMemories(me,patch){return save(me,{memories:{...get(me).memories,...patch}}).memories}
+function move(order,key,dir){
+  const list=sanitize({order}).order
+  const i=list.indexOf(key),j=i+dir
+  if(i<0||j<0||j>=list.length)return list
+  list[i]=list[j];list[j]=key
+  return list
+}
+module.exports={HOME_MODULES,ORDER,get,save,largeFor,move,sanitize,memoryPrefs,hideMemory,setMemories,pendingPref,setPending}
+
+return module.exports})();
+modules['./outbox']=(()=>{const module={};
+// 待同步队列默认只保存在本次运行内存中；成员可选开启「本机暂存」：
+// - 仅保存尚未同步的最少量待办，按家庭成员（uid）与当前宝宝（child）隔离；
+// - 使用设备随机密钥做简单混淆后写入独立存储键，不在日志或普通明文缓存中保存记录内容；
+// - 同步成功或移除后立即清理对应存储；关闭开关时清除本机暂存副本。
+let seq=0
+let items=[]
+let cfg={uid:'',child:'',persist:false}
+let loadedKey=''
+const listeners=new Set()
+const KEY_PREFIX='morning.pending.'
+const SECRET_KEY='morning.pending.k'
+function utf8(str){
+  const out=[]
+  for(let i=0;i<str.length;i++){
+    const c=str.charCodeAt(i)
+    if(c<128)out.push(c)
+    else if(c<2048)out.push(192|(c>>6),128|(c&63))
+    else if(c>=0xD800&&c<=0xDBFF){
+      const c2=str.charCodeAt(++i),cp=0x10000+((c-0xD800)<<10)+(c2-0xDC00)
+      out.push(240|(cp>>18),128|((cp>>12)&63),128|((cp>>6)&63),128|(cp&63))
+    }else if(c>=0xDC00&&c<=0xDFFF)out.push(63)
+    else out.push(224|(c>>12),128|((c>>6)&63),128|(c&63))
+  }
+  return out
+}
+function fromUtf8(arr){
+  let s=''
+  for(let i=0;i<arr.length;){
+    const b=arr[i++]
+    if(b<128)s+=String.fromCharCode(b)
+    else if(b<224)s+=String.fromCharCode(((b&31)<<6)|(arr[i++]&63))
+    else if(b<240)s+=String.fromCharCode(((b&15)<<12)|((arr[i++]&63)<<6)|(arr[i++]&63))
+    else{
+      const cp=(((b&7)<<18)|((arr[i++]&63)<<12)|((arr[i++]&63)<<6)|(arr[i++]&63))-0x10000
+      s+=String.fromCharCode(0xD800+(cp>>10),0xDC00+(cp&1023))
+    }
+  }
+  return s
+}
+function scramble(text,key){
+  const bytes=utf8(text),k=utf8(key)
+  let out=''
+  for(let i=0;i<bytes.length;i++)out+=(bytes[i]^k[i%k.length]^((i*29)&255)).toString(16).padStart(2,'0')
+  return out
+}
+function unscramble(hex,key){
+  const k=utf8(key),arr=[]
+  for(let i=0;i+1<hex.length;i+=2)arr.push(parseInt(hex.slice(i,i+2),16)^k[(i/2)%k.length]^((((i/2)*29)&255)))
+  return fromUtf8(arr)
+}
+function store(){return typeof wx!=='undefined'&&wx&&typeof wx.getStorageSync==='function'&&typeof wx.setStorageSync==='function'?wx:null}
+function deviceKey(){
+  const w=store()
+  if(!w)return ''
+  try{
+    let k=w.getStorageSync(SECRET_KEY)
+    if(typeof k!=='string'||k.length<16){
+      k=Array.from({length:24},()=>Math.floor(Math.random()*36).toString(36)).join('')
+      w.setStorageSync(SECRET_KEY,k)
+    }
+    return k
+  }catch(e){return ''}
+}
+function scopeKey(){return cfg.uid&&cfg.child?KEY_PREFIX+cfg.uid+'.'+cfg.child:''}
+function removeStored(key){
+  const w=store()
+  if(!w||!key)return
+  try{if(typeof w.removeStorageSync==='function')w.removeStorageSync(key);else w.setStorageSync(key,'')}catch(e){}
+}
+function persist(){
+  const key=scopeKey(),w=store()
+  if(!cfg.persist||!w||!key)return
+  try{
+    const keep=items.filter(x=>x.status!=='synced'&&x.uid===cfg.uid&&x.child===cfg.child)
+    if(!keep.length){removeStored(key);return}
+    const k=deviceKey()
+    if(!k)return
+    w.setStorageSync(key,scramble(JSON.stringify(keep),k))
+  }catch(e){}
+}
+function restore(){
+  const key=scopeKey(),w=store()
+  if(!cfg.persist||!w||!key)return
+  try{
+    const raw=w.getStorageSync(key)
+    if(typeof raw!=='string'||!raw)return
+    const k=deviceKey()
+    if(!k)return
+    const arr=JSON.parse(unscramble(raw,k))
+    if(!Array.isArray(arr))return
+    for(const it of arr){
+      if(!it||typeof it.id!=='string'||typeof it.op!=='string'||!it.data)continue
+      if(it.uid!==cfg.uid||it.child!==cfg.child)continue
+      if(items.some(x=>x.id===it.id&&x.status!=='synced'))continue
+      items.push({status:it.status==='conflict'?'conflict':'pending',tries:Number(it.tries)||0,error:String(it.error||''),...it,key:it.key||(it.id+'-'+(++seq)),uid:cfg.uid,child:cfg.child})
+    }
+  }catch(e){}
+}
+// 由 store 在状态就绪后调用；切换成员或宝宝会切换到各自隔离的暂存作用域。
+function configure(next){
+  const uid=next&&typeof next.uid==='string'?next.uid:''
+  const child=next&&typeof next.child==='string'?next.child:''
+  const keepOn=!!(next&&next.persist)
+  const changed=uid!==cfg.uid||child!==cfg.child
+  if(changed){persist();items=[];loadedKey=''}
+  const oldPersist=cfg.persist,oldKey=scopeKey()
+  cfg={uid,child,persist:keepOn}
+  if(!keepOn&&oldPersist)removeStored(oldKey)
+  const key=scopeKey()
+  if(keepOn&&key&&loadedKey!==key){loadedKey=key;restore()}
+  if(!keepOn)loadedKey=''
+}
+function emit(){persist();for(const fn of listeners)try{fn(list())}catch(e){}}
+function notify(fn){listeners.add(fn);return ()=>listeners.delete(fn)}
+function list(){
+  return items.map(x=>{
+    const similar=x.similar&&typeof x.similar==='object'?x.similar:((x.status==='conflict'&&/^相似提醒/.test(x.error||''))?{code:'RECORD_SIMILAR'}:null)
+    return {...x,statusText:{pending:'待同步',failed:'同步失败',conflict:'需核对',synced:'已同步'}[x.status]||x.status,similar,similarFlag:!!similar}
+  })
+}
+function enqueue(item){
+  const existing=items.find(x=>x.id===item.id&&x.status!=='synced')
+  if(existing)return existing.key
+  const key=item.id+'-'+(++seq)
+  items.push({status:'pending',tries:0,error:'',...item,key})
+  emit()
+  return key
+}
+function patch(key,fields){
+  const x=items.find(i=>i.key===key)
+  if(x)Object.assign(x,fields)
+  emit()
+}
+function mark(key,status,error,extra){
+  const x=items.find(i=>i.key===key)
+  if(x){x.status=status;if(error!==undefined)x.error=error;x.tries=(x.tries||0)+1;if(extra)Object.assign(x,extra)}
+  emit()
+}
+function settle(id,status){
+  for(const x of items)if(x.id===id&&x.status!=='synced'){x.status=status;x.error='';delete x.similar}
+  emit()
+}
+function dismiss(key){
+  items=items.filter(i=>i.key!==key)
+  emit()
+}
+function clear(){
+  items=[]
+  seq=0
+  removeStored(scopeKey())
+  emit()
+}
+module.exports={list,notify,enqueue,patch,mark,settle,dismiss,clear,configure,scramble,unscramble}
+
+return module.exports})();
+modules['./sync']=(()=>{const module={};
+const outbox=require('./outbox')
+const JUDGE='补充同一次记录'
+const SEPARATE='这是另一次'
+const CANCEL='先不记录'
+const KEEP_EXISTING='以已有记录为准'
+const KEEP_NEW='以本次填写为准'
+const retryable=e=>!!(e&&e.retryable)
+const isSimilarResult=r=>!!(r&&r.similar&&r.similar.code==='RECORD_SIMILAR')
+function numbersDiffer(a,b){
+  const x=parseFloat(String(a==null?'':a)),y=parseFloat(String(b==null?'':b))
+  return Number.isFinite(x)&&Number.isFinite(y)&&x!==y
+}
+// 服务端以明确结果码（RECORD_SIMILAR）返回相似记录与匹配标识，客户端在此请家人判定：
+// 同一次（合并为一组，只保留一个代表值）、另一次（各自统计）或先不记录（不新增）。
+async function decide(io,res,op,draftValue){
+  const info=res.similar
+  const choice=typeof io.judge==='function'?await io.judge(info.message||'发现相似记录，请选择补充同一次或另一次'):''
+  if(choice==='same'){
+    const extra={duplicate:'same',matchId:info.matchId}
+    if(op==='add'&&info.kind==='milk'&&numbersDiffer(info.matchValue,draftValue)){
+      let keep=''
+      if(typeof io.chooseValue==='function')keep=await io.chooseValue(info.matchValue,draftValue)
+      if(keep!=='match'&&keep!=='new')return {cancel:true}
+      extra.keep=keep
+    }
+    return extra
+  }
+  if(choice==='separate')return {duplicate:'separate'}
+  return {cancel:true}
+}
+async function record(io,send,scope,op,data){
+  let extra={}
+  for(let i=0;i<4;i++){
+    try{
+      const next=await send(op,{...data,...extra})
+      if(op==='add'&&isSimilarResult(next)&&!extra.duplicate){
+        const decision=await decide(io,next,op,data.value)
+        if(decision.cancel)return {ok:false,cancel:true,message:'已取消，本次未记录'}
+        extra={...extra,...decision}
+        continue
+      }
+      if(op==='add')outbox.settle(data.id,'synced')
+      return {ok:true,state:next,saved:next&&next.saved}
+    }catch(e){
+      const message=(e&&e.message)||'保存失败，请重试'
+      if(op==='add'&&retryable(e)){
+        outbox.enqueue({id:data.id,op,data:{...data,...extra},label:scope.label||'记录',uid:scope.uid,child:scope.child,error:message})
+        return {ok:false,queued:true,message:'网络未连接，已列为待同步，稍后重试'}
+      }
+      return {ok:false,message}
+    }
+  }
+  return {ok:false,message:'相似记录仍未确认，请重试'}
+}
+// 重试前先读取最新身份与当前宝宝；不一致、只读或权限变化时标为需核对，不盲目重发。
+async function guardScope(send,item){
+  let fresh
+  try{fresh=await send('read')}
+  catch(e){return {error:(e&&e.message)||'暂时无法连接，待同步内容保留，请稍后再试'}}
+  if(!fresh||fresh.me!==item.uid||fresh.child!==item.child)return {conflict:'身份或宝宝已变化，请核对后重新记录'}
+  if(fresh.role==='viewer')return {conflict:'当前为只读成员，不能补记'}
+  return {fresh}
+}
+async function flush(send,io){
+  const pending=outbox.list().filter(x=>x.status==='pending'||x.status==='failed')
+  if(!pending.length)return {empty:true}
+  let fresh
+  try{fresh=await send('read')}
+  catch(e){return {error:(e&&e.message)||'暂时无法连接，待同步内容保留，请稍后再试'}}
+  let state=fresh,ok=0
+  for(const item of outbox.list()){
+    if(item.status!=='pending'&&item.status!=='failed')continue
+    if(item.uid!==fresh.me||item.child!==fresh.child){
+      outbox.mark(item.key,'conflict','身份或宝宝已变化，请核对后重新记录');continue
+    }
+    if(fresh.role==='viewer'){
+      outbox.mark(item.key,'conflict','当前为只读成员，不能补记');continue
+    }
+    try{
+      const next=await send(item.op,{...item.data})
+      if(item.op==='add'&&isSimilarResult(next)&&!item.data.duplicate){
+        outbox.patch(item.key,{status:'conflict',similar:next.similar,error:next.similar.message||'发现相似记录，需家人确认同一次或另一次'})
+        continue
+      }
+      outbox.settle(item.id,'synced')
+      state=next;ok++
+    }catch(e){
+      const message=(e&&e.message)||'同步失败，请重试'
+      if(retryable(e))outbox.mark(item.key,'failed',message)
+      else outbox.mark(item.key,'conflict',message)
+    }
+  }
+  return {state,ok}
+}
+// 对需核对的相似记录由家人选择同一次/另一次：先复核最新身份、权限与宝宝，再沿用原请求号重发。
+async function resolve(key,choice,send,io){
+  const item=outbox.list().find(x=>x.key===key)
+  if(!item)return {ok:false,message:'这条待同步已不存在'}
+  if(!['same','separate'].includes(choice))return {ok:false,message:'请选择如何处理'}
+  const guard=await guardScope(send,item)
+  if(guard.error)return {ok:false,message:guard.error}
+  if(guard.conflict){outbox.mark(key,'conflict',guard.conflict);return {ok:false,message:guard.conflict}}
+  const data={...item.data}
+  if(choice==='same'){
+    const info=item.similar
+    if(!info||!info.matchId)return {ok:false,message:'请先点「重试同步」取得最新匹配项'}
+    if(info.kind==='milk'&&numbersDiffer(info.matchValue,data.value)){
+      let keep=''
+      if(typeof io.chooseValue==='function')keep=await io.chooseValue(info.matchValue,data.value)
+      if(keep!=='match'&&keep!=='new')return {ok:false,message:'已取消，未同步'}
+      data.keep=keep
+    }
+    data.duplicate='same'
+    data.matchId=info.matchId
+  }else{
+    data.duplicate='separate'
+    delete data.matchId
+    delete data.keep
+  }
+  try{
+    const next=await send(item.op,data)
+    if(item.op==='add'&&isSimilarResult(next)){
+      outbox.patch(key,{status:'conflict',similar:next.similar,error:next.similar.message||'发现新的相似记录，请重新选择'})
+      return {ok:false,message:'匹配记录已变化，请重新选择处理方式'}
+    }
+    outbox.settle(item.id,'synced')
+    return {ok:true,state:next,saved:next&&next.saved}
+  }catch(e){
+    const message=(e&&e.message)||'同步失败，请重试'
+    outbox.mark(key,retryable(e)?'failed':'conflict',message)
+    return {ok:false,message}
+  }
+}
+module.exports={record,flush,resolve,JUDGE,SEPARATE,CANCEL,KEEP_EXISTING,KEEP_NEW,isSimilarResult}
+
+return module.exports})();
+modules['./fullbackup']=(()=>{const module={};
+// 完整家庭备份：遍历所有宝宝、分页读取全部可访问的日明细；局部导出不冒充完整备份。
+// 备份内不包含未到期（或任何）未来信件正文与录音，避免通过导出放宽可见性。
+const {day}=require('./model')
+const DATE=/^\d{4}-\d{2}-\d{2}$/
+async function withRetry(fn,retries=2){
+  let last
+  for(let i=0;i<=retries;i++){
+    try{return await fn()}catch(e){last=e}
+  }
+  throw last||new Error('请求失败，请重试')
+}
+async function collectChild(send,childId,{limit=14,retries=2}={}){
+  return withRetry(async()=>{
+    const first=await send('selectChild',{target:childId,history:true})
+    if(!first||first.status!=='ready')throw Object.assign(new Error('无法读取宝宝资料'),{retryable:false})
+    let days=[],expected=null,before='',guard=0
+    while(true){
+      const res=before?await send('history',{before,limit}):await send('history',{limit})
+      const arc=res&&res.archive
+      if(!arc||!Array.isArray(arc.days))throw new Error('归档读取失败')
+      if(expected===null)expected=Number.isInteger(arc.total)?arc.total:0
+      for(const d of arc.days){
+        if(!d||!DATE.test(d.date)||!Array.isArray(d.records))throw new Error('归档明细格式异常')
+        days.push({date:d.date,records:d.records})
+      }
+      if(!arc.hasMore)break
+      if(!arc.nextBefore||arc.nextBefore===before||++guard>2000)throw new Error('归档分页未正确结束')
+      before=arc.nextBefore
+    }
+    if(expected!==null&&days.length!==expected)throw new Error('备份明细数量校验不一致')
+    return {childId,first,days,dayTotal:days.length,recordTotal:days.reduce((n,d)=>n+d.records.length,0),historyTotal:expected||days.length}
+  },retries)
+}
+function mediaFromSpace(space,childName){
+  const out=[]
+  const add=(m,source,title)=>{if(m&&m.ref)out.push({child:childName,source,title:title||'',type:m.type||'',size:m.size||0,ref:m.ref})}
+  for(const m of (space&&space.media)||[])add(m,'纪念册',m.title)
+  for(const it of ((space&&space.music&&space.music.items)||[])){add(it,'家庭音乐',it.title);if(it.cover)add(it.cover,'音乐封面',it.title)}
+  for(const f of (space&&space.firsts)||[])if(f&&f.media)add(f.media,'第一次',f.title)
+  for(const [d,c] of Object.entries((space&&space.calendar&&space.calendar.covers)||{}))add(c,'成长日历封面',d)
+  for(const t of ((space&&space.calendar&&space.calendar.trash)||[]))if(t&&t.cover)add(t.cover,'已移出日历封面',t.date)
+  for(const w of (space&&space.wishes)||[])if(w&&w.photo)add(w.photo,'100 件小事',w.title)
+  return out
+}
+function checksum(text){
+  let h=2166136261
+  for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)>>>0}
+  return ('00000000'+h.toString(16)).slice(-8)
+}
+async function buildFullBackup(send,{retries=2,limit=14}={}){
+  const root=await send('read',{history:true})
+  if(!root||root.status!=='ready')throw new Error('请先加入家庭后再备份')
+  const original=root.child
+  const children=[]
+  try{
+    for(const c of root.children||[]){
+      const got=await collectChild(send,c.id,{limit,retries})
+      const first=got.first
+      const media=mediaFromSpace(first.space,c.name)
+      children.push({
+        childId:c.id,name:c.name,baby:first.baby,space:first.space,records:first.records,history:first.history||[],
+        days:got.days,dayTotal:got.dayTotal,recordTotal:got.recordTotal,historyTotal:got.historyTotal,
+        mediaManifest:media,checksum:checksum(got.days.map(d=>d.date+':'+d.records.map(r=>r.id).join(',')).join('|'))
+      })
+    }
+  }finally{
+    if(original){
+      try{await send('selectChild',{target:original})}catch(e){}
+    }
+  }
+  const latest=await send('read')
+  const mediaManifest=children.reduce((a,c)=>a.concat(c.mediaManifest),[])
+  return {
+    app:'morning-baby',kind:'full-backup',version:3,exportedAt:new Date().toISOString(),familyDate:day(),
+    note:'完整备份：覆盖所有宝宝的全部可访问日明细（逐日分页读取）与原件引用清单。仅含数据与媒体引用，不含照片/视频/音频原件；未来信件正文与录音不在本备份内。',
+    family:{name:root.name,members:root.members,enabled:root.enabled,children:root.children,prefs:root.space&&root.space.prefs||{},care:latest&&latest.care||null},
+    children,mediaManifest,
+    /** 单独保存原件的途径：拍摄设备/手机相册保留原件；云端原件位于家庭私有桶 morning-media，由管理员在维护窗口导出存储桶；应用内仅提供短时签名链接查看。 */
+    originals:{included:false,storageBucketFamily:'morning-media',howTo:['在拍摄设备或手机相册单独保存原始照片、视频与录音','云端原件位于家庭私有存储桶，按备案的维护流程由管理员另行导出存储桶备份','应用内短时签名链接仅用于查看，不用于批量下载']},
+    letters:{included:false,note:'未来信件（含已到期）正文与录音不在普通备份内，避免放宽可见成员与开信时间限制；请使用同一微信身份查看或由管理员备份云端数据'},
+    totals:{children:children.length,days:children.reduce((n,c)=>n+c.dayTotal,0),records:children.reduce((n,c)=>n+c.recordTotal,0),mediaRefs:mediaManifest.length}
+  }
+}
+function validateBackup(data){
+  const issues=[]
+  if(!data||typeof data!=='object')return {ok:false,issues:['备份文件为空或格式错误'],children:0,days:0,records:0}
+  if(data.app!=='morning-baby'||data.kind!=='full-backup'||data.version!==3)issues.push('不是完整家庭备份文件')
+  const children=Array.isArray(data.children)?data.children:[]
+  if(!children.length)issues.push('缺少宝宝资料')
+  let days=0,records=0
+  for(const c of children){
+    if(!c||typeof c.childId!=='string'||!c.space||!Array.isArray(c.days)){issues.push('宝宝资料不完整');continue}
+    let recs=0
+    for(const d of c.days){
+      if(!d||!DATE.test(d.date)||!Array.isArray(d.records)){issues.push('记录日期格式错误');continue}
+      recs+=d.records.length
+    }
+    if(c.dayTotal!==c.days.length)issues.push('日期数量与明细不一致')
+    if(c.recordTotal!==recs)issues.push('记录数量与明细不一致')
+    if(c.checksum&&c.checksum!==checksum(c.days.map(d=>d.date+':'+d.records.map(r=>r.id).join(',')).join('|')))issues.push('校验和与明细不一致')
+    days+=c.days.length;records+=recs
+  }
+  if(data.totals&&(data.totals.children!==children.length||data.totals.days!==days||data.totals.records!==records))issues.push('汇总数量与明细不一致')
+  return {ok:!issues.length,issues,children:children.length,days,records}
+}
+module.exports={buildFullBackup,validateBackup,mediaFromSpace,collectChild,checksum}
+
+return module.exports})();
+modules['./calendar']=(()=>{const module={};
+const {ages}=require('./age')
+const {day,clock,types}=require('./model')
+const labelOf=kind=>(types.find(t=>t.id===kind)||{label:kind}).label
+function fresh(){return {covers:{},trash:[]}}
+function ensure(v){
+  if(!v||typeof v!=='object'||Array.isArray(v))return fresh()
+  if(!v.covers||typeof v.covers!=='object'||Array.isArray(v.covers))v.covers={}
+  if(!Array.isArray(v.trash))v.trash=[]
+  return v
+}
+// 可作封面的图片来自已经保存的家庭媒体（纪念册照片与第一次附带照片），只引用不重复存储。
+function images(space){
+  const out=[],seen=new Set()
+  const add=(m,title,source)=>{
+    if(!m||m.type!=='image'||!m.ref||seen.has(m.ref+'|'+m.size))return
+    seen.add(m.ref+'|'+m.size)
+    out.push({type:'image',size:m.size,ref:m.ref,title:title||'',source:source||''})
+  }
+  for(const m of space.media||[])add(m,m.title,'纪念册')
+  for(const f of space.firsts||[])if(f&&f.media)add(f.media,f.title,'第一次')
+  return out
+}
+function setCover(cal,date,asset){
+  ensure(cal)
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!asset||asset.type!=='image'||typeof asset.ref!=='string')return false
+  cal.covers[date]={type:'image',size:asset.size,ref:asset.ref}
+  return true
+}
+function removeCover(cal,date,now){
+  ensure(cal)
+  if(!cal.covers[date])return false
+  cal.trash.unshift({date,cover:cal.covers[date],removedAt:now||Date.now()})
+  if(cal.trash.length>50)cal.trash.length=50
+  delete cal.covers[date]
+  return true
+}
+function restoreCover(cal,index){
+  ensure(cal)
+  const t=cal.trash[index]
+  if(!t)return false
+  if(!cal.covers[t.date])cal.covers[t.date]=t.cover
+  cal.trash.splice(index,1)
+  return true
+}
+function ageAt(baby,date){
+  if(!baby||!baby.birthday)return null
+  try{return ages(baby.birthday,baby.earlyDays,date)}catch(e){return null}
+}
+// 某一天的全部记录：统一记录（含留言）、第一次、纪念册媒体、成长日志、睡眠；每项带事件当天的双月龄。
+function eventsOn(s,date){
+  const space=s.space||{}
+  const out=[]
+  const push=(kind,title,text,time,by,extra)=>{
+    const d=time?day(time):date
+    const age=ageAt(s.baby,d)
+    out.push({kind,title,text,time:time||0,stamp:time?clock(time):'',by:by||'',age,day:d,...(extra||{})})
+  }
+  const recs=[...s.records||[],...(s.history||[])].filter(r=>r&&day(r.time)===date&&!r.hidden)
+  const seen=new Set()
+  for(const r of recs){
+    const k=r.author+'|'+r.id
+    if(seen.has(k))continue
+    seen.add(k)
+    push(r.kind,labelOf(r.kind),r.value,r.time,r.by)
+  }
+  for(const f of space.firsts||[])if(f&&f.date===date)push('first','第一次 · '+f.title,f.note||'',f.createdAt||null,f.by,{media:f.media||null})
+  for(const m of space.media||[])if(m&&m.day===date)push('media',m.title||'纪念册媒体',m.type==='video'?'视频':'照片',m.createdAt||null,m.by,{media:m})
+  for(const l of space.logs||[])if(l&&l.day===date)push('log',l.kind,l.text,l.time,l.by)
+  const sl=space.sleep
+  if(sl&&Array.isArray(sl.sessions))for(const se of sl.sessions){
+    if(se&&(day(se.start)===date||day(se.end)===date)){
+      const night=day(se.start)!==day(se.end)||((se.start+28800000)%86400000<6*3600000)
+      push('sleep',night?'夜间睡眠':'睡眠',clock(se.start)+' → '+(day(se.start)===day(se.end)?'':day(se.end).slice(5)+' ')+clock(se.end)+' · '+se.byName+(se.endedByName?' → '+se.endedByName:''),se.start,se.byName)
+    }
+  }
+  out.sort((a,b)=>(a.time||0)-(b.time||0))
+  return out
+}
+function addMonth(month,delta){
+  const [y,m]=month.split('-').map(Number)
+  const d=new Date(Date.UTC(y,m-1+delta,1))
+  return d.toISOString().slice(0,7)
+}
+function daysInMonth(month){
+  const [y,m]=month.split('-').map(Number)
+  const n=new Date(Date.UTC(y,m,0)).getUTCDate()
+  return Array.from({length:n},(_,i)=>month+'-'+String(i+1).padStart(2,'0'))
+}
+// 按月汇总：只列有封面或有事件的日子；空白日期不虚构数据。
+function monthDays(s,cal,month){
+  ensure(cal)
+  return daysInMonth(month).map(date=>{
+    const events=eventsOn(s,date)
+    return {date,cover:cal.covers[date]||null,events,count:events.length}
+  }).filter(d=>d.cover||d.count>0)
+}
+function exportMonth(s,cal,month){
+  ensure(cal)
+  const days=monthDays(s,cal,month).map(d=>({date:d.date,age:ageAt(s.baby,d.date),cover:d.cover?{type:'image',size:d.cover.size,ref:d.cover.ref,note:'仅引用封面图片，不含原件字节'}:null,
+    events:d.events.map(e=>({kind:e.kind,title:e.title,text:e.text,stamp:e.stamp,by:e.by,age:e.age}))}))
+  return {app:'morning-baby',kind:'calendar-month',month,exportedAt:new Date().toISOString(),note:'成长日历按月导出：含事件文字与封面引用，不含照片/视频原件；空白日期不出现。',days}
+}
+module.exports={fresh,ensure,images,setCover,removeCover,restoreCover,ageAt,eventsOn,addMonth,daysInMonth,monthDays,exportMonth}
+
+return module.exports})();
+modules['./wishes']=(()=>{const module={};
+const {check,clean}=require('./model')
+// 100 件可选小事：只是灵感清单，不设强制进度、连续打卡或排名；家庭可自由添加、跳过或更换。
+const WISH_IDEAS=[
+ '一起看一次日出','一起看一次日落','光脚踩一踩草地','听一场雨','踩一次水坑','捡一片落叶','去一次公园野餐','吹一次泡泡','放一次风筝','堆一个雪人',
+ '种一盆小植物','浇一次花','一起看星星','听一次虫鸣','追一只蝴蝶','看一次彩虹','在树下乘凉','去一次动物园','喂一次小动物（安全距离）','看一次鱼缸',
+ '一起读同一本绘本十遍','去一次图书馆','编一个只有我们懂的故事','一起唱一首儿歌','录一段家庭合唱','听一首摇篮曲入睡','一起敲一次锅碗节奏','听一场家庭音乐会','学一种动物叫','跟着音乐跳舞',
+ '拍一张全家福','拍一组宝宝笑脸','录一段宝宝的笑声','和宝宝一起照镜子','做一次鬼脸','躲一次猫猫','一起爬过纸箱隧道','搭一次积木高塔','一起推倒积木','串一串大珠子',
+ '玩一次橡皮泥','用手指画画','一起贴贴纸','折一只纸飞机','一起拓印树叶','用海绵画一次画','撕一次彩纸','一起串一串 pasta（大孔）','做一次沙画','捏一个小团子',
+ '一起揉面团','做一次小饼干','包一次小饺子','剥一次香蕉','一起洗一次菜','摆一次碗筷','擦一次小桌子','收拾一次玩具','送一次垃圾袋（抱着宝宝）','给植物浇一次水',
+ '去一次菜市场','逛一次超市','坐一次购物车','看一次公交车','坐一次摇摇马','坐一次旋转木马','拍一次泡泡照','去一次海边或河边','坐一次小火车','去一次农场',
+ '给爷爷奶奶打一次电话','给外公外婆发一张照片','和爸爸/妈妈之外的家人玩一次','和表兄弟姐妹见一次面','认识一个新朋友','分享一次玩具','和邻居打一次招呼','说一次谢谢','说一次对不起','拥抱十次',
+ '给宝宝洗一次澡','一起洗一次脚','穿一次同款袜子','戴一顶帽子拍照','围一条围巾出门','穿一次小雨靴','一起整理小衣柜','量一次身高','称一次体重','记录一次头围',
+ '第一次翻身时拍照','第一次独坐时鼓掌','第一次爬行时录像','第一次扶站时牵手','第一次走路时拥抱','第一次叫爸爸妈妈时录音','第一次自己拿勺时记录','第一次翻书时陪着','第一次指认五官时游戏','第一次说“爱你”时回应'
+]
+function fresh(){return []}
+function ideasUsed(list){return new Set((list||[]).map(x=>x.title))}
+function remainingIdeas(list){const used=ideasUsed(list);return WISH_IDEAS.filter(x=>!used.has(x))}
+function add(list,item){
+  check(Array.isArray(list)&&list.length<100,'清单已满 100 件，可先完成、跳过或移除其中一件')
+  const title=clean(item.title,40)
+  list.unshift({id:item.id,title,note:clean(item.note||'',120,true),createdBy:item.by||'',createdByName:item.byName||'',owners:[],done:'',doneBy:[],story:'',skipped:false,createdAt:item.at||Date.now()})
+  return list[0]
+}
+function claim(item,who){
+  check(who&&who.id&&who.role!=='viewer','当前为只读成员')
+  check(!item.done,'已经完成了，可先撤销完成再调整认领')
+  item.owners=Array.isArray(item.owners)?item.owners:[]
+  if(item.owners.includes(who.id))item.owners=item.owners.filter(x=>x!==who.id)
+  else{check(item.owners.length<6,'认领的人已满，可先取消一位');item.owners.push(who.id)}
+  return item
+}
+function complete(item,who,date){
+  check(who&&who.id&&who.role!=='viewer','当前为只读成员')
+  check(!item.done,'这件事已经完成')
+  item.done=date
+  const owners=Array.isArray(item.owners)&&item.owners.length?item.owners:[who.id]
+  item.doneBy=owners.includes(who.id)?owners:[...owners,who.id]
+  item.skipped=false
+  return item
+}
+function reopen(item){
+  item.done='';item.doneBy=[]
+  return item
+}
+function skip(item){
+  check(!item.done,'已完成的不能跳过，可先撤销完成')
+  item.skipped=!item.skipped
+  return item
+}
+function story(item,text,by,photo){
+  item.story=clean(text||'',300,true)
+  if(photo!==undefined)item.photo=photo||undefined
+  item.storyBy=by||''
+  return item
+}
+module.exports={WISH_IDEAS,fresh,ideasUsed,remainingIdeas,add,claim,complete,reopen,skip,story}
+
+return module.exports})();
+modules['./trends']=(()=>{const module={};
+const sleepLib=require('./sleep')
+const {day,clock}=require('./model')
+const {offset}=require('./food')
+const stats=require('./stats')
+function dates(end,n){return Array.from({length:n},(_,i)=>offset(end,-(n-1-i)))}
+// 合并当天记录与最近摘要，按 作者|请求号 去重；摘要只作加速，不当作全部历史。
+function allRecords(s){
+  const out=[],seen=new Set()
+  for(const r of [...(s.records||[]),...(s.history||[])]){
+    if(!r||r.hidden)continue
+    const k=(r.author||'')+'|'+(r.id||((r.time||0)+'|'+r.value))
+    if(seen.has(k))continue
+    seen.add(k)
+    out.push(r)
+  }
+  return out
+}
+function sleepRows(space,end,n,now=Date.now()){
+  const sl=sleepLib.ensure(JSON.parse(JSON.stringify((space&&space.sleep)||sleepLib.fresh())))
+  return dates(end,n).map(d=>{
+    const m=sleepLib.minutesOn(sl,d,now)
+    return {date:d,value:m.total>0?m.total:null,night:m.total>0?m.night:null}
+  })
+}
+function milkRows(s,end,n){
+  const recs=allRecords(s)
+  return dates(end,n).map(d=>{
+    const rs=recs.filter(r=>r.kind==='milk'&&day(r.time)===d)
+    // 同一餐合并后按代表值只计一份；数量不同由家人选择的代表值为准。
+    return {date:d,value:rs.length?Math.round(stats.milkTotal(rs)):null,count:rs.length}
+  })
+}
+function mealRows(s,end,n){
+  const recs=allRecords(s)
+  const logs=(s.space&&s.space.logs)||s.logs||[]
+  return dates(end,n).map(d=>{
+    const rs=recs.filter(r=>day(r.time)===d)
+    const n2=stats.mealCount(rs,logs,d,d)
+    return {date:d,value:n2>0?n2:null,count:rs.filter(r=>r.kind==='meal').length}
+  })
+}
+function numberLogs(space,kind){
+  return ((space&&space.logs)||[]).filter(l=>l&&l.kind===kind).map(l=>({day:l.day,value:parseFloat(l.text)})).filter(x=>Number.isFinite(x.value))
+}
+function growthRows(space,end,n,kind){
+  const logs=numberLogs(space,kind)
+  return dates(end,n).map(d=>{
+    const xs=logs.filter(l=>l.day===d)
+    return {date:d,value:xs.length?xs[xs.length-1].value:null}
+  })
+}
+function doneItems(space){return ((space&&space.care&&space.care.done)||[]).filter(x=>x&&x.date)}
+function readingRows(s,space,end,n){
+  const done=doneItems(space).filter(x=>x.type==='book')
+  return dates(end,n).map(d=>{
+    const xs=done.filter(x=>x.date===d)
+    return {date:d,value:xs.length?xs.length:null}
+  })
+}
+function activityRows(s,space,end,n){
+  const recs=allRecords(s)
+  return dates(end,n).map(d=>{
+    const dayRecs=recs.filter(r=>day(r.time)===d)
+    const n2=stats.playCount(dayRecs,space&&space.care&&space.care.done,d,d)
+    return {date:d,value:n2>0?n2:null}
+  })
+}
+function stat(rows,key='value'){
+  const vals=rows.map(r=>r[key]).filter(v=>v!==null&&v!==undefined&&Number.isFinite(v))
+  return {days:vals.length,avg:vals.length?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length*10)/10:null,total:vals.reduce((a,b)=>a+b,0)}
+}
+function line(rows,unit='',empty='未记录'){
+  return rows.map(r=>r.date.slice(5)+' '+(r.value===null||r.value===undefined?empty:r.value+unit)).join(' · ')
+}
+function summaryText(rows,unit='',name=''){
+  const st=stat(rows)
+  return name+'：'+(st.days?'有记录 '+st.days+' 天，日均 '+st.avg+unit:'每天均未记录')+'（未记录不等于 0，不预测）'
+}
+// 周报：仅依据近 7 天真实记录生成，不虚构空白日期。
+function weekly(s,space,end,n=7,now=Date.now()){
+  const from=offset(end,-(n-1))
+  const sleep=sleepRows(space,end,n,now),milk=milkRows(s,end,n),meal=mealRows(s,end,n),read=readingRows(s,space,end,n),act=activityRows(s,space,end,n)
+  const firsts=(space.firsts||[]).filter(f=>f&&f.date>=from&&f.date<=end)
+  const wishes=(space.wishes||[]).filter(w=>w&&w.done&&w.done>=from&&w.done<=end)
+  const lines=[
+    '睡眠：'+line(sleep,' 分钟'),
+    '奶量：'+line(milk,' ml'),
+    '辅食次数：'+line(meal,' 次'),
+    '阅读：'+line(read,' 本'),
+    '亲子活动：'+line(act,' 次'),
+    summaryText(sleep,' 分钟','睡眠小结'),
+    summaryText(milk,' ml','奶量小结'),
+    summaryText(meal,' 次','辅食小结'),
+    '第一次：'+(firsts.length?firsts.map(f=>f.title+'（'+f.date.slice(5)+'）').join('、'):'未记录'),
+    '完成的小事：'+(wishes.length?wishes.map(w=>w.title+'（'+w.done.slice(5)+'）').join('、'):'未记录')
+  ]
+  return {from,to:end,title:'近 '+n+' 天周报（'+from+' 至 '+end+'）',lines,data:{sleep,milk,meal,read,act}}
+}
+const SECTIONS={
+  sleep:{label:'睡眠',unit:' 分钟',rows:(s,sp,e,n,now)=>sleepRows(sp,e,n,now),name:'睡眠'},
+  milk:{label:'奶量',unit:' ml',rows:(s,sp,e,n)=>milkRows(s,e,n),name:'奶量'},
+  meal:{label:'辅食',unit:' 次',rows:(s,sp,e,n)=>mealRows(s,e,n),name:'辅食次数'},
+  growth:{label:'身高体重',growth:true},
+  reading:{label:'阅读',unit:' 本',rows:(s,sp,e,n)=>readingRows(s,sp,e,n),name:'阅读'},
+  activity:{label:'活动',unit:' 次',rows:(s,sp,e,n)=>activityRows(s,sp,e,n),name:'亲子活动'},
+  firsts:{label:'第一次',rows:(s,sp,e,n,now)=>null,text:(s,sp,e,n)=>{const from=offset(e,-(n-1));const xs=(sp.firsts||[]).filter(f=>f&&f.date>=from&&f.date<=e);return '第一次：'+(xs.length?xs.map(f=>f.title+'（'+f.date.slice(5)+'）').join('、'):'未记录')}},
+  wishes:{label:'100 件小事',text:(s,sp,e,n)=>{const from=offset(e,-(n-1));const xs=(sp.wishes||[]).filter(w=>w&&w.done&&w.done>=from&&w.done<=e);return '完成的小事：'+(xs.length?xs.map(w=>w.title+'（'+w.done.slice(5)+'）').join('、'):'未记录')}}
+}
+const ALL_SECTIONS=['sleep','milk','meal','growth','reading','activity','firsts','wishes']
+// 随访摘要：按家人勾选的项目生成可预览、可导出的文本；缺失数据明确写「未记录」。
+function followup(s,space,end,selected=ALL_SECTIONS,days=7,now=Date.now()){
+  const sel=ALL_SECTIONS.filter(k=>selected.includes(k))
+  const lines=['随访摘要 · 近 '+days+' 天（'+offset(end,-(days-1))+' 至 '+end+'）','宝宝：'+s.baby.name+'　家庭日期：'+end]
+  const data={}
+  for(const k of sel){
+    const sec=SECTIONS[k]
+    if(sec.growth){
+      const h=growthRows(space,end,days,'身高 cm'),w=growthRows(space,end,days,'体重 kg')
+      data.growth={height:h,weight:w}
+      const hl=h.filter(x=>x.value!==null),wl=w.filter(x=>x.value!==null)
+      lines.push('身高：'+(hl.length?hl[hl.length-1].value+' cm（最近记录 '+hl[hl.length-1].date+'）':'未记录'))
+      lines.push('体重：'+(wl.length?wl[wl.length-1].value+' kg（最近记录 '+wl[wl.length-1].date+'）':'未记录'))
+    }else if(sec.text){lines.push(sec.text(s,space,end,days))}
+    else{
+      const rows=sec.rows(s,space,end,days,now)
+      data[k]=rows
+      lines.push(sec.label+'：'+line(rows,sec.unit))
+      lines.push('　'+summaryText(rows,sec.unit,sec.name))
+    }
+  }
+  const prefs=space.prefs||{}
+  if(prefs.followNote)lines.push('家长就诊备注：'+prefs.followNote)
+  lines.push('说明：仅汇总家人录入的数据，供就诊沟通参考，不做诊断；未记录不代表为零。')
+  return {title:'随访摘要（近 '+days+' 天）',from:offset(end,-(days-1)),to:end,selected:sel,lines,text:lines.join('\n'),data}
+}
+module.exports={dates,allRecords,sleepRows,milkRows,mealRows,growthRows,readingRows,activityRows,stat,line,summaryText,weekly,followup,SECTIONS,ALL_SECTIONS}
+
+return module.exports})();
+modules['./memories']=(()=>{const module={};
+// 一年前的今天：只匹配真实存在的公历日期；2 月 29 日只在去年也为闰年时出现，不映射到 2 月 28 日。
+function isLeap(y){return y%4===0&&(y%100!==0||y%400===0)}
+const pad=n=>String(n).padStart(2,'0')
+function pastDate(date,years=1){
+  if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return null
+  const [y,m,d]=date.split('-').map(Number)
+  const ty=y-years
+  if(ty<1900)return null
+  if(m===2&&d===29&&!isLeap(ty))return null
+  const target=ty+'-'+pad(m)+'-'+pad(d)
+  const when=new Date(Date.UTC(ty,m-1,d))
+  return when.getUTCFullYear()===ty&&when.getUTCMonth()===m-1&&when.getUTCDate()===d?target:null
+}
+function key(date,id){return date+'|'+id}
+// 只展示未被隐藏的真实往年记录；空白或全部隐藏时返回空数组，由界面决定不渲染模块。
+function visible(records,date,hidden){
+  return (records||[]).filter(r=>r&&!r.hidden&&!((hidden||[]).includes(key(date,r.id)))).slice(0,3)
+}
+module.exports={pastDate,visible,key,isLeap}
 
 return module.exports})();
 modules['./food']=(()=>{const module={};
@@ -2886,6 +3875,48 @@ function profile(state,returnTo){
 }
 return {home,family,profile,btn}
 }
+
+return module.exports})();
+modules['./tabbar']=(()=>{const module={};
+// 五栏自定义底栏的唯一配置来源：路由决定选中态，不依赖首次默认值或旧下标。
+const TABS=[
+  {key:'eat',page:'pages/eat/index',label:'吃饭'},
+  {key:'play',page:'pages/play/index',label:'陪伴'},
+  {key:'home',page:'pages/home/index',label:'今天'},
+  {key:'music',page:'pages/music/index',label:'听听'},
+  {key:'family',page:'pages/family/index',label:'我家'}
+]
+function indexOfRoute(route){
+  const clean=String(route||'').split('?')[0].replace(/^\//,'')
+  return TABS.findIndex(t=>t.page===clean)
+}
+function indexOfPage(page){
+  const clean=String(page||'').split('?')[0].replace(/^\//,'')
+  return TABS.findIndex(t=>t.key===clean||t.page===clean)
+}
+// 页面在 onShow / 数据刷新后调用；非底栏页面返回 -1 且不修改选中态。
+function sync(page,route,large){
+  if(!page||typeof page.getTabBar!=='function')return -1
+  const bar=page.getTabBar()
+  if(!bar||typeof bar.setData!=='function')return -1
+  let path=route
+  if(!path&&typeof getCurrentPages==='function'){
+    const stack=getCurrentPages()
+    const current=stack&&stack[stack.length-1]
+    path=current&&current.route
+  }
+  const index=indexOfRoute(path)
+  if(index<0)return -1
+  const patch={}
+  if(!bar.data||bar.data.selected!==index)patch.selected=index
+  if(large!==undefined&&(!bar.data||!!bar.data.large!==!!large))patch.large=!!large
+  if(Object.keys(patch).length)bar.setData(patch)
+  return index
+}
+function largeFor(state){
+  return !!(state&&state.space&&state.space.prefs&&state.space.prefs.large)
+}
+module.exports={TABS,indexOfRoute,indexOfPage,sync,largeFor}
 
 return module.exports})();
 function browserIO(){
