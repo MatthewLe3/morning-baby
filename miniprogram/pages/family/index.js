@@ -8,6 +8,7 @@ Page({
     if(/^[A-F0-9]{16}$/.test(code)){this.setData({code});this.sharedCode=true}
   },
   async onShow(){
+    if(this.syncTab)this.syncTab()
     const app=typeof getApp==='function'?getApp():null
     const shared=app&&app.globalData&&app.globalData.invite
     if(shared){this.setData({code:shared});app.globalData.invite='';this.sharedCode=true}

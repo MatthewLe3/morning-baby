@@ -1,4 +1,5 @@
 const hub=require('./hub')
+const tabbar=require('./tabbar')
 const store=require('./store')
 const player=require('./player')
 const backup=require('./backup')
@@ -158,10 +159,14 @@ function ioFor(page){
 }
 function makePage(section){
  return {
-   data:{lines:[],fields:[],current:'',playing:'',position:0,length:1,failed:'',recording:false},
+   data:{lines:[],fields:[],current:'',playing:'',position:0,length:1,failed:'',recording:false,large:false},
    onLoad(){this.revision=0;this.io=ioFor(this);this.hub=hub(this.io)},
    async onShow(){
-     try{await this.hub.open(section,!this.started);this.started=true;if(section==='music')progress(this)}
+     try{
+       if(section!=='growth')tabbar.sync(this,'pages/'+section+'/index',!!this.data.large)
+       await this.hub.open(section,!this.started);this.started=true;if(section==='music')progress(this)
+       if(section!=='growth')tabbar.sync(this,'pages/'+section+'/index',!!this.data.large)
+     }
      catch(e){this.setData({failed:e.message||'请下拉重试'})}
    },
    onHide(){if(this.data.recording&&this.finishRecording)this.finishRecording(true);if(section==='music'&&shared)shared.attach(()=>{})},

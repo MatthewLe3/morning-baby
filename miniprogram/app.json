@@ -7,13 +7,14 @@
     "backgroundColor": "#FFF9EF"
   },
   "tabBar": {
-    "color": "#876D5D", "selectedColor": "#B54E25", "backgroundColor": "#FFFDF9", "borderStyle": "white",
+    "custom": true,
+    "color": "#80665A", "selectedColor": "#9E431D", "backgroundColor": "#FFFAF2", "borderStyle": "white",
     "list": [
-      {"pagePath":"pages/home/index","text":"今日"},
       {"pagePath":"pages/eat/index","text":"吃饭"},
       {"pagePath":"pages/play/index","text":"陪伴"},
-      {"pagePath":"pages/music/index","text":"音乐"},
-      {"pagePath":"pages/family/index","text":"家庭"}
+      {"pagePath":"pages/home/index","text":"今天"},
+      {"pagePath":"pages/music/index","text":"听听"},
+      {"pagePath":"pages/family/index","text":"我家"}
     ]
   },
   "style":"v2",

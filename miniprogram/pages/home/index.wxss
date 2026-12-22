@@ -19,6 +19,6 @@
 .wrap .record{align-items:flex-start}
 .stamp{font-size:27rpx;color:#92512f;margin:4rpx 27rpx 0 0}
 .copy{font-size:28rpx;margin-top:7rpx;color:#745949;white-space:pre-wrap;word-break:break-all}
-.shade{position:fixed;inset:0;top:0;bottom:0;left:0;right:0;background:rgba(63,40,23,.3);z-index:5;display:flex;align-items:flex-end}
+.shade{position:fixed;inset:0;top:0;bottom:0;left:0;right:0;background:rgba(63,40,23,.3);z-index:99;display:flex;align-items:flex-end}
 .sheet{background:white;padding:42rpx 36rpx calc(30rpx + env(safe-area-inset-bottom));border-radius:44rpx 44rpx 0 0;width:100%;box-sizing:border-box}
 .sheet .memo{height:202rpx}

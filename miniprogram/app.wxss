@@ -1,5 +1,5 @@
 page{background:#fff9ef;color:#48342a;font-size:30rpx;line-height:1.55}
-.wrap{padding:22rpx 34rpx 64rpx;max-width:650px;margin:auto}
+.wrap{padding:22rpx 34rpx calc(228rpx + env(safe-area-inset-bottom));max-width:650px;margin:auto}
 .wrap .row,.wrap .section,.sheet .row,.wrap .line{display:flex;align-items:center;justify-content:space-between}
 .wrap .line{padding:24rpx 0;border-bottom:1rpx solid #f2e8dd}
 .wrap .line:last-child{border:0}

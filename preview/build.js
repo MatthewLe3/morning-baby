@@ -2,7 +2,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const root=path.join(__dirname,'..','miniprogram')
 const read=file=>fs.readFileSync(path.join(root,file),'utf8')
-const assets=Object.fromEntries(fs.readdirSync(path.join(root,'assets')).map(f=>[f.split('.')[0],'data:image/svg+xml;base64,'+Buffer.from(read('assets/'+f)).toString('base64')]))
+const assets=Object.fromEntries(fs.readdirSync(path.join(root,'assets'),{withFileTypes:true}).filter(d=>d.isFile()).map(d=>[d.name.split('.')[0],'data:image/svg+xml;base64,'+Buffer.from(read('assets/'+d.name)).toString('base64')]))
 const styles=['app.wxss','pages/home/index.wxss'].map(read).join('\n')
   .replace(/(\d+)rpx/g,(_,n)=>'calc(var(--unit) * '+n+')').replace('.symbol image','.symbol img')
 const modules=['age','model','space','store','food','books','toys','kitchen','play','growth','melody','music','player','backup','hub','views'].map(name=>

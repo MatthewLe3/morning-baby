@@ -1,0 +1,14 @@
+<view class="bar {{large?'large':''}}" aria-role="tablist">
+  <block wx:for="{{tabs}}" wx:key="key">
+    <view wx:if="{{item.key==='home'}}" class="item center {{selected===index?'on':''}}" data-index="{{index}}" bindtap="tap" hover-class="press" aria-role="tab" aria-label="今天，回到首页">
+      <view class="sun {{selected===index?'live':'dim'}}">
+        <image class="sun-icon" src="/assets/tab/{{selected===index?'sun-on':'sun-off'}}.svg" />
+      </view>
+      <view class="label">{{item.label}}</view>
+    </view>
+    <view wx:else class="item {{selected===index?'on':''}}" data-index="{{index}}" bindtap="tap" hover-class="press" aria-role="tab" aria-label="{{item.label}}">
+      <view class="pill"><image class="icon" src="/assets/tab/{{item.key}}{{selected===index?'-on':''}}.svg" /></view>
+      <view class="label">{{item.label}}</view>
+    </view>
+  </block>
+</view>

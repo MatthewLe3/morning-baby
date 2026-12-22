@@ -1,4 +1,5 @@
 const store=require('./store')
+const tabbar=require('./tabbar')
 const {roles,types}=require('./model')
 const {ages}=require('./age')
 function toast(title){wx.showToast({title,icon:'none'})}
@@ -17,13 +18,21 @@ function describe(s) {
     members:s.members.map(m=>({...m,caption:roles[m.role]}))}
 }
 module.exports=()=>({
-  data:{demo:store.demo,s:{status:'loading'},loading:true,error:'',busy:false},
-  onShow(){this.reload()},
+  data:{demo:store.demo,s:{status:'loading'},loading:true,error:'',busy:false,prefs:{}},
+  onShow(){this.syncTab();this.reload()},
   onPullDownRefresh(){this.reload().finally(()=>wx.stopPullDownRefresh())},
+  syncTab(){
+    const prefs=(this.data.s&&this.data.s.space&&this.data.s.space.prefs)||this.data.prefs||{}
+    tabbar.sync(this,this.route,!!prefs.large)
+  },
   async reload(){
     if(this.refreshing)return
     this.refreshing=true
-    try{this.setData(describe(await store.send()))}
+    try{
+      const page=describe(await store.send())
+      this.setData({...page,prefs:(page.s.space&&page.s.space.prefs)||{}})
+      this.syncTab()
+    }
     catch(e){this.setData({loading:false,s:{status:'error'},error:e.message||'读取失败，请重试'})}
     finally{this.refreshing=false}
   },
