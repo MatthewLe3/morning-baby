@@ -4,14 +4,17 @@ const {check,clock}=require('./model')
 module.exports=h=>{
  const {q,s,io,row,button:b,tabs,save,read,admin,toggle,uid}=h
  const f=read('food',F.blank(false))
- const edit=(title,fn,active)=>admin&&b(title,fn,active)
+ if(!Array.isArray(f.deductions))f.deductions=[]
+ if(!Array.isArray(f.history))f.history=[]
+ const edit=(title,fn,active)=>h.write&&b(title,fn,active)
  const commit=async()=>{await save('food',f)}
  const recipes=F.catalog(f)
  const get=id=>recipes.find(x=>x.id===id)
  const start=q.week||F.monday(s.date)
  const warn='仅供家长排餐参考。先确认进食准备和食材，遵循随访医嘱。全程坐直看护，避免硬、圆、黏和带刺食物。'
- const pages=['一周食谱','菜谱','食材','采购','冰箱','偏好']
+ const pages=['一周食谱','菜谱','食材','采购','冰箱','偏好','尝试日历']
  const tab=tabs('tab',pages)
+ const who=()=>({id:s.me,name:s.name,role:s.role})
  function show(id){q.recipe=id;q.tab=1}
  function fail(){q.recipe='';q.slot='';q.page=0}
  // 菜谱记用餐与首页辅食写入同一条实际记录，计划餐次通过 plan.key 关联；报告不再重复计数。
@@ -25,22 +28,40 @@ module.exports=h=>{
        plan:key?{key,date:key.slice(0,10),slot:Number(key.slice(-1))||0,recipeId:r.id,title:r.title}:undefined})
    })
  }
+ // 吃完由家人确认扣减库存：同一扣减号重复提交不会多扣；撤回可恢复。
+ function deductFor(r,key){
+   return h.write&&b('吃完扣库存',async()=>{
+     const plan='按配方从库存扣减：'+r.parts.map((p,i)=>p+' '+r.grams[i]+' g').join('、')+'。过期或不足的食材不会扣成负数。'
+     if(!await io.confirm('确认「'+r.title+'」已经吃完？\n'+plan+'\n撤回可恢复库存。'))return
+     const id='dd-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6)
+     let res
+     try{res=F.deduct(f,s,{id,recipeId:r.id,date:key?key.slice(0,10):s.date},who())}
+     catch(e){io.toast(e.message||'无法扣减库存');return}
+     await commit()
+     io.toast(res.duplicate?'已记录过这次扣减':res.deduction.items.length?'已扣减 '+res.deduction.items.length+' 项库存':'已记录（没有可扣减的可用库存）')
+   })
+ }
+ function undoDeduct(d){
+   return h.write&&b('撤回扣减',async()=>{
+     try{F.undoDeduct(f,d.id,who(),Date.now())}
+     catch(e){io.toast(e.message||'无法撤回');return}
+     await commit();io.toast('已恢复库存')
+   })
+ }
  function week(){
+   const bad=F.conflicts(f,s,start)
    row(start+' 至 '+F.offset(start,6),f.ready?'只推荐已确认的食材 · '+F.textures[f.texture]+' · '+['自动','自定','混合'][f.mode]:'请到偏好确认辅食准备，再到食材页标记已尝试。',[
      b('上周',()=>{q.week=F.offset(start,-7)}),b('本周',()=>{q.week=F.monday(s.date)}),b('下周',()=>{q.week=F.offset(start,7)}),
      f.mode!==1&&edit('生成本周',async()=>{F.generate(f,s,start,Date.now()%997);await commit();io.toast('已生成，锁定餐次保留')},true),
      edit('复制到下周',async()=>{
-       if(!await io.confirm('覆盖下周未锁定的对应餐次？'))return
-       let count=0
-       for(let n=0;n<7;n++)for(let j=0;j<f.count;j++){
-         const k=F.offset(start,n)+'_'+j,d=F.offset(start,n+7)+'_'+j
-         if(!f.locked.includes(d)&&!F.reason(get(f.plan[k]),f,s)){f.plan[d]=f.plan[k];count++}
-       }
-       check(count,'没有可复制的餐次')
-       await commit();q.week=F.offset(start,7)
+       if(!await io.confirm('把本周未锁定且无冲突的餐次复制到下周？覆盖下周未锁定的对应餐次。'))return
+       const res=F.copyNext(f,s,start)
+       check(res.count,'没有可复制的餐次（可能全部锁定或存在冲突）')
+       await commit();q.week=F.offset(start,7);io.toast('已复制 '+res.count+' 个餐次'+(res.skipped?'，跳过 '+res.skipped+' 个':''))
      })])
-   if(!admin)row('共享周计划','管理员可修改安排，照护者可记用餐。'+(h.demo?'可在家庭页切换到妈妈（管理员）。':''))
+   if(!h.write)row('共享周计划','只读成员可查看；照护成员可记用餐，家庭排餐与扣减对全家可见。')
    if(!Object.keys(f.plan).some(k=>k>=start&&k.slice(0,10)<=F.offset(start,6)))row('本周还没有安排',warn,[edit('先看偏好',()=>q.tab=5),edit('选食材',()=>q.tab=2)])
+   if(bad.length)row('冲突餐次 · '+bad.length+' 个已暂停','以下已排、已锁或复制的餐次与当前禁用/疑似过敏/未确认食材冲突，已醒目标记并暂停，不会根据月龄自动解除，也不会擅自换菜：\n'+bad.map(x=>x.date+' '+F.slots[x.slot]+(x.locked?'（已锁）':'')+' · '+x.title+' · '+x.reason).join('\n'),bad.filter(x=>x.locked&&edit).slice(0,4).map(x=>edit('解锁 '+x.date.slice(5)+' '+F.slots[x.slot],async()=>{f.locked=toggle(f.locked,x.key);await commit()})))
    const current=s.date>=start&&s.date<=F.offset(start,6)?Math.round((Date.parse(s.date)-Date.parse(start))/86400000):0
    const d=tabs('weekday',Array.from('一二三四五六日'),current)
    const date=F.offset(start,d)
@@ -48,9 +69,9 @@ module.exports=h=>{
    for(let j=0;j<f.count;j++){
      const k=date+'_'+j,r=get(f.plan[k]),lock=f.locked.includes(k),reason=F.reason(r,f,s)
      const linked=s.records.some(x=>x.kind==='meal'&&x.plan&&x.plan.key===k)
-     row(F.slots[j]+'　'+(r?r.title:'待安排')+(lock?' · 已锁':'')+(linked?' · 已记实际用餐':''),
+     row((reason?'⚠ 暂停 · ':'')+F.slots[j]+'　'+(r?r.title:'待安排')+(lock?' · 已锁':'')+(linked?' · 已记实际用餐':''),
        reason||r.parts.join('、')+' · '+r.minutes+' 分钟',[
-       r&&b('做法',()=>{q.slot='';show(r.id)}),r&&!reason&&rate(r,k),
+       r&&b('做法',()=>{q.slot='';show(r.id)}),r&&!reason&&rate(r,k),r&&!reason&&deductFor(r,k),
        !lock&&edit('选菜',()=>{fail();q.slot=k;q.tab=1;q.only=true;q.search=''}),
        !lock&&f.mode!==1&&edit('换一道',async()=>{F.generate(f,s,start,Date.now()%997,k);await commit()}),
        r&&edit(lock?'解锁':'锁定',async()=>{f.locked=toggle(f.locked,k);await commit()}),
@@ -58,7 +79,7 @@ module.exports=h=>{
    }
    row('全周一览',Array.from('一二三四五六日',(n,d)=>'周'+n+'　'+F.slots.slice(0,f.count).map((_,j)=>{
      const r=get(f.plan[F.offset(start,d)+'_'+j])
-     return !r?'—':F.reason(r,f,s)?'需核对':r.title
+     return !r?'—':F.reason(r,f,s)?'⚠需核对':r.title
    }).join(' / ')).join('\n'))
  }
  if(tab===0){week();return}
@@ -70,23 +91,24 @@ module.exports=h=>{
    },true)
    const fav=r=>edit(f.favorites.includes(r.id)?'取消收藏':'收藏',async()=>{f.favorites=toggle(f.favorites,r.id);await commit()})
    if(selected){
-     const r=selected,why=F.reason(r,f,s)
-     row(r.title,why||F.textures[f.texture]+' · '+r.minutes+' 分钟',[b('返回菜谱',()=>{q.recipe=''}),fav(r),!why&&assign(r),!why&&rate(r)])
-     row('备料参考 · 非进食定量',r.parts.map((x,i)=>x+' '+r.grams[i]+' g'+(F.allergies(x)?' · 含'+F.allergies(x):'')).join('\n'))
+     const r=selected,why=F.reason(r,f,s),d=F.detail(r,f)
+     row(r.title,why||F.textures[f.texture]+' · '+r.minutes+' 分钟',[b('返回菜谱',()=>{q.recipe=''}),fav(r),!why&&assign(r),!why&&rate(r),!why&&deductFor(r)])
+     row('备料参考 · 非进食定量',d.prep+'\n建议质地：'+d.texture)
+     row('替换方式（仅同组且已确认的食材）',r.parts.map(p=>p+' → '+(d.swaps[p]&&d.swaps[p].length?d.swaps[p].join(' / '):'暂无已确认的替换')).join('\n'))
      row('做法',r.steps+'\n'+['按家长确认的质地处理成均匀细泥，检查无硬块。','充分压软并切碎，检查无长纤维或硬块。','只保留可以轻松压烂的小颗粒，按咀嚼能力调整。'][f.texture]+'\n'+warn)
-     row('出餐前核对','备料重量仅用于估算采购。检查配料表和交叉接触风险，现做现吃，吃剩的部分不再留用。自建菜谱须由家长审核。')
+     row('出餐前核对',d.checks.join('\n')+'\n配料表与交叉接触风险需家长核对；现做现吃，吃剩的不再留用。自建菜谱须由家长审核。')
      return
    }
    if(q.slot)row('正在选菜 · '+q.slot.slice(0,10)+' '+F.slots[Number(q.slot.slice(-1))],'仅可选用当前符合条件的组合。',[b('取消选菜',()=>{fail();q.tab=0})])
-   row('家庭菜谱 · '+recipes.length+' 道','内置为食材搭配模板，按已确认质地加工。自建菜谱请完整填写所有配料，包括辅料。',[
+   row('家庭菜谱 · '+recipes.length+' 道','内置为食材搭配模板，按已确认质地加工。自建菜谱请完整填写所有配料、替换方式与需核对项。',[
     edit('自建菜谱',async()=>{
-      const a=await io.ask('自建菜谱',[['title','菜名',''],['parts','食材，用空格分开',''],['grams','对应克数，用空格分开',''],['minutes','分钟','30','number'],['steps','制作步骤','','textarea']])
+      const a=await io.ask('自建菜谱',[['title','菜名',''],['parts','食材，用空格分开',''],['grams','对应克数，用空格分开',''],['minutes','分钟','30','number'],['steps','制作步骤','','textarea'],['swap','替换方式（可选）',''],['checks','需特别核对的配料（可选）','']])
       if(!a)return
       const parts=F.split(a.parts),grams=F.split(a.grams).map(Number)
       check(a.title&&a.steps&&+a.minutes>0&&parts.length>0&&parts.every(x=>F.foods.includes(x))&&grams.length===parts.length&&grams.every(x=>x>0&&x<10000),'须使用食材库名称并逐项填写克数')
       check(!/蜂蜜|整粒坚果|整颗坚果|生鸡蛋/.test(a.title+a.steps),'请核对安全性，不能加入该食材或做法')
       check(await io.confirm('已核对全部配料、过敏原和制作步骤，并确认适合宝宝当前进食能力？'),'未添加菜谱')
-      f.custom.unshift({...a,parts,grams,minutes:+a.minutes,id:uid()});await commit();q.only=false;q.fav=false;q.search='';q.page=0
+      f.custom.unshift({...a,parts,grams,minutes:+a.minutes,id:uid(),swap:a.swap||'',checks:a.checks||''});await commit();q.only=false;q.fav=false;q.search='';q.page=0
     }),b('仅收藏',()=>{q.fav=!q.fav;q.page=0},q.fav),b('可安排',()=>{q.only=!q.only;q.page=0},q.only)])
    const term=h.search()
    const arr=recipes.filter(r=>(!q.fav||f.favorites.includes(r.id))&&(!(q.only||q.slot)||!F.reason(r,f,s))&&(r.title+r.parts.join(' ')).includes(term))
@@ -94,24 +116,31 @@ module.exports=h=>{
    return
  }
  if(tab===2){
-   row('食材档案 · '+F.foods.length+' 项','登记项不代表适合当前月龄。疑似或确诊过敏先暂停并咨询专业人员。档案备注不参与自动识别，请逐项标记禁忌。',[b(q.flag?'全部食材':'只看已标记',()=>{q.flag=!q.flag;q.page=0})])
+   row('食材档案 · '+F.foods.length+' 项','登记项不代表适合当前月龄。疑似或确诊过敏先暂停并咨询专业人员。档案备注不参与自动识别，请逐项标记禁忌；疑似过敏与禁用不会因月龄增长自动解除。',[b(q.flag?'全部食材':'只看已标记',()=>{q.flag=!q.flag;q.page=0})])
    const word=h.search()
    for(const name of h.pages(F.foods.filter(n=>n.includes(word)&&(!q.flag||f.tried[n])))){
      const status=f.tried[name]||'未尝试'
+     const prev=f.history.find(x=>x.name===name)||{}
      const hist=f.history.filter(x=>x.name===name)
-     row(name+' · '+status,hist.length?'首次记录 '+hist[hist.length-1].date+' · '+hist.length+' 条\n'+hist.slice(0,3).map(x=>x.date+' '+x.note).join('\n'):'',[
+     row(name+' · '+status,hist.length?'最近 '+hist[0].date+' · '+hist.length+' 条'+(prev.accept?' · 接受：'+prev.accept:'')+(prev.reaction&&prev.reaction!=='无明显反应'?' · 反应：'+prev.reaction:'')+(prev.follow?'\n随访：'+prev.follow:'')+'\n'+hist.slice(0,3).map(x=>x.date+' '+x.status+(x.accept?' '+x.accept:'')+(x.reaction?' '+x.reaction:'')).join('\n'):'',[
        edit('更新状态',async()=>{
-        const a=await io.ask(name,[['status','状态',status,F.statuses],['note','试吃反应或备注','']])
+        const a=await io.ask(name,[['status','状态',status,F.statuses],['accept','实际接受情况',prev.accept||'未记录',['未记录','很爱吃','愿意吃','勉强吃','拒绝']],['reaction','反应',prev.reaction||'无明显反应',['无明显反应','疑似皮疹','疑似呕吐','疑似腹泻','疑似咳嗽','其他']],['follow','随访备注',prev.follow||'','textarea']])
         if(!a)return
-        if(['疑似过敏','禁用'].includes(status)&&!['疑似过敏','禁用'].includes(a.status)&&!await io.confirm('解除限制前请确认已获专业指导。继续吗？'))return
-        f.tried[name]=a.status;f.history.unshift({name,status:a.status,date:s.date,note:a.note,by:s.name});await commit()
-       }),edit('禁用',async()=>{f.tried[name]='禁用';await commit()})])
+        if(['疑似过敏','禁用'].includes(status)&&!['疑似过敏','禁用'].includes(a.status)&&!await io.confirm('解除限制前请确认已获专业指导或随访意见。继续吗？'))return
+        let nextStatus=a.status
+        if(a.reaction&&a.reaction!=='无明显反应'&&!['疑似过敏','禁用'].includes(nextStatus)){
+          if(await io.confirm('记录了「'+a.reaction+'」。是否同时把「'+name+'」标为疑似过敏并暂停推荐？'))nextStatus='疑似过敏'
+        }
+        f.tried[name]=nextStatus
+        f.history.unshift({name,status:nextStatus,date:s.date,accept:a.accept,reaction:a.reaction,follow:a.follow||'',note:a.follow||'',by:s.name,time:Date.now()})
+        await commit()
+       }),edit('禁用',async()=>{f.tried[name]='禁用';f.history.unshift({name,status:'禁用',date:s.date,accept:'',reaction:'',follow:'家长手动禁用',note:'家长手动禁用',by:s.name,time:Date.now()});await commit()})])
    }
    return
  }
  if(tab===3){
    const items=F.shopping(f,s,start).map(([n,g])=>n+' · '+g+' g').concat(f.extra)
-   row('采购清单 · '+start,'合并可用餐次，扣除足够覆盖本周的库存。过敏冲突的餐次不计入。',[
+   row('采购清单 · '+start,'按本周可用的餐次合并，扣除足够覆盖整周（至 '+F.offset(start,6)+'）的可用库存。已过期或会在周内到期的库存不抵扣采购量；过敏冲突的餐次不计入。',[
      edit('加一项',async()=>{const d=await io.ask('采购',[['name','物品和数量','']]);if(d&&d.name){f.extra.push(d.name);await commit()}})])
    if(!items.length)row('暂时无需采购','可先生成周食谱或手动添加。')
    for(const name of items){const k=start+name,on=f.bought.includes(k);row((on?'✓ ':'')+name,'',[edit(on?'取消购买':'买到了',async()=>{f.bought=toggle(f.bought,k);await commit()},on)])}
@@ -125,8 +154,57 @@ module.exports=h=>{
     check(F.foods.includes(d.name)&&d.grams!==''&&+d.grams>=0&&+d.grams<100000&&d.expires,'请使用食材库名称，填写数量和日期')
     f.stock[d.name]={grams:+d.grams,expires:d.expires};await commit()
    }
-   row('家中食材','标记未来三天内到期的库存。',[edit('添加库存',()=>stock(),true)])
-   for(const [n,u] of Object.entries(f.stock))row(n+' · '+u.grams+' g',u.expires+(u.expires<s.date?' 已到期，请勿使用':u.expires<=F.offset(s.date,3)?' 即将到期':''),[edit('修改',()=>stock(n)),b('查菜谱',()=>{fail();q.search=n;q.tab=1})])
+   const {usable,expired,soon}=F.stockNow(f,s)
+   const names=Object.keys(usable)
+   if(!q.excluded||!Array.isArray(q.excluded))q.excluded=[]
+   const picked=names.filter(n=>!q.excluded.includes(n))
+   row('早安的小冰箱','勾选现有库存食材，下面优先列出「现在能做的菜」，再列还缺哪些食材。过期库存不计入可用量，也不会抵扣采购。',[edit('添加库存',()=>stock(),true)])
+   if(names.length)row('勾选现有食材','点一下取消或重新勾选；当前已勾选 '+picked.length+' / '+names.length+' 项。',names.map(n=>b(n+' '+(q.excluded.includes(n)?'✕':'✓'),()=>{q.excluded=h.toggle(q.excluded,n)},!q.excluded.includes(n))))
+   if(expired.length)row('已过期 · 未计入可用量',expired.join('、')+' 已过期，请勿给宝宝使用；过期库存不会抵扣采购清单。',[edit('修改/清理',()=>stock(expired[0]))])
+   if(soon.length)row('临期提醒',soon.join('、')+' 将在 '+F.offset(s.date,3)+' 前到期，请尽快安排使用或核对新鲜度。')
+   const res=F.cookable(f,s,picked)
+   row('现在能做 · '+res.can.length+' 道',res.can.length?'优先列出现有库存就能覆盖的菜（最早到期的排前面）。':'当前勾选的库存还不足以覆盖任何完整菜谱；可勾选更多食材，或查看下方缺料列表。')
+   for(const x of res.can.slice(0,6)){
+     row(x.recipe.title,'可做 · 约 '+x.recipe.minutes+' 分钟 · 库存最早到期 '+(x.expires==='9999-12-31'?'不限':x.expires)+' · '+x.recipe.parts.map((p,i)=>p+' '+x.recipe.grams[i]+' g').join('、'),[
+       b('做法',()=>show(x.recipe.id)),deductFor(x.recipe),h.write&&b('放入某餐',async()=>{
+         const d=await io.ask('放入哪一餐',[['slot','日期与餐次',s.date+'_0',Array.from({length:7},(_,day)=>Array.from({length:f.count},(_,j)=>{
+           const k=F.offset(s.date,day)+'_'+j
+           return k+' '+(day===0?'今天':F.offset(s.date,day).slice(5))+' '+F.slots[j]
+         })).flat()]])
+         if(!d)return
+         const key=d.slot.split(' ')[0]
+         check(!f.locked.includes(key)&&!F.reason(x.recipe,f,s),'该餐已锁定或食材受限')
+         f.plan[key]=x.recipe.id;await commit();q.tab=0;q.week=key.slice(0,10);io.toast('已放入计划')
+       })
+     ])
+   }
+   row('还缺食材 · '+res.lack.length+' 道',res.lack.length?'这些菜只差 1–2 样食材；补齐后即可加入「现在能做」。':'没有只差少量食材的候选。')
+   for(const x of res.lack.slice(0,6))row(x.recipe.title,'还缺：'+x.missing.map(m=>m.name+' '+m.need+' g（现有 '+m.have+' g）').join('、'),[b('查看做法',()=>show(x.recipe.id))])
+   row('库存明细','库存只影响采购与「现在能做」列表，不会自动改变已排或已锁的餐次。')
+   if(!Object.keys(f.stock).length)row('还没有登记库存','先添加家中现有食材与到期日期。')
+   for(const [n,u] of Object.entries(f.stock||{}))row(n+' · '+u.grams+' g',u.expires+(u.expires<s.date?' 已到期，请勿使用':u.expires<=F.offset(s.date,3)?' 即将到期':''),[edit('修改',()=>stock(n)),b('查菜谱',()=>{fail();q.search=n;q.tab=1})])
+   const ds=(f.deductions||[]).slice(0,6)
+   if(ds.length){
+     row('最近扣减','吃完确认扣减库存；撤回会把当时扣掉的克数恢复。')
+     for(const d of ds)row((d.undone?'已撤回 · ':'')+d.title,d.date+' · '+d.byName+(d.items.length?' · '+d.items.map(x=>x.name+' -'+x.used+' g（余 '+x.after+' g）').join('、'):' · 当时没有可用库存可扣'),[!d.undone&&undoDeduct(d)])
+   }
+   return
+ }
+ if(tab===6){
+   row('食物尝试日历','按日期查看实际尝试、接受情况、反应与随访备注。疑似反应或禁用会阻止推荐，解除需家长明确确认，不随月龄自动解除。')
+   const hist=(f.history||[]).slice().sort((a,b)=>String((b.date||'')+(b.time||'')).localeCompare(String((a.date||'')+(a.time||''))))
+   if(!hist.length)row('还没有尝试记录','到「食材」页更新状态时，可同时记录接受情况、反应与随访备注。')
+   const groups=[]
+   for(const x of hist){
+     const d=x.date||'未记日期'
+     let g=groups.find(v=>v.date===d)
+     if(!g){g={date:d,items:[]};groups.push(g)}
+     g.items.push(x)
+   }
+   for(const g of groups.slice(0,7)){
+     row(g.date+' · '+g.items.length+' 项',g.items.map(x=>x.name+' · '+x.status+(x.accept?' · 接受：'+x.accept:'')+(x.reaction&&x.reaction!=='无明显反应'?' · 反应：'+x.reaction:'')+(x.follow?' · 随访：'+x.follow:'')).join('\n'),[b('去食材页',()=>{q.tab=2;q.search=''})])
+   }
+   if(groups.length>7)row('还有更早的尝试记录','已按日期合并；完整历史保存在家庭资料中，可在「食材」页逐项查看。')
    return
  }
  row('辅食设置',warn+'\n'+(f.ready?'家长已确认':'尚未确认')+' · '+F.textures[f.texture]+' · 每日 '+f.count+' 餐\n'+['自动','自定','混合'][f.mode]+'模式 · 最长 '+f.limit+' 分钟\n优先 '+(f.prefer||'不限')+'　避免 '+(f.avoid||'无额外设置'),[

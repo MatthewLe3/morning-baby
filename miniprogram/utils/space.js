@@ -87,12 +87,13 @@ function validateFood(v){
   check(isObj(v),'无效资料')
   check(typeof v.ready==='boolean'&&Number.isInteger(v.texture)&&v.texture>=0&&v.texture<=2,'无效资料')
   check(isObj(v.tried)&&Object.keys(v.tried).length<=500&&Object.values(v.tried).every(x=>typeof x==='string'&&x.length<=20),'无效资料')
-  check(Array.isArray(v.custom)&&v.custom.every(isObj)&&v.custom.length<=100,'无效资料')
+  check(Array.isArray(v.custom)&&v.custom.length<=100&&v.custom.every(x=>isObj(x)&&typeof x.title==='string'&&x.title.length<=40&&Array.isArray(x.parts)&&x.parts.length>0&&x.parts.length<=12&&x.parts.every(y=>typeof y==='string'&&y.length<=10)&&Array.isArray(x.grams)&&x.grams.length===x.parts.length&&x.grams.every(y=>typeof y==='number'&&y>0&&y<10000)),'无效资料')
   check(isStrArr(v.favorites)&&isStrArr(v.locked)&&isStrArr(v.bought)&&isStrArr(v.extra),'无效资料')
   check(isObj(v.plan)&&Object.values(v.plan).every(x=>typeof x==='string'),'无效资料')
   check(isObj(v.stock)&&Array.isArray(v.history)&&v.history.every(isObj),'无效资料')
   check(Number.isInteger(v.mode)&&v.mode>=0&&v.mode<=2&&Number.isInteger(v.count)&&v.count>=1&&v.count<=5,'无效资料')
   check(typeof v.limit==='number'&&v.limit>0&&v.limit<=300&&typeof v.prefer==='string'&&typeof v.avoid==='string','无效资料')
+  if(v.deductions!==undefined)check(Array.isArray(v.deductions)&&v.deductions.length<=200&&v.deductions.every(d=>isObj(d)&&typeof d.id==='string'&&typeof d.recipeId==='string'&&Array.isArray(d.items)),'无效资料')
 }
 // 单项资料上限：家庭文档本身限制 235000 字符，这里提前给出可读提示，避免写到一半失败。
 const CAPS={food:150000,care:90000,music:120000,tasks:60000,logs:60000,prefs:8000,media:60000,events:60000,recycle:60000,sleep:120000,firsts:60000}
@@ -148,7 +149,7 @@ function change(f,id,cmd,date){
     const v=cmd.value
     check(v&&typeof v==='object','无效资料')
     safe(v)
-    if(cmd.key==='prefs'||cmd.key==='food')check(who.role==='admin','仅管理员可修改家庭设置或食谱')
+    if(cmd.key==='prefs')check(who.role==='admin','仅管理员可修改家庭设置')
     validateSpaceValue(cmd.key,v,c,f)
     c.space[cmd.key]=v
     check(JSON.stringify(f.children).length<235000,'资料较多，请先导出备份并整理')

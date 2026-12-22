@@ -30,7 +30,7 @@ grains.forEach((g,i)=>veg.forEach((v,j)=>meat.forEach((m,k)=>{
 function blank(demo){
   const tried={}
   if(demo)grains.slice(0,3).concat(veg.slice(0,7),meat.slice(0,4)).forEach(name=>tried[name]='已尝试')
-  return {ready:demo,texture:0,tried,custom:[],favorites:[],plan:{},locked:[],stock:{},bought:[],extra:[],history:[],mode:0,count:3,limit:40,prefer:'',avoid:''}
+  return {ready:demo,texture:0,tried,custom:[],favorites:[],plan:{},locked:[],stock:{},bought:[],extra:[],history:[],deductions:[],mode:0,count:3,limit:40,prefer:'',avoid:''}
 }
 function allergies(name){
   if(/豆腐|豆干|豆浆|豆皮|黄豆|毛豆|千张/.test(name))return '大豆'
@@ -58,7 +58,7 @@ function generate(f,s,start,reseed=0,single=''){
   check(f.mode!==1||single,'完全自定模式请手动选菜')
   const recipes=catalog(f)
   const pool=recipes.filter(r=>!reason(r,f,s)&&r.minutes<=f.limit)
-  check(pool.length,'没有合适组合，请核对进食确认、已尝试食材和时长')
+  check(pool.length,(()=>{const d=diagnose(f,s);return '没有合适组合：'+(d.why.length?d.why.join('；'):'已确认的食材在时限内无法搭配，可放宽最长制作时间或补充已尝试食材')+'（不放宽安全限制）'})())
   const prefer=split(f.prefer)
   const age=months(s)
   const quality=r=>{
@@ -124,4 +124,126 @@ function nextMeal(s,f,now=Date.now()){
   }
   return null
 }
-module.exports={foods,slots,statuses,textures,months,offset,monday,list,blank,split,reason,catalog,generate,shopping,allergies,nextMeal,SLOT_TIMES}
+
+// 备料与替换等细节由同一份食材标识推导；仅作家庭备餐参考，不替代个体评估。
+const GROUPS=[grains,veg,meat]
+function detail(recipe,f){
+  const ban=split(f.avoid).concat(Object.keys(f.tried).filter(x=>['疑似过敏','禁用'].includes(f.tried[x])))
+  const swaps={}
+  for(const part of recipe.parts){
+    const group=GROUPS.find(g=>g.includes(part))||[]
+    swaps[part]=group.filter(x=>x!==part&&F_OK(x)).slice(0,3)
+  }
+  function F_OK(x){
+    if(ban.some(b=>x.includes(b)||b.includes(x)||(allergies(x)&&[allergies(x),b].includes(allergies(x)))))return false
+    return ['已尝试','喜欢'].includes(f.tried[x])
+  }
+  const checks=recipe.parts.map((x,i)=>x+' '+recipe.grams[i]+' g'+(allergies(x)?'（含'+allergies(x)+'，核对配料表）':'（家长核对来源与新鲜度）')).concat([textures[f.texture]+'：按家长确认的进食能力调整'])
+  const prep=recipe.parts.map((x,i)=>x+' '+recipe.grams[i]+' g，去骨去皮去籽、彻底清洗，现做现吃').join('；')
+  return {prep,swaps,checks,texture:textures[f.texture]||textures[0]}
+}
+function stockNow(f,s){
+  const usable={},expired=[],soon=[]
+  for(const [name,v] of Object.entries(f.stock||{})){
+    if(!v||!(v.grams>0))continue
+    if(!v.expires||v.expires>=s.date){
+      usable[name]=v
+      if(v.expires&&v.expires<=offset(s.date,3))soon.push(name)
+    }else expired.push(name)
+  }
+  return {usable,expired,soon}
+}
+// 从现有可用库存勾选食材：先列现在能做的菜，再列只缺 1–2 样食材的菜；过期库存永不当作可用量。
+function cookable(f,s,only){
+  const {usable,expired}=stockNow(f,s)
+  const pick=Array.isArray(only)&&only.length?new Set(only):null
+  const can=[],lack=[]
+  for(const r of catalog(f)){
+    if(reason(r,f,s))continue
+    if(pick&&!r.parts.some(p=>pick.has(p)))continue
+    const missing=[]
+    r.parts.forEach((p,i)=>{const need=r.grams[i],have=usable[p]?usable[p].grams:0;if(have<need)missing.push({name:p,need,have})})
+    if(!missing.length){
+      const dates=r.parts.map(p=>usable[p].expires||'9999-12-31')
+      can.push({recipe:r,expires:dates.sort()[0]})
+    }else if(missing.length<=2)lack.push({recipe:r,missing})
+  }
+  can.sort((a,b)=>a.expires.localeCompare(b.expires)||a.recipe.minutes-b.recipe.minutes)
+  lack.sort((a,b)=>a.missing.length-b.missing.length||a.recipe.minutes-b.recipe.minutes)
+  return {can,lack,expired,usable}
+}
+// 吃完扣减：同一扣减号重复提交不重复扣；撤回时把当时扣掉的克数加回当前库存（若已重新登记则累加）。
+function deduct(f,s,cmd,who){
+  check(who&&who.role!=='viewer','当前为只读成员')
+  check(typeof cmd.id==='string'&&/^[a-z0-9-]{8,60}$/.test(cmd.id),'请重试')
+  f.deductions=Array.isArray(f.deductions)?f.deductions:[]
+  const old=f.deductions.find(d=>d.id===cmd.id)
+  if(old)return {duplicate:true,deduction:old}
+  const r=catalog(f).find(x=>x.id===cmd.recipeId)
+  check(r,'没有找到这道菜')
+  check(!reason(r,f,s),reason(r,f,s)||'这道菜当前暂停')
+  const date=typeof cmd.date==='string'&&cmd.date>=s.date?cmd.date:s.date
+  const changes=[]
+  r.parts.forEach((name,i)=>{
+    const need=r.grams[i],st=f.stock[name]
+    const before=st&&st.grams>0&&(!st.expires||st.expires>=date)?st.grams:0
+    if(before<=0)return
+    const after=Math.max(0,before-need)
+    st.grams=after
+    changes.push({name,need,used:before-after,before,after,expires:st.expires||''})
+  })
+  const deduction={id:cmd.id,date,recipeId:r.id,title:r.title,items:changes,by:who.id||'',byName:who.name||'',at:cmd.at||Date.now(),undone:false}
+  f.deductions.unshift(deduction)
+  if(f.deductions.length>200)f.deductions.length=200
+  return {duplicate:false,deduction}
+}
+function undoDeduct(f,id,who,now){
+  check(who&&who.role!=='viewer','当前为只读成员')
+  f.deductions=Array.isArray(f.deductions)?f.deductions:[]
+  const d=f.deductions.find(x=>x.id===id)
+  check(d,'没有找到这次扣减')
+  check(!d.undone,'这次扣减已撤回')
+  check(who.role==='admin'||d.by===who.id,'只能撤回自己的扣减')
+  for(const item of d.items){
+    const st=f.stock[item.name]
+    if(st&&Number.isFinite(st.grams))st.grams=st.grams+item.used
+    else f.stock[item.name]={grams:item.before,expires:item.expires||''}
+  }
+  d.undone=true;d.undoneBy=who.name||'';d.undoneAt=now||Date.now()
+  return d
+}
+function conflicts(f,s,start){
+  const out=[]
+  for(let d=0;d<7;d++)for(let j=0;j<f.count;j++){
+    const key=offset(start,d)+'_'+j
+    const r=list.find(x=>x.id===f.plan[key])||(f.custom||[]).find(x=>x.id===f.plan[key])
+    if(!r)continue
+    const why=reason(r,f,s)
+    if(why)out.push({key,date:offset(start,d),slot:j,title:r.title,reason:why,locked:f.locked.includes(key)})
+  }
+  return out
+}
+function copyNext(f,s,start){
+  let count=0,skipped=0
+  for(let n=0;n<7;n++)for(let j=0;j<f.count;j++){
+    const k=offset(start,n)+'_'+j,d=offset(start,n+7)+'_'+j
+    const r=catalog(f).find(x=>x.id===f.plan[k])
+    if(!r||f.locked.includes(d)||reason(r,f,s)||f.locked.includes(k)&&reason(r,f,s)){skipped++;continue}
+    if(f.locked.includes(d)){skipped++;continue}
+    f.plan[d]=f.plan[k];count++
+  }
+  return {count,skipped}
+}
+function diagnose(f,s){
+  const why=[]
+  if(!f.ready)why.push('尚未由家长确认已开始辅食及可接受质地')
+  if(months(s)<6)why.push('参考月龄不足 6 个月')
+  if(months(s)<0)why.push('宝宝档案缺少出生日期')
+  const total=catalog(f).length
+  const ok=catalog(f).filter(r=>!reason(r,f,s))
+  if(total&&!ok.length)why.push('当前没有已确认可食用的食材组合（请到食材页核对已尝试/疑似过敏/禁用）')
+  const inTime=ok.filter(r=>r.minutes<=f.limit)
+  if(ok.length&&!inTime.length)why.push('合格菜谱都超过当前最长制作时间 '+f.limit+' 分钟')
+  return {why,total,eligible:ok.length}
+}
+module.exports={foods,slots,statuses,textures,detail,stockNow,cookable,deduct,undoDeduct,conflicts,copyNext,diagnose,months,offset,monday,list,blank,split,reason,catalog,generate,shopping,allergies,nextMeal,SLOT_TIMES}
