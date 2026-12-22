@@ -105,6 +105,8 @@ async function run(io,uid,cmd,now=Date.now()){
       space.child(f,id)
       care.ensure(f,id,now)
       await put('families',family,f)
+      // 新家庭首个宝宝建立可信空登记：从未写入与登记缺失可区分。
+      await put('days',family+'-first-reg',{dates:{},empty:true,createdAt:now})
       await put('users',uid,{family,id})
       const first=model.view(f,[],id,now)
       first.care=care.view(f,id,id,now,null,[])
@@ -174,6 +176,7 @@ async function run(io,uid,cmd,now=Date.now()){
     const idx=(await get('days',metaPrefix+'index'))||{}
     const reg=await get('days',metaPrefix+'reg')
     const summary=(await get('days',metaPrefix+'summary'))||{}
+    const neverWritten=!!(reg&&reg.empty===true&&reg.dates&&typeof reg.dates==='object'&&Object.keys(reg.dates).length===0)
     const history=[]
     const today=day(now)
     for(const k of Object.keys(summary||{}).sort()){
@@ -187,6 +190,7 @@ async function run(io,uid,cmd,now=Date.now()){
       name:target.baby&&target.baby.name||'',baby:target.baby,space:target.space,history,records:todayOut,
       index:{days:idx&&idx.days&&typeof idx.days==='object'?idx.days:{},known:Object.keys((idx&&idx.known)||{}).sort()},
       registry:reg&&reg.dates&&typeof reg.dates==='object'?Object.keys(reg.dates).sort():null,
+      neverWritten,registryState:reg?(neverWritten?'verified-empty':'registered'):'missing',
       summaryDates:Object.keys(summary||{}).sort(),summaryDigest:digestOf(JSON.stringify(summary||{})),
       recordsDigest:digestOf(todayOut.map(r=>r.id+':'+r.value).join('|'))}}
   }
@@ -430,6 +434,11 @@ async function run(io,uid,cmd,now=Date.now()){
         if(assetDoc&&assetDoc.ref===asset.ref)revoke.push([id,assetDoc])
       }
       for(const [id,assetDoc] of revoke)await put('assets',id,{...assetDoc,revoked:true,expires:0})
+    }
+    if(action==='newChild'){
+      // 新增宝宝在同一事务建立可信空登记，避免空档案被误判为旧版登记缺失。
+      const added=space.child(f,u.id)
+      await put('days',u.family+'-'+added.id+'-reg',{dates:{},empty:true,createdAt:now})
     }
     if(wantHistory&&childWillChange)historySummary=(await get('days',summaryKey(space.child(f,u.id))))||{}
     await put('families',u.family,f)

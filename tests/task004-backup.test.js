@@ -131,13 +131,13 @@ test('任务004-2a：只读备份不切换宝宝/不改版本/不清待同步队
     const again=await fullbackup.buildFullBackup(A.send)
     assert.equal(fullbackup.validateBackup(again).ok,true)
     assert.equal(outbox.list().length,1)
-    // 开启本机暂存后再导出：待同步副本加密保留、备份仍不含、当前作用域不变
+    // 运行环境不支持安全持久化：请求开启也不写入新副本，待同步仅本次打开有效，导出仍保留内存队列
     ui.setPending(st.me,true)
     await A.send('read')
     assert.equal(outbox.list().length,1)
     const key='morning.pending.'+st.me+'.first'
-    assert.ok(storage.data.has(key),'开启本机暂存后写入按成员+宝宝隔离的存储')
-    assert.ok(!String(storage.data.get(key)).includes('离线待同步')&&!String(storage.data.get(key)).includes('母乳'),'本机暂存非明文')
+    assert.equal(storage.data.has(key),false,'未写入新的本机待同步正文')
+    assert.match(outbox.capability().message,/当前仅本次打开期间保留，退出可能丢失/)
     const vPersist=A.state().version
     const backup3=await fullbackup.buildFullBackup(A.send)
     assert.equal(fullbackup.validateBackup(backup3).ok,true)
@@ -145,11 +145,9 @@ test('任务004-2a：只读备份不切换宝宝/不改版本/不清待同步队
     assert.equal(A.state().version,vPersist)
     assert.equal(outbox.list().length,1)
     assert.ok(!JSON.stringify(backup3).includes('离线待同步'))
-    assert.ok(storage.data.has(key),'导出不清理本机暂存副本')
-    // 关闭本机暂存：清理该作用域存储副本，但当前内存待同步仍在
     ui.setPending(st.me,false)
     await A.send('read')
-    assert.equal(storage.data.has(key),false,'关闭本机暂存清理当前作用域存储')
+    assert.equal(storage.data.has(key),false)
     assert.equal(outbox.list().length,1)
     outbox.clear()
   }finally{

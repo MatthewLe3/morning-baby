@@ -202,53 +202,67 @@ test('验收2补：旧用餐日志只有被统一记录覆盖时才忽略，同�
   assert.equal(stats.mealCount([],[logs[1]],'2026-12-21','2026-12-21'),1)
 })
 
-test('第二批：可选本机暂存按成员/宝宝隔离、非明文保存、同步成功后清理、重启可恢复',async()=>{
+test('第二批：本机暂存安全策略——新写入停用仅本次有效，旧副本兼容读取、不自动清理，同步确认后清理',async()=>{
   const cache=new Map()
   const w={getStorageSync:k=>cache.has(k)?cache.get(k):'',setStorageSync:(k,v)=>cache.set(k,v),removeStorageSync:k=>cache.delete(k)}
   global.wx=w
   try{
-    // 模拟模块重新加载
     const load=()=>{delete require.cache[require.resolve('../miniprogram/utils/outbox')];return require('../miniprogram/utils/outbox')}
     let ob=load()
+    assert.equal(ob.capability().supported,false)
+    assert.match(ob.capability().message,/当前仅本次打开期间保留，退出可能丢失/)
     ob.configure({uid:'member-1',child:'first',persist:true})
     const sensitive='宝宝今天喝了150毫升母乳，village地址测试'
     ob.enqueue({id:'req-persist-01',op:'add',data:{kind:'milk',value:sensitive,id:'req-persist-01',at:start},label:'喝奶记录',uid:'member-1',child:'first'})
-    const key=[...cache.keys()].find(k=>k.startsWith('morning.pending.member-1.first'))
-    assert.ok(key,'按成员与宝宝生成独立存储键')
-    const raw=cache.get(key)
-    assert.equal(typeof raw,'string')
-    assert.ok(!raw.includes(sensitive)&&!raw.includes('母乳')&&!raw.includes('宝宝'),'普通存储中不得保存记录明文')
-    assert.ok(!JSON.stringify([...cache.keys()]).includes(sensitive))
-    // 模拟进程重启：重新加载模块后恢复同一成员/宝宝
-    ob=load()
-    assert.equal(ob.list().length,0,'未配置作用域前不加载其他成员数据')
-    ob.configure({uid:'member-1',child:'first',persist:true})
-    assert.equal(ob.list().length,1)
-    assert.equal(ob.list()[0].data.value,sensitive)
-    // 切换宝宝/成员：隔离，不显示也不加载旧作用域项
+    // 即使请求 persist=true 也不写入新的本机暂存正文，不把不可用能力显示为已保存
+    assert.equal([...cache.keys()].filter(k=>k.startsWith('morning.pending.member-1')).length,0,'已停用新的本机暂存写入')
+    assert.equal(ob.list().length,1,'本次打开期间内存待同步仍可用')
+    // 切换宝宝/成员：内存作用域隔离，切回仍在
     ob.configure({uid:'member-1',child:'kid1',persist:true})
     assert.equal(ob.list().length,0)
     ob.configure({uid:'member-2',child:'first',persist:true})
     assert.equal(ob.list().length,0)
-    // 切回原作用域恢复；成功同步后清理存储
     ob.configure({uid:'member-1',child:'first',persist:true})
     assert.equal(ob.list().length,1)
-    ob.settle('req-persist-01','synced')
-    assert.equal(cache.has(key),false,'同步成功后清理本机暂存')
-    // 冲突项也可保留并带相似信息，重启后仍为需核对
-    ob.clear()
-    ob.configure({uid:'member-1',child:'first',persist:true})
-    const k2=ob.enqueue({id:'req-persist-02',op:'add',data:{kind:'meal',value:'南瓜泥',id:'req-persist-02'},label:'辅食记录',uid:'member-1',child:'first'})
-    ob.patch(k2,{status:'conflict',similar:{code:'RECORD_SIMILAR',matchId:'req-old-0001',matchValue:'南瓜泥',kind:'meal'},error:'发现相似记录'})
+    // 旧版本已经写入的本机副本：通过原有兼容读取流程进入内存，不静默清空或覆盖旧副本
+    const legacyKey='morning.pending.member-1.first'
+    const secret='legacy-device-key-0123456789'
+    cache.set('morning.pending.k',secret)
+    const oldItems=[{id:'req-legacy-01',op:'add',data:{kind:'meal',value:'旧版暂存辅食',id:'req-legacy-01'},label:'辅食记录',uid:'member-1',child:'first',key:'req-legacy-01-1',status:'pending',tries:1,error:''}]
+    const legacyRaw=ob.scramble(JSON.stringify(oldItems),secret)
+    cache.set(legacyKey,legacyRaw)
     ob=load()
-    ob.configure({uid:'member-1',child:'first',persist:true})
-    assert.equal(ob.list()[0].status,'conflict')
-    assert.equal(ob.list()[0].similar.matchId,'req-old-0001')
-    // 关闭开关：清除本机暂存（记忆中的待同步仍在当前进程）
     ob.configure({uid:'member-1',child:'first',persist:false})
-    assert.equal([...cache.keys()].some(k=>k.startsWith('morning.pending.member-1')),false,'关闭后清理本机暂存')
-    assert.equal(ob.list().length,1,'当前会话仍可见未同步项，但已明确提示退出可能丢失')
-    // UI 偏好按成员保存
+    assert.equal(ob.list().length,1,'旧版本机暂存兼容读取')
+    assert.equal(ob.list()[0].legacy,true)
+    assert.match(ob.list()[0].statusText,/旧版/)
+    assert.equal(ob.list()[0].data.value,'旧版暂存辅食')
+    assert.equal(cache.get(legacyKey),legacyRaw,'读取旧副本不覆盖原存储')
+    // 其他成员/宝宝看不到旧副本
+    ob.configure({uid:'member-1',child:'kid1',persist:false})
+    assert.equal(ob.list().length,0)
+    ob.configure({uid:'member-2',child:'first',persist:false})
+    assert.equal(ob.list().length,0)
+    // 切回并模拟重启仍可读旧副本，直到同步确认或本人明确移除才清理
+    ob=load()
+    ob.configure({uid:'member-1',child:'first',persist:false})
+    assert.equal(ob.list().length,1)
+    ob.settle('req-legacy-01','synced')
+    assert.equal(cache.has(legacyKey),false,'同步确认后清理对应旧副本')
+    // 无法解密或格式损坏的旧副本：原样保留并给出提示
+    cache.set(legacyKey,'not-a-valid-hex-format')
+    ob=load();ob.configure({uid:'member-1',child:'first',persist:false})
+    assert.equal(ob.list().length,0)
+    assert.match(ob.legacyInfo().error,/读取失败|无法识别|保留/)
+    assert.equal(cache.get(legacyKey),'not-a-valid-hex-format','无法读取时不删除旧副本')
+    // 本人明确清理：只清当前作用域旧副本，内存未同步记录保留
+    cache.set(legacyKey,legacyRaw)
+    ob=load();ob.configure({uid:'member-1',child:'first',persist:false})
+    assert.equal(ob.list().length,1)
+    assert.equal(ob.clearLegacyScope(),1)
+    assert.equal(cache.has(legacyKey),false)
+    assert.equal(ob.list().length,1,'清理旧副本后内存记录仍在')
+    // UI 偏好仍按成员保存，但不再作为可持久化开关的依据
     ui.save('member-1',{pendingSave:true})
     assert.equal(ui.pendingPref('member-1'),true)
     assert.equal(ui.pendingPref('member-2'),false)

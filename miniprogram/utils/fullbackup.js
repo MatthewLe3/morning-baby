@@ -34,7 +34,12 @@ function metaShape(res,target){
   const known=Array.isArray(idx.known)?idx.known.filter(validDate):[]
   const registry=Array.isArray(m.registry)?[...new Set(m.registry.filter(validDate))].sort():null
   const summaryDates=Array.isArray(m.summaryDates)?[...new Set(m.summaryDates.filter(validDate))].sort():[]
-  return {raw:m,indexDays,known,registry,summaryDates}
+  const neverWritten=Array.isArray(m.registry)&&m.registry.length===0&&m.neverWritten===true&&metaRawEmptyRegistry(m)
+  return {raw:m,indexDays,known,registry,summaryDates,neverWritten}
+}
+function metaRawEmptyRegistry(m){
+  // 服务端仅在新建家庭/新增宝宝时写入可信空登记（empty:true 且从未写入日期）。
+  return m.registryState==='verified-empty'
 }
 function metaFingerprint(m){
   return JSON.stringify({version:m.raw.version,indexDays:m.indexDays,known:[...m.known].sort(),registry:m.registry,summaryDates:[...m.summaryDates].sort(),
@@ -93,11 +98,13 @@ async function collectChild(send,childId,{limit=14,retries=2}={}){
   const accounted=[...days.map(d=>d.date),...retractedDates].sort()
   if(accounted.length!==expectedDates.length||accounted.some((d,i)=>d!==expectedDates[i]))throw new Error('备份日期核对不一致，无法证明完整')
   const notes=[]
-  if(!registryPresent)notes.push('旧版本缺少日期登记，覆盖范围为归档索引、已知日期与当前摘要，无法证明更早记录日')
-  else if(!registryComplete)notes.push('旧版本日期登记不完整，覆盖范围为归档索引、已登记日期与当前摘要')
+  if(!registryPresent)notes.push('暂时无法核实历史范围（旧版本缺少日期登记，不能仅凭摘要为空判断从未写入）')
+  else if(!registryComplete)notes.push('暂时无法核实历史范围（旧版本日期登记不完整，覆盖范围为归档索引、已登记日期与当前摘要）')
   if(recoveredFromRegistry.length)notes.push('已从日期登记补读索引缺失的 '+recoveredFromRegistry.length+' 天')
   if(indexMismatch.length)notes.push('索引与日明细有 '+indexMismatch.length+' 天计数不一致，已以日明细为准')
-  const coverage={registry:registryPresent,registryComplete,limited:!registryComplete,
+  const neverWritten=registryPresent&&meta.neverWritten&&expectedDates.length===0
+  const coverage={registry:registryPresent,registryComplete,limited:!registryComplete,neverWritten,
+    emptyLabel:neverWritten?'暂无日记录 · 0 天':'',
     expectedDays:expectedDates.length,expectedDates,
     readDays:days.length,retractedDays:retractedDates.length,retractedDates,
     recoveredFromRegistry,indexMismatch,duplicateDates:[...new Set(duplicates)],notes}
@@ -133,7 +140,7 @@ async function buildFullBackup(send,{retries=2,limit=14}={}){
     children.push({
       childId:c.id,name:c.name,baby:first.baby,space:first.space,records:first.records,history:first.history,
       days:got.days,dayTotal:got.dayTotal,recordTotal:got.recordTotal,historyTotal:got.historyTotal,
-      coverage:got.coverage,complete:got.complete,
+      coverage:got.coverage,complete:got.complete,emptyLabel:got.coverage.emptyLabel||'',
       mediaManifest:media,checksum:checksum(got.days.map(d=>d.date+':'+d.records.map(r=>r.id).join(',')).join('|'))
     })
   }
@@ -149,7 +156,7 @@ async function buildFullBackup(send,{retries=2,limit=14}={}){
     complete,
     note:complete
       ?'完整备份：覆盖所有宝宝经日期登记、归档索引与日明细核对的全部可访问日明细（不改变选中宝宝）。仅含云端已同步数据与媒体引用，不含本机待同步队列、照片/视频/音频原件；未来信件正文与录音不在本备份内。'
-      :'备份已导出，但覆盖范围受限或尚未证明完整（旧版本缺少/不完整日期登记）：'+
+      :'备份已导出，但覆盖范围受限或尚未证明完整：'+
         children.filter(c=>c.coverage.limited).map(c=>c.name+'（'+c.coverage.notes.join('；')+'）').join(' / ')+
         '。仅含云端已同步数据与媒体引用，不含本机待同步队列、原件与未来信件正文/录音。',
     family:{name:root.name,members:root.members,enabled:root.enabled,children:root.children,prefs:root.space&&root.space.prefs||{},care:latest.care||null},
@@ -158,7 +165,8 @@ async function buildFullBackup(send,{retries=2,limit=14}={}){
       readDays:children.reduce((n,c)=>n+c.dayTotal,0),
       retractedDays:children.reduce((n,c)=>n+c.coverage.retractedDays,0),
       limitedDays,
-      notes:complete?children.reduce((a,c)=>a.concat(c.coverage.notes),[]):children.reduce((a,c)=>a.concat(c.coverage.limited?c.coverage.notes:[]),[])},
+      notes:complete?children.reduce((a,c)=>a.concat(c.coverage.notes),[]):children.reduce((a,c)=>a.concat(c.coverage.limited?c.coverage.notes.map(n=>c.name+'：'+n):[]),[]),
+      childDays:children.map(c=>({childId:c.childId,name:c.name,days:c.dayTotal,label:c.coverage.emptyLabel||c.dayTotal+' 天',limited:!!c.coverage.limited,neverWritten:!!c.coverage.neverWritten&&c.dayTotal===0}))},
     /** 单独保存原件的途径：拍摄设备/手机相册保留原件；云端原件位于家庭私有桶 morning-media，由管理员在维护窗口导出存储桶；应用内仅提供短时签名链接查看。 */
     originals:{included:false,storageBucketFamily:'morning-media',howTo:['在拍摄设备或手机相册单独保存原始照片、视频与录音','云端原件位于家庭私有存储桶，按备案的维护流程由管理员另行导出存储桶备份','应用内短时签名链接仅用于查看，不用于批量下载']},
     letters:{included:false,note:'未来信件（含已到期）正文与录音不在普通备份内，避免放宽可见成员与开信时间限制；请使用同一微信身份查看或由管理员备份云端数据'},

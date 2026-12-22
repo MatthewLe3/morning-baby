@@ -122,29 +122,31 @@ test('第二批：首页前台定时核对不覆盖编辑中表单、后台停�
   }finally{delete global.wx}
 })
 
-test('第二批：首页开关本机暂存按成员保存，并明确提示关闭后可能丢失',async()=>{
+test('第二批：首页如实提示本机暂存不可用，禁止新持久化写入并保留内存待同步',async()=>{
   const H=setup()
   try{
     const base=await H.store.send('read',{slip:true})
     const inst=instance(H.config,H.common.describe(base))
     inst.refreshSync()
     assert.equal(inst.data.pendingSave,false)
+    assert.match(inst.data.storageNote,/当前仅本次打开期间保留，退出可能丢失/)
     await inst.togglePending({detail:{value:true}})
-    assert.equal(H.ui.pendingPref(base.me),true)
-    assert.equal(inst.data.pendingSave,true)
-    assert.ok(H.toasts.some(t=>/已开启本机暂存/.test(t)))
-    // 开启后再发送会配置 outbox 并保存加密待同步项
-    H.outbox.enqueue({id:'req-home-persist',op:'add',data:{kind:'milk',value:'敏感奶量120',id:'req-home-persist'},label:'喝奶记录',uid:base.me,child:base.child})
+    assert.equal(H.ui.pendingPref(base.me),false,'不可用环境不得把开关置为已开启')
+    assert.equal(inst.data.pendingSave,false)
+    assert.ok(H.toasts.some(t=>/当前仅本次打开期间保留.*未保存到本机/.test(t)),H.toasts.join('；'))
+    // 断网记录仍写入内存队列，但不会落盘
+    const k=H.outbox.enqueue({id:'req-home-persist',op:'add',data:{kind:'milk',value:'敏感奶量120',id:'req-home-persist'},label:'喝奶记录',uid:base.me,child:base.child})
     await H.store.send('read')
     const prefix='morning.pending.'+base.me+'.'+base.child
-    const keys=[...H.storage.keys()].filter(k=>k.startsWith(prefix))
-    assert.equal(keys.length,1,'按成员与宝宝隔离的本机暂存键')
-    const raw=H.storage.get(keys[0])
-    assert.ok(!String(raw).includes('敏感奶量'),'暂存不是记录明文')
-    H.outbox.clear()
+    assert.equal([...H.storage.keys()].filter(k=>k.startsWith(prefix)).length,0,'不写入新的本机待同步正文')
+    assert.equal(H.outbox.list().length,1,'内存待同步仍保留')
+    assert.match(H.outbox.list()[0].statusText,/待同步/)
+    // 无旧副本时关闭仅保留内存并再次提示退出风险
+    H.toasts.length=0
     await inst.togglePending({detail:{value:false}})
     assert.equal(H.ui.pendingPref(base.me),false)
-    assert.ok(H.toasts.some(t=>/已关闭本机暂存.*退出小程序可能丢失/.test(t)),H.toasts.join('；'))
-    assert.equal([...H.storage.keys()].some(k=>k.startsWith(prefix)),false,'关闭后清理暂存副本')
+    assert.ok(H.toasts.some(t=>/当前仅本次打开期间保留，退出可能丢失/.test(t)),H.toasts.join('；'))
+    assert.equal(H.outbox.list().length,1,'内存记录不因关闭而丢失')
+    H.outbox.clear()
   }finally{delete global.wx}
 })

@@ -117,7 +117,7 @@ async function local(cmd) {
     for(const d of dates)if(d!==today)for(const r of visibleOf(d))history.push({...r,day:d})
     return {status:'ready',backup:{kind:'meta',target:target.id,version:family.version,name:target.baby.name,baby:target.baby,space:target.space,history,
       records:visibleOf(today).map(r=>({...r,stamp:model.clock(r.time),day:today})),
-      index:{days:indexDays,known:Object.keys(known)},registry:dates,summaryDates}}
+      index:{days:indexDays,known:Object.keys(known)},registry:dates,neverWritten:dates.length===0,registryState:dates.length===0?'verified-empty':'registered',summaryDates}}
   }
   if(!data.days[group()])data.days[group()]=[]
   const records=data.days[group()]

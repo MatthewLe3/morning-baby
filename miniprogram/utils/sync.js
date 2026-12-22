@@ -45,7 +45,7 @@ async function record(io,send,scope,op,data){
       const message=(e&&e.message)||'保存失败，请重试'
       if(op==='add'&&retryable(e)){
         outbox.enqueue({id:data.id,op,data:{...data,...extra},label:scope.label||'记录',uid:scope.uid,child:scope.child,error:message})
-        return {ok:false,queued:true,message:'网络未连接，已列为待同步，稍后重试'}
+        return {ok:false,queued:true,message:'网络未连接，已列入本次打开期间的待同步，稍后重试（退出可能丢失）'}
       }
       return {ok:false,message}
     }
