@@ -95,6 +95,30 @@ async function local(cmd) {
   }
   const family=data.family
   const group=()=>space.namespace(family,data.id,date)
+  if(cmd.op==='backup'){
+    const who=family.members.find(m=>m.id===data.id)
+    model.check(who,'请先加入家庭')
+    const target=family.children.find(c=>c.id===cmd.target)
+    model.check(target,'未找到宝宝')
+    const isFirst=target.id==='first'
+    const pref=isFirst?'':target.id+'-'
+    const keyOf=d=>pref+d
+    const dates=Object.keys(data.days).filter(k=>DATE.test(isFirst?k:(k.startsWith(pref)?k.slice(pref.length):''))&&Array.isArray(data.days[k])).map(k=>isFirst?k:k.slice(pref.length)).sort()
+    const visibleOf=d=>(data.days[keyOf(d)]||[]).filter(r=>r&&!r.hidden)
+    if(cmd.action==='days'||Array.isArray(cmd.dates)){
+      const out=(cmd.dates||[]).map(d=>({date:d,exists:Object.prototype.hasOwnProperty.call(data.days,keyOf(d)),records:visibleOf(d).map(r=>({...r,stamp:model.clock(r.time),day:d}))}))
+      return {status:'ready',backup:{kind:'days',target:target.id,days:out}}
+    }
+    const indexDays={},known={}
+    for(const d of dates){const n=visibleOf(d).length;known[d]=1;if(n>0)indexDays[d]=n}
+    const summaryDates=dates.slice(-32)
+    const today=date
+    const history=[]
+    for(const d of dates)if(d!==today)for(const r of visibleOf(d))history.push({...r,day:d})
+    return {status:'ready',backup:{kind:'meta',target:target.id,version:family.version,name:target.baby.name,baby:target.baby,space:target.space,history,
+      records:visibleOf(today).map(r=>({...r,stamp:model.clock(r.time),day:today})),
+      index:{days:indexDays,known:Object.keys(known)},registry:dates,summaryDates}}
+  }
   if(!data.days[group()])data.days[group()]=[]
   const records=data.days[group()]
   let migration=null
@@ -245,6 +269,7 @@ function send(op='read',data={}){
   const cmd={version:state.version,child:state.child,...data,op}
   const work=async()=>{
     if(demo){
+      if(cmd.op==='backup')return await local(cmd)
       state=await local(cmd)
       syncedAt=Date.now()
       syncOutboxScope()
@@ -253,6 +278,8 @@ function send(op='read',data={}){
     try{
       const next=await request(cmd)
       if(typeof next.status!=='string')throw retryable('家庭服务返回异常，请稍后重试')
+      // 只读分页备份数据不替换主页面状态，避免影响选中宝宝、版本与其他成员编辑状态。
+      if(cmd.op==='backup')return next
       state=next
       syncedAt=Date.now()
       syncOutboxScope()
@@ -274,6 +301,13 @@ async function callCloud(op,data={}){
 }
 function getState(){return state}
 function getSyncedAt(){return syncedAt}
+// 只读旁路查询：例如首页「一年前的今天」等非必需资料。失败不回写、不破坏当前主页面状态；
+// 身份失效/撤权由调用方识别后主动刷新主状态清除家庭资料。
+async function query(op,data={}){
+  const cmd={version:state.version,child:state.child,...data,op}
+  if(demo)return local(cmd)
+  return request(cmd)
+}
 function add(kind,value,id){return send('add',{kind,value,id})}
 function saveBaby(baby){return send('baby',{baby})}
-module.exports={init,getState,getSyncedAt,send,callCloud,saveBaby,add,demo,today}
+module.exports={init,getState,getSyncedAt,send,query,callCloud,saveBaby,add,demo,today}

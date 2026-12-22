@@ -59,6 +59,8 @@ function makeStoreForMain(uids){
     const store=require(storePath)
     stores[uid]=store
     clients[uid]={
+      wx,store,
+      activate(){global.wx=wx;return wx},
       send(op='read',data={}){global.wx=wx;return store.send(op,data)},
       state(){return store.getState()}
     }

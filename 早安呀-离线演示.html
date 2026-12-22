@@ -1240,12 +1240,13 @@ return module.exports})();
 modules['./outbox']=(()=>{const module={};
 // 待同步队列默认只保存在本次运行内存中；成员可选开启「本机暂存」：
 // - 仅保存尚未同步的最少量待办，按家庭成员（uid）与当前宝宝（child）隔离；
+// - 同一运行期切换成员/宝宝只切换当前视图，不销毁其它作用域的内存待同步项，切回即可恢复；
 // - 使用设备随机密钥做简单混淆后写入独立存储键，不在日志或普通明文缓存中保存记录内容；
-// - 同步成功或移除后立即清理对应存储；关闭开关时清除本机暂存副本。
+// - 同步成功或移除后立即清理对应存储；关闭开关时清除当前作用域的本机暂存副本。
 let seq=0
-let items=[]
+const queues=new Map()
 let cfg={uid:'',child:'',persist:false}
-let loadedKey=''
+let configured=false
 const listeners=new Set()
 const KEY_PREFIX='morning.pending.'
 const SECRET_KEY='morning.pending.k'
@@ -1301,26 +1302,31 @@ function deviceKey(){
     return k
   }catch(e){return ''}
 }
-function scopeKey(){return cfg.uid&&cfg.child?KEY_PREFIX+cfg.uid+'.'+cfg.child:''}
+function scopeOf(uid,child){return uid&&child?KEY_PREFIX+uid+'.'+child:''}
+function activeKey(){return scopeOf(cfg.uid,cfg.child)}
+function bucket(key){
+  if(!queues.has(key))queues.set(key,[])
+  return queues.get(key)
+}
 function removeStored(key){
   const w=store()
   if(!w||!key)return
   try{if(typeof w.removeStorageSync==='function')w.removeStorageSync(key);else w.setStorageSync(key,'')}catch(e){}
 }
-function persist(){
-  const key=scopeKey(),w=store()
-  if(!cfg.persist||!w||!key)return
+function persistKey(key){
+  const q=queues.get(key),w=store()
+  if(!w||!key)return
   try{
-    const keep=items.filter(x=>x.status!=='synced'&&x.uid===cfg.uid&&x.child===cfg.child)
+    const keep=(q||[]).filter(x=>x.status!=='synced'&&x.uid&&x.child)
     if(!keep.length){removeStored(key);return}
     const k=deviceKey()
     if(!k)return
     w.setStorageSync(key,scramble(JSON.stringify(keep),k))
   }catch(e){}
 }
-function restore(){
-  const key=scopeKey(),w=store()
-  if(!cfg.persist||!w||!key)return
+function restore(key,uid,child){
+  const w=store()
+  if(!w||!key)return
   try{
     const raw=w.getStorageSync(key)
     if(typeof raw!=='string'||!raw)return
@@ -1328,69 +1334,105 @@ function restore(){
     if(!k)return
     const arr=JSON.parse(unscramble(raw,k))
     if(!Array.isArray(arr))return
+    const q=bucket(key)
     for(const it of arr){
       if(!it||typeof it.id!=='string'||typeof it.op!=='string'||!it.data)continue
-      if(it.uid!==cfg.uid||it.child!==cfg.child)continue
-      if(items.some(x=>x.id===it.id&&x.status!=='synced'))continue
-      items.push({status:it.status==='conflict'?'conflict':'pending',tries:Number(it.tries)||0,error:String(it.error||''),...it,key:it.key||(it.id+'-'+(++seq)),uid:cfg.uid,child:cfg.child})
+      if(it.uid!==uid||it.child!==child)continue
+      if(q.some(x=>x.id===it.id&&x.status!=='synced'))continue
+      q.push({status:it.status==='conflict'?'conflict':it.status==='failed'?'failed':'pending',tries:Number(it.tries)||0,error:String(it.error||''),...it,key:it.key||(it.id+'-'+(++seq)),uid,child})
     }
   }catch(e){}
 }
-// 由 store 在状态就绪后调用；切换成员或宝宝会切换到各自隔离的暂存作用域。
+// 由 store 在状态就绪后调用；切换成员或宝宝只切换当前作用域视图，不清空其它作用域的内存待同步项。
 function configure(next){
   const uid=next&&typeof next.uid==='string'?next.uid:''
   const child=next&&typeof next.child==='string'?next.child:''
   const keepOn=!!(next&&next.persist)
-  const changed=uid!==cfg.uid||child!==cfg.child
-  if(changed){persist();items=[];loadedKey=''}
-  const oldPersist=cfg.persist,oldKey=scopeKey()
+  const oldKey=activeKey(),oldPersist=cfg.persist
+  const nextKey=scopeOf(uid,child)
+  if(oldKey&&oldPersist&&oldKey!==nextKey)persistKey(oldKey)
   cfg={uid,child,persist:keepOn}
-  if(!keepOn&&oldPersist)removeStored(oldKey)
-  const key=scopeKey()
-  if(keepOn&&key&&loadedKey!==key){loadedKey=key;restore()}
-  if(!keepOn)loadedKey=''
+  configured=true
+  // 关闭本机暂存时清理当前作用域已保存的暂存副本；其它成员/宝宝作用域的存储不受影响。
+  if(!keepOn&&oldPersist&&oldKey&&oldKey===nextKey)removeStored(oldKey)
+  if(keepOn&&nextKey){restore(nextKey,uid,child);persistKey(nextKey)}
 }
-function emit(){persist();for(const fn of listeners)try{fn(list())}catch(e){}}
+function emit(){
+  const key=activeKey()
+  if(key&&cfg.persist)persistKey(key)
+  for(const fn of listeners)try{fn(list())}catch(e){}
+}
 function notify(fn){listeners.add(fn);return ()=>listeners.delete(fn)}
+function currentItems(){
+  const key=activeKey()
+  if(key)return queues.get(key)||[]
+  if(configured)return []
+  // 兼容未配置作用域的直接模块测试：汇总当前内存里的全部队列。
+  const all=[]
+  for(const q of queues.values())all.push(...q)
+  return all
+}
 function list(){
-  return items.map(x=>{
+  return currentItems().map(x=>{
     const similar=x.similar&&typeof x.similar==='object'?x.similar:((x.status==='conflict'&&/^相似提醒/.test(x.error||''))?{code:'RECORD_SIMILAR'}:null)
     return {...x,statusText:{pending:'待同步',failed:'同步失败',conflict:'需核对',synced:'已同步'}[x.status]||x.status,similar,similarFlag:!!similar}
   })
 }
+// 某个成员全部作用域里尚未同步的项数（用于导出前提示先同步，不把本机待同步当作云端已备份）。
+function unsynced(uid){
+  const out=[]
+  for(const q of queues.values())for(const x of q)if(x&&x.status!=='synced'&&(!uid||x.uid===uid))out.push(x)
+  return out
+}
 function enqueue(item){
-  const existing=items.find(x=>x.id===item.id&&x.status!=='synced')
-  if(existing)return existing.key
-  const key=item.id+'-'+(++seq)
-  items.push({status:'pending',tries:0,error:'',...item,key})
+  const uid=item.uid||cfg.uid,child=item.child||cfg.child
+  const key=scopeOf(uid,child)||activeKey()||'legacy'
+  const q=bucket(key)
+  // 同一作用域内同一请求号只保留一条未同步项。
+  const existing=q.find(x=>x.id===item.id&&x.status!=='synced')
+  if(existing)return existing.key||(existing.key=item.id+'-'+(++seq))
+  const itemKey=item.id+'-'+(++seq)
+  q.push({status:'pending',tries:0,error:'',...item,uid,child,key:itemKey})
   emit()
-  return key
+  return itemKey
+}
+function locate(key){
+  return currentItems().find(i=>i.key===key)
 }
 function patch(key,fields){
-  const x=items.find(i=>i.key===key)
+  const x=locate(key)
   if(x)Object.assign(x,fields)
   emit()
 }
 function mark(key,status,error,extra){
-  const x=items.find(i=>i.key===key)
+  const x=locate(key)
   if(x){x.status=status;if(error!==undefined)x.error=error;x.tries=(x.tries||0)+1;if(extra)Object.assign(x,extra)}
   emit()
 }
 function settle(id,status){
-  for(const x of items)if(x.id===id&&x.status!=='synced'){x.status=status;x.error='';delete x.similar}
+  for(const x of currentItems())if(x.id===id&&x.status!=='synced'){x.status=status;x.error='';delete x.similar}
   emit()
 }
 function dismiss(key){
-  items=items.filter(i=>i.key!==key)
+  const keyName=activeKey()
+  const lists=keyName?[queues.get(keyName)||[]]:(configured?[]:[...queues.values()])
+  for(const q of lists){
+    const i=q.findIndex(x=>x.key===key)
+    if(i>=0){q.splice(i,1);break}
+  }
   emit()
 }
 function clear(){
-  items=[]
+  for(const key of queues.keys())removeStored(key)
+  queues.clear()
   seq=0
-  removeStored(scopeKey())
+  const w=store()
+  if(w&&typeof w.getStorageInfoSync==='function'){
+    try{const keys=(w.getStorageInfoSync().keys||[]);for(const k of keys)if(String(k).startsWith(KEY_PREFIX)&&k!==SECRET_KEY)removeStored(k)}catch(e){}
+  }
   emit()
 }
-module.exports={list,notify,enqueue,patch,mark,settle,dismiss,clear,configure,scramble,unscramble}
+module.exports={list,notify,enqueue,patch,mark,settle,dismiss,clear,configure,unsynced,scramble,unscramble}
 
 return module.exports})();
 modules['./sync']=(()=>{const module={};
@@ -1531,10 +1573,14 @@ module.exports={record,flush,resolve,JUDGE,SEPARATE,CANCEL,KEEP_EXISTING,KEEP_NE
 
 return module.exports})();
 modules['./fullbackup']=(()=>{const module={};
-// 完整家庭备份：遍历所有宝宝、分页读取全部可访问的日明细；局部导出不冒充完整备份。
-// 备份内不包含未到期（或任何）未来信件正文与录音，避免通过导出放宽可见性。
+// 完整家庭备份：按服务端成员权限只读分页读取每个宝宝，不切换选中宝宝、不改家庭版本、不触碰本机待同步队列。
+// 导出前用日期登记、归档索引与真实日明细交叉核对；漏索引时从登记补读，无法证明完整时明确报缺口并停止。
+// 备份内不包含未到期（或任何）未来信件正文与录音，也不包含照片/视频/音频原件。
 const {day}=require('./model')
 const DATE=/^\d{4}-\d{2}-\d{2}$/
+const VERSION=3
+const isEmpty=v=>v===null||v===undefined
+function validDate(d){return typeof d==='string'&&DATE.test(d)&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d}
 async function withRetry(fn,retries=2){
   let last
   for(let i=0;i<=retries;i++){
@@ -1542,27 +1588,100 @@ async function withRetry(fn,retries=2){
   }
   throw last||new Error('请求失败，请重试')
 }
+function checksum(text){
+  let h=2166136261
+  for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)>>>0}
+  return ('00000000'+h.toString(16)).slice(-8)
+}
+function recordList(records){
+  if(!Array.isArray(records))throw new Error('备份日明细格式异常')
+  for(const r of records)if(!r||typeof r!=='object'||typeof r.id!=='string')throw new Error('备份记录格式异常')
+  return records
+}
+function metaShape(res,target){
+  const m=res&&res.backup
+  if(!res||res.status!=='ready'||!m||m.kind!=='meta'||m.target!==target)throw new Error('备份信息读取失败')
+  if(!m.space||typeof m.space!=='object')throw new Error('备份资料读取失败')
+  if(!m.records||!Array.isArray(m.records))m.records=[]
+  if(!Array.isArray(m.history))m.history=[]
+  const idx=m.index&&typeof m.index==='object'?m.index:{}
+  const indexDays=idx.days&&typeof idx.days==='object'&&!Array.isArray(idx.days)?idx.days:{}
+  const known=Array.isArray(idx.known)?idx.known.filter(validDate):[]
+  const registry=Array.isArray(m.registry)?[...new Set(m.registry.filter(validDate))].sort():null
+  const summaryDates=Array.isArray(m.summaryDates)?[...new Set(m.summaryDates.filter(validDate))].sort():[]
+  return {raw:m,indexDays,known,registry,summaryDates}
+}
+function metaFingerprint(m){
+  return JSON.stringify({version:m.raw.version,indexDays:m.indexDays,known:[...m.known].sort(),registry:m.registry,summaryDates:[...m.summaryDates].sort(),
+    summaryDigest:m.raw.summaryDigest||'',recordsDigest:m.raw.recordsDigest||''})
+}
 async function collectChild(send,childId,{limit=14,retries=2}={}){
-  return withRetry(async()=>{
-    const first=await send('selectChild',{target:childId,history:true})
-    if(!first||first.status!=='ready')throw Object.assign(new Error('无法读取宝宝资料'),{retryable:false})
-    let days=[],expected=null,before='',guard=0
-    while(true){
-      const res=before?await send('history',{before,limit}):await send('history',{limit})
-      const arc=res&&res.archive
-      if(!arc||!Array.isArray(arc.days))throw new Error('归档读取失败')
-      if(expected===null)expected=Number.isInteger(arc.total)?arc.total:0
-      for(const d of arc.days){
-        if(!d||!DATE.test(d.date)||!Array.isArray(d.records))throw new Error('归档明细格式异常')
-        days.push({date:d.date,records:d.records})
+  const batch=Math.max(1,Math.min(14,Number.isInteger(limit)?limit:14))
+  const metaRes=await withRetry(()=>send('backup',{target:childId}),retries)
+  const meta=metaShape(metaRes,childId)
+  const indexDates=Object.keys(meta.indexDays).filter(validDate)
+  const candidates=new Set([...indexDates,...meta.known,...meta.summaryDates,...(meta.registry||[])])
+  const expectedDates=[...candidates].filter(validDate).sort()
+  // 登记存在且已覆盖索引/已登记/摘要全部已知日期时，才能证明登记外没有遗漏的旧日期。
+  const registryPresent=meta.registry!==null
+  const baseDates=[...new Set([...indexDates,...meta.known,...meta.summaryDates])]
+  const registryComplete=registryPresent&&baseDates.every(d=>meta.registry.includes(d))
+  const days=[],retractedDates=[],recoveredFromRegistry=[],indexMismatch=[],duplicates=[]
+  for(let i=0;i<expectedDates.length;i+=batch){
+    const chunk=expectedDates.slice(i,i+batch)
+    const res=await withRetry(()=>send('backup',{action:'days',target:childId,dates:chunk}),retries)
+    const back=res&&res.backup
+    if(!res||res.status!=='ready'||!back||back.kind!=='days'||back.target!==childId)throw new Error('备份分页格式异常，无法证明完整')
+    const got=Array.isArray(back.days)?back.days:[]
+    const byDate=new Map()
+    for(const item of got){
+      if(!item||!validDate(item.date)||!Array.isArray(item.records))throw new Error('备份日明细格式异常')
+      if(!chunk.includes(item.date))throw new Error('备份分页包含未请求日期 '+item.date+'，无法证明完整')
+      const records=recordList(item.records)
+      const sig=JSON.stringify(records)
+      if(byDate.has(item.date)){
+        if(byDate.get(item.date).sig!==sig)throw new Error('备份分页重复日期且数据不一致：'+item.date)
+        duplicates.push(item.date)
+        continue
       }
-      if(!arc.hasMore)break
-      if(!arc.nextBefore||arc.nextBefore===before||++guard>2000)throw new Error('归档分页未正确结束')
-      before=arc.nextBefore
+      byDate.set(item.date,{item,records,sig})
     }
-    if(expected!==null&&days.length!==expected)throw new Error('备份明细数量校验不一致')
-    return {childId,first,days,dayTotal:days.length,recordTotal:days.reduce((n,d)=>n+d.records.length,0),historyTotal:expected||days.length}
-  },retries)
+    for(const d of chunk){
+      if(!byDate.has(d))throw new Error('备份分页缺少日期 '+d+'，无法证明完整')
+      const {item,records}=byDate.get(d)
+      if(item.exists!==true)throw new Error('缺少已登记日期 '+d+' 的日明细，无法证明完整')
+      const indexCount=Object.prototype.hasOwnProperty.call(meta.indexDays,d)?meta.indexDays[d]:null
+      if(records.length===0){
+        retractedDates.push(d)
+        if(indexCount!==null&&indexCount!==0)indexMismatch.push({date:d,index:indexCount,actual:0})
+        continue
+      }
+      days.push({date:d,records})
+      if(indexCount===null)recoveredFromRegistry.push(d)
+      else if(indexCount!==records.length)indexMismatch.push({date:d,index:indexCount,actual:records.length})
+    }
+  }
+  // 读完后再次核对目标宝宝的索引/登记/摘要指纹，发现跨页数据变化则停止宣称完整。
+  const lastRes=await withRetry(()=>send('backup',{target:childId}),retries)
+  const lastMeta=metaShape(lastRes,childId)
+  if(metaFingerprint(meta)!==metaFingerprint(lastMeta))throw new Error('备份读取期间数据发生变化，请重试导出')
+  const accounted=[...days.map(d=>d.date),...retractedDates].sort()
+  if(accounted.length!==expectedDates.length||accounted.some((d,i)=>d!==expectedDates[i]))throw new Error('备份日期核对不一致，无法证明完整')
+  const notes=[]
+  if(!registryPresent)notes.push('旧版本缺少日期登记，覆盖范围为归档索引、已知日期与当前摘要，无法证明更早记录日')
+  else if(!registryComplete)notes.push('旧版本日期登记不完整，覆盖范围为归档索引、已登记日期与当前摘要')
+  if(recoveredFromRegistry.length)notes.push('已从日期登记补读索引缺失的 '+recoveredFromRegistry.length+' 天')
+  if(indexMismatch.length)notes.push('索引与日明细有 '+indexMismatch.length+' 天计数不一致，已以日明细为准')
+  const coverage={registry:registryPresent,registryComplete,limited:!registryComplete,
+    expectedDays:expectedDates.length,expectedDates,
+    readDays:days.length,retractedDays:retractedDates.length,retractedDates,
+    recoveredFromRegistry,indexMismatch,duplicateDates:[...new Set(duplicates)],notes}
+  const first={space:meta.raw.space,baby:meta.raw.baby,records:meta.raw.records,history:meta.raw.history}
+  days.sort((a,b)=>a.date.localeCompare(b.date))
+  return {childId,first,days,dayTotal:days.length,
+    recordTotal:days.reduce((n,d)=>n+d.records.length,0),
+    historyTotal:days.length,coverage,
+    complete:registryComplete}
 }
 function mediaFromSpace(space,childName){
   const out=[]
@@ -1575,68 +1694,112 @@ function mediaFromSpace(space,childName){
   for(const w of (space&&space.wishes)||[])if(w&&w.photo)add(w.photo,'100 件小事',w.title)
   return out
 }
-function checksum(text){
-  let h=2166136261
-  for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)>>>0}
-  return ('00000000'+h.toString(16)).slice(-8)
-}
 async function buildFullBackup(send,{retries=2,limit=14}={}){
-  const root=await send('read',{history:true})
+  const root=await withRetry(()=>send('read',{history:true}),retries)
   if(!root||root.status!=='ready')throw new Error('请先加入家庭后再备份')
-  const original=root.child
+  const list=Array.isArray(root.children)?root.children.slice():[]
+  if(!list.length)throw new Error('缺少宝宝资料')
   const children=[]
-  try{
-    for(const c of root.children||[]){
-      const got=await collectChild(send,c.id,{limit,retries})
-      const first=got.first
-      const media=mediaFromSpace(first.space,c.name)
-      children.push({
-        childId:c.id,name:c.name,baby:first.baby,space:first.space,records:first.records,history:first.history||[],
-        days:got.days,dayTotal:got.dayTotal,recordTotal:got.recordTotal,historyTotal:got.historyTotal,
-        mediaManifest:media,checksum:checksum(got.days.map(d=>d.date+':'+d.records.map(r=>r.id).join(',')).join('|'))
-      })
-    }
-  }finally{
-    if(original){
-      try{await send('selectChild',{target:original})}catch(e){}
-    }
+  for(const c of list){
+    if(!c||typeof c.id!=='string')throw new Error('宝宝资料异常，无法证明完整')
+    const got=await collectChild(send,c.id,{limit,retries})
+    const first=got.first
+    const media=mediaFromSpace(first.space,c.name)
+    children.push({
+      childId:c.id,name:c.name,baby:first.baby,space:first.space,records:first.records,history:first.history,
+      days:got.days,dayTotal:got.dayTotal,recordTotal:got.recordTotal,historyTotal:got.historyTotal,
+      coverage:got.coverage,complete:got.complete,
+      mediaManifest:media,checksum:checksum(got.days.map(d=>d.date+':'+d.records.map(r=>r.id).join(',')).join('|'))
+    })
   }
-  const latest=await send('read')
+  const latest=await withRetry(()=>send('read'),retries)
+  if(!latest||latest.status!=='ready')throw new Error('备份期间家庭状态发生变化，请重试导出')
+  const before=list.map(c=>c.id).sort().join(','),after=(latest.children||[]).map(c=>c.id).sort().join(',')
+  if(before!==after)throw new Error('备份期间宝宝资料发生变化，请重试导出')
+  const complete=children.every(c=>c.complete)
   const mediaManifest=children.reduce((a,c)=>a.concat(c.mediaManifest),[])
+  const limitedDays=children.reduce((n,c)=>n+(c.coverage.limited?c.coverage.expectedDays:0),0)
   return {
-    app:'morning-baby',kind:'full-backup',version:3,exportedAt:new Date().toISOString(),familyDate:day(),
-    note:'完整备份：覆盖所有宝宝的全部可访问日明细（逐日分页读取）与原件引用清单。仅含数据与媒体引用，不含照片/视频/音频原件；未来信件正文与录音不在本备份内。',
-    family:{name:root.name,members:root.members,enabled:root.enabled,children:root.children,prefs:root.space&&root.space.prefs||{},care:latest&&latest.care||null},
+    app:'morning-baby',kind:'full-backup',version:VERSION,exportedAt:new Date().toISOString(),familyDate:day(),
+    complete,
+    note:complete
+      ?'完整备份：覆盖所有宝宝经日期登记、归档索引与日明细核对的全部可访问日明细（不改变选中宝宝）。仅含云端已同步数据与媒体引用，不含本机待同步队列、照片/视频/音频原件；未来信件正文与录音不在本备份内。'
+      :'备份已导出，但覆盖范围受限或尚未证明完整（旧版本缺少/不完整日期登记）：'+
+        children.filter(c=>c.coverage.limited).map(c=>c.name+'（'+c.coverage.notes.join('；')+'）').join(' / ')+
+        '。仅含云端已同步数据与媒体引用，不含本机待同步队列、原件与未来信件正文/录音。',
+    family:{name:root.name,members:root.members,enabled:root.enabled,children:root.children,prefs:root.space&&root.space.prefs||{},care:latest.care||null},
     children,mediaManifest,
+    coverage:{complete,limited:!complete,expectedDays:children.reduce((n,c)=>n+c.coverage.expectedDays,0),
+      readDays:children.reduce((n,c)=>n+c.dayTotal,0),
+      retractedDays:children.reduce((n,c)=>n+c.coverage.retractedDays,0),
+      limitedDays,
+      notes:complete?children.reduce((a,c)=>a.concat(c.coverage.notes),[]):children.reduce((a,c)=>a.concat(c.coverage.limited?c.coverage.notes:[]),[])},
     /** 单独保存原件的途径：拍摄设备/手机相册保留原件；云端原件位于家庭私有桶 morning-media，由管理员在维护窗口导出存储桶；应用内仅提供短时签名链接查看。 */
     originals:{included:false,storageBucketFamily:'morning-media',howTo:['在拍摄设备或手机相册单独保存原始照片、视频与录音','云端原件位于家庭私有存储桶，按备案的维护流程由管理员另行导出存储桶备份','应用内短时签名链接仅用于查看，不用于批量下载']},
     letters:{included:false,note:'未来信件（含已到期）正文与录音不在普通备份内，避免放宽可见成员与开信时间限制；请使用同一微信身份查看或由管理员备份云端数据'},
+    localPending:{included:false,note:'本机待同步记录尚未进入云端，不在云端备份内；请先在首页重试同步后再导出。'},
     totals:{children:children.length,days:children.reduce((n,c)=>n+c.dayTotal,0),records:children.reduce((n,c)=>n+c.recordTotal,0),mediaRefs:mediaManifest.length}
   }
 }
 function validateBackup(data){
   const issues=[]
-  if(!data||typeof data!=='object')return {ok:false,issues:['备份文件为空或格式错误'],children:0,days:0,records:0}
-  if(data.app!=='morning-baby'||data.kind!=='full-backup'||data.version!==3)issues.push('不是完整家庭备份文件')
+  if(!data||typeof data!=='object')return {ok:false,issues:['备份文件为空或格式错误'],children:0,days:0,records:0,limited:false,complete:false}
+  if(data.app!=='morning-baby'||data.kind!=='full-backup'||data.version!==VERSION)issues.push('不是完整家庭备份文件')
   const children=Array.isArray(data.children)?data.children:[]
   if(!children.length)issues.push('缺少宝宝资料')
-  let days=0,records=0
+  let days=0,records=0,limited=false
   for(const c of children){
     if(!c||typeof c.childId!=='string'||!c.space||!Array.isArray(c.days)){issues.push('宝宝资料不完整');continue}
+    const seen=new Set()
     let recs=0
     for(const d of c.days){
-      if(!d||!DATE.test(d.date)||!Array.isArray(d.records)){issues.push('记录日期格式错误');continue}
+      if(!d||!validDate(d.date)||!Array.isArray(d.records)){issues.push('记录日期格式错误');continue}
+      if(seen.has(d.date))issues.push('存在重复日期：'+d.date)
+      seen.add(d.date)
+      let n=0
+      for(const r of d.records)if(r&&typeof r==='object')n++
       recs+=d.records.length
+      if(n!==d.records.length)issues.push('存在无效记录')
     }
     if(c.dayTotal!==c.days.length)issues.push('日期数量与明细不一致')
     if(c.recordTotal!==recs)issues.push('记录数量与明细不一致')
     if(c.checksum&&c.checksum!==checksum(c.days.map(d=>d.date+':'+d.records.map(r=>r.id).join(',')).join('|')))issues.push('校验和与明细不一致')
+    const cov=c.coverage
+    if(cov&&Array.isArray(cov.expectedDates)){
+      const expected=new Set()
+      for(const d of cov.expectedDates){
+        if(!validDate(d)){issues.push('覆盖日期格式错误');continue}
+        if(expected.has(d))issues.push('覆盖日期重复：'+d)
+        expected.add(d)
+      }
+      if(typeof cov.expectedDays==='number'&&cov.expectedDays!==expected.size)issues.push('覆盖日期数量不一致')
+      const retracted=Array.isArray(cov.retractedDates)?cov.retractedDates:[]
+      const got=new Set(seen)
+      for(const d of retracted){
+        if(!validDate(d)){issues.push('撤回日期格式错误');continue}
+        if(got.has(d))issues.push('同一天同时出现在明细与撤回列表：'+d)
+        got.add(d)
+      }
+      if(typeof cov.retractedDays==='number'&&cov.retractedDays!==retracted.length)issues.push('撤回日期数量不一致')
+      if(typeof cov.readDays==='number'&&!cov.limited&&cov.readDays!==c.days.length)issues.push('读取天数与明细不一致')
+      for(const d of expected)if(!got.has(d))issues.push('缺少已登记日期明细：'+d)
+      for(const d of got)if(!expected.has(d))issues.push('包含覆盖范围外日期：'+d)
+      if(cov.limited)limited=true
+      if(cov.expectedDays!==c.dayTotal+retracted.length)issues.push('覆盖天数与明细合计不一致')
+    }else{
+      limited=true
+    }
+    if(c.complete===false)limited=true
     days+=c.days.length;records+=recs
   }
+  if(data.coverage&&data.coverage.limited)limited=true
+  if(Array.isArray(data.gaps)&&data.gaps.length)issues.push('存在未补齐缺口：'+data.gaps[0])
+  if(data.complete===false&&!limited)issues.push('备份未证明完整')
   if(data.totals&&(data.totals.children!==children.length||data.totals.days!==days||data.totals.records!==records))issues.push('汇总数量与明细不一致')
-  return {ok:!issues.length,issues,children:children.length,days,records}
+  if(data.coverage&&typeof data.coverage.expectedDays==='number'&&data.coverage.expectedDays!==days+children.reduce((n,c)=>n+((c.coverage&&Array.isArray(c.coverage.retractedDates))?c.coverage.retractedDates.length:0),0))issues.push('覆盖汇总与明细不一致')
+  return {ok:!issues.length,issues,children:children.length,days,records,limited,complete:!issues.length&&!limited}
 }
-module.exports={buildFullBackup,validateBackup,mediaFromSpace,collectChild,checksum}
+module.exports={buildFullBackup,validateBackup,mediaFromSpace,collectChild,checksum,VERSION}
 
 return module.exports})();
 modules['./calendar']=(()=>{const module={};
@@ -1740,7 +1903,7 @@ function exportMonth(s,cal,month){
   ensure(cal)
   const days=monthDays(s,cal,month).map(d=>({date:d.date,age:ageAt(s.baby,d.date),cover:d.cover?{type:'image',size:d.cover.size,ref:d.cover.ref,note:'仅引用封面图片，不含原件字节'}:null,
     events:d.events.map(e=>({kind:e.kind,title:e.title,text:e.text,stamp:e.stamp,by:e.by,age:e.age}))}))
-  return {app:'morning-baby',kind:'calendar-month',month,exportedAt:new Date().toISOString(),note:'成长日历按月导出：含事件文字与封面引用，不含照片/视频原件；空白日期不出现。',days}
+  return {app:'morning-baby',kind:'calendar-month',month,exportedAt:new Date().toISOString(),note:'成长日历按月导出：含事件文字与封面引用，不含照片/视频原件与未来信件正文/录音；空白日期不出现。',days}
 }
 module.exports={fresh,ensure,images,setCover,removeCover,restoreCover,ageAt,eventsOn,addMonth,daysInMonth,monthDays,exportMonth}
 
@@ -3045,6 +3208,7 @@ const trends=require('./trends')
 const wishes=require('./wishes')
 const stats=require('./stats')
 const fullbackup=require('./fullbackup')
+const outbox=require('./outbox')
 const records=require('./records')
 const sleep=require('./sleep')
 const categories=['身高 cm','体重 kg','头围 cm','饮水 ml','户外 分钟','睡眠 分钟','体温 ℃','换尿布','洗澡','出牙','纪念日','观察']
@@ -3085,6 +3249,17 @@ function summary(s,from,to){
 function growth(h){
  const {s,q,io,row,button:b,tabs,read,save,write,admin,uid,toggle}=h
  const edit=(label,fn,active)=>write&&b(label,fn,active)
+ // 导出结果区分：已另存成功 / 已在本机生成但取消或转发失败 / 未生成；并注明原件与未来信件排除项。
+ const exportOut=async(label,promise,extra)=>{
+   let r
+   try{r=await promise}catch(e){io.toast(label+'未生成：'+(e.message||'请重试'));return null}
+   const tail=extra?'；'+extra:''
+   if(r&&r.ok&&r.saved)io.toast(label+'已另存成功'+tail)
+   else if(r&&r.local)io.toast(label+'已在本机生成，但未另存成功（'+(r.cancelled?'已取消分享':'转发失败')+'）'+tail)
+   else if(r&&r.ok)io.toast(label+'已另存成功'+tail)
+   else io.toast(label+'未生成，请重试'+tail)
+   return r
+ }
  const tab=tabs('tab',['成长记录','家庭交接','纪念册','报告','更多','成长日历','100 件小事'])
  if(tab===0){
    const logs=read('logs',[])
@@ -3242,7 +3417,7 @@ function growth(h){
    if(!Array.isArray(q.exportSel))q.exportSel=trends.ALL_SECTIONS.slice()
    const fup=trends.followup(s,space,s.date,q.exportSel,days)
    row('随访摘要 · 选择要包含的项目','只导出勾选的项目；缺失数据写明「未记录」，仅作就诊沟通参考，不做诊断。',trends.ALL_SECTIONS.map(k=>b((q.exportSel.includes(k)?'✓ ':'')+trends.SECTIONS[k].label,()=>{q.exportSel=toggle(q.exportSel,k)})))
-   row('随访摘要预览',fup.text,[b('保存摘要图片',()=>io.report(fup.title,fup.text)),b('导出所选（JSON）',()=>io.exportFile('morning-followup-'+s.date+'.json',JSON.stringify({app:'morning-baby',kind:'followup',title:fup.title,from:fup.from,to:fup.to,selected:fup.selected,text:fup.text,data:fup.data,note:'仅含所选项目，缺失为 null 或未记录；不含媒体原件'})))],'card')
+   row('随访摘要预览',fup.text,[b('保存摘要图片',()=>io.report(fup.title,fup.text)),b('导出所选（JSON）',()=>exportOut('随访摘要',io.exportFile('morning-followup-'+s.date+'.json',JSON.stringify({app:'morning-baby',kind:'followup',title:fup.title,from:fup.from,to:fup.to,selected:fup.selected,text:fup.text,data:fup.data,note:'仅含所选项目，缺失为 null 或未记录；不含媒体原件，也不含未来信件正文与录音'})),'不含原件与未来信件'))],'card')
    row('家长就诊备注',(h.prefs&&h.prefs.followNote)||'未填写',[admin&&b('编辑备注',async()=>{
      const d=await io.ask('就诊备注',[['note','想和医生沟通的问题或观察（300 字内）',(h.prefs&&h.prefs.followNote)||'','textarea']])
      if(d)await save('prefs',{...h.prefs,followNote:String(d.note||'').trim().slice(0,300)})
@@ -3276,28 +3451,48 @@ function growth(h){
    const used=albums.filter(x=>x.type==='video').reduce((n,x)=>n+x.size,0)
    const cap=h.prefs.cap||500
    const size=JSON.stringify(space).length
-   row('局部数据导出（当前宝宝最近记录）','只导出当前宝宝的资料、最近 32 天摘要与最近 14 个记录日；这不是完整备份。需要覆盖所有宝宝全部可访问历史与恢复校验时，请使用下方「完整备份」。',[
+   row('局部数据导出（当前宝宝最近记录）','只导出当前宝宝的资料、最近 32 天摘要与最近 14 个记录日；这不是完整备份。需要覆盖所有宝宝全部可访问历史与恢复校验时，请使用下方「完整备份」。导出不含媒体原件与未来信件。',[
      b('导出局部数据',async()=>{
+       const pending=outbox.unsynced(s.me)
+       if(pending.length){
+         const go=await io.confirm('当前还有 '+pending.length+' 条待同步记录尚未进入云端，局部导出不会包含这些内容。\n建议先在首页「重试同步」后再导出。仍要导出云端已有数据吗？')
+         if(!go){io.toast('已取消导出：请先同步待同步记录');return}
+       }
        let full
        try{full=await store.send('read',{history:true});const page=await store.send('history',{limit:14});h.s=page}
        catch(e){io.toast(e.message||'导出失败');return}
        const data={app:'morning-baby',version:2,exportedAt:new Date().toISOString(),scope:'partial-current-child',
-         note:'局部导出：仅当前宝宝最近 14 个记录日与摘要，不含全部历史、不含媒体原件；不是完整备份。',
+         note:'局部导出：仅当前宝宝最近 14 个记录日与摘要，不含全部历史、不含媒体原件与未来信件正文/录音；不是完整备份。',
          family:{name:full.name,baby:full.baby,children:full.children,members:full.members,enabled:full.enabled,prefs:full.space&&full.space.prefs},
          space:full.space,records:full.records,history:full.history||[],archive:(h.s&&h.s.archive)||{days:[]},care:full.care||null}
-       await io.exportFile('morning-partial-'+s.date+'.json',JSON.stringify(data))
+       if(pending.length)data.localPending={included:false,count:pending.length,note:'导出时本机有 '+pending.length+' 条待同步记录未包含，请同步后重新导出'}
+       await exportOut('局部导出',io.exportFile('morning-partial-'+s.date+'.json',JSON.stringify(data)),'不含原件与未来信件')
      })
    ])
-   row('完整备份（所有宝宝 · 全部可访问历史）','逐一切换每位宝宝并分页读取全部可访问日期明细（不受最近 14 天或摘要 32 天限制），附原件引用清单与校验和；读取失败会自动重试，数量不一致不会生成成功结果。备份不含照片/视频/音频原件，也不含未来信件正文与录音。',[
+   row('完整备份（所有宝宝 · 全部可访问历史）','按服务端成员权限只读分页读取每位宝宝，不切换当前选中宝宝、不改家庭版本、不影响其他成员编辑与本机待同步队列。导出前交叉核对日期登记、归档索引与真实日明细；旧版本缺少/不完整登记时会明确标注覆盖范围受限，无法证明完整则停止并报告缺口。此操作不会自动迁移索引。仅含云端已同步数据与媒体引用；本机待同步记录需先同步，授权不包括照片/视频/音频原件与未来信件正文/录音。',[
      b('导出完整备份',async()=>{
+       const pending=outbox.unsynced(s.me)
+       if(pending.length){
+         const go=await io.confirm('当前还有 '+pending.length+' 条待同步记录尚未进入云端，完整备份不会包含这些内容。\n建议先到首页点「重试同步」，同步成功后再导出。\n仍要只导出云端已有数据吗？')
+         if(!go){io.toast('已取消导出：请先同步待同步记录');return}
+       }
        try{
          const data=await fullbackup.buildFullBackup(store.send)
-         const check=fullbackup.validateBackup(data)
-         if(!check.ok){io.toast('备份校验未通过：'+check.issues[0]);return}
-         data.validation={ok:true,children:check.children,days:check.days,records:check.records}
+         const chk=fullbackup.validateBackup(data)
+         if(!chk.ok){io.toast('备份核对未通过：'+chk.issues[0]);return}
+         data.validation={ok:true,children:chk.children,days:chk.days,records:chk.records,complete:chk.complete,limited:chk.limited}
+         if(pending.length)data.localPending={included:false,count:pending.length,note:'导出时本机有 '+pending.length+' 条待同步记录未包含，请同步后重新导出'}
          h.s=await store.send('read',{history:true})
-         await io.exportFile('morning-full-backup-'+s.date+'.json',JSON.stringify(data))
-         io.toast('完整备份已生成：'+check.children+' 位宝宝 / '+check.days+' 天 / '+check.records+' 条记录')
+         const summary=chk.children+' 位宝宝 / '+chk.days+' 天 / '+chk.records+' 条记录'
+         const label=chk.complete?'完整备份':'备份（覆盖范围受限）'
+         let r
+         try{r=await io.exportFile('morning-full-backup-'+s.date+'.json',JSON.stringify(data))}
+         catch(e){io.toast(label+'未生成：'+(e.message||'请重试'));return}
+         const tail='（不含原件与未来信件'+(pending.length?'，不含 '+pending.length+' 条待同步':'')+'）'
+         if(r&&r.ok&&r.saved)io.toast((chk.complete?'完整备份已另存成功：'+summary:label+'已另存成功：'+summary)+tail)
+         else if(r&&r.local)io.toast(label+'已在本机生成，但未另存成功（'+(r.cancelled?'已取消分享':'转发失败')+'）：'+summary+tail)
+         else if(r&&r.ok)io.toast((chk.complete?'完整备份已另存成功：'+summary:label+'已另存成功：'+summary)+tail)
+         else io.toast(label+'未生成，请重试')
        }catch(e){io.toast(e.message||'完整备份失败，请重试；未成功前请勿当作已备份')}
      }),
      b('恢复演练（只读校验）',async()=>{
@@ -3307,16 +3502,17 @@ function growth(h){
        try{data=JSON.parse(String(await io.readText(file.path)))}catch(e){io.toast('备份文件无法解析');return}
        const v=fullbackup.validateBackup(data)
        if(!v.ok){io.toast('校验未通过：'+v.issues[0]);return}
-       if(!await io.confirm('恢复演练校验通过：'+v.children+' 位宝宝、'+v.days+' 天、'+v.records+' 条记录。\n本次只读校验，不会覆盖现有家庭数据；实际恢复需管理员在维护窗口按云端备份流程执行。'))return
-       io.toast('恢复演练通过，未写入或覆盖任何数据')
+       const scope=v.limited?'（覆盖范围受限：'+((data.coverage&&data.coverage.notes&&data.coverage.notes[0])||'旧版本缺少日期登记')+'）':''
+       if(!await io.confirm('恢复演练校验通过：'+v.children+' 位宝宝、'+v.days+' 天、'+v.records+' 条记录。'+scope+'\n本次只读校验，不会覆盖现有家庭数据；实际恢复需管理员在维护窗口按云端备份流程执行。'))return
+       io.toast(v.limited?'恢复演练通过（覆盖范围受限，未覆盖任何数据）':'恢复演练通过，未写入或覆盖任何数据')
      })
    ])
    row('原件备份（与数据导出分开）','数据导出与完整备份均只带媒体引用，不含原件字节。单独保存原件的途径：1）在拍摄设备或手机相册保存原始照片、视频与录音；2）云端原件位于家庭私有存储桶，由管理员按维护流程另行导出存储桶备份；3）应用内短时签名链接仅用于查看。\n当前索引：纪念册 '+albums.length+' 个 · 音频 '+tracks.length+' 首。视频已用 '+(used/1048576).toFixed(1)+' / '+cap+' MB。',[
      b('导出原件引用清单',async()=>{
        const manifest={app:'morning-baby',kind:'media-manifest',exportedAt:new Date().toISOString(),
-         note:'仅媒体引用清单，不含原件；请与原件一起另行备份',
+         note:'仅媒体引用清单，不含原件；请与原件一起另行备份；不含未来信件正文/录音',
          items:albums.concat(tracks).filter(x=>x&&x.ref).map(x=>({type:x.type,size:x.size,ref:x.ref,title:x.title||''}))}
-       await io.exportFile('morning-media-list-'+s.date+'.json',JSON.stringify(manifest))
+       await exportOut('原件引用清单',io.exportFile('morning-media-list-'+s.date+'.json',JSON.stringify(manifest)),'不含原件与未来信件')
      })
    ])
    const daysLeft=Math.max(0,Math.round((Date.parse(config.envExpiry+'T00:00:00+08:00')-Date.parse(s.date+'T00:00:00+08:00'))/86400000))
@@ -3392,8 +3588,8 @@ function growth(h){
        }):null
      ].filter(Boolean))
    }
-   if(h.demo)row('本机演示数据备份（不含媒体原件）','导出所有演示档案与记录，只包含媒体引用，不包含照片、视频、音频原件。备份含虚拟资料，请妥善保管；恢复只适用于本机演示。',[
-     b('导出本机数据（不含原件）',io.backup),b('恢复本机备份',async()=>{if(await io.confirm('将用选中的演示备份替换本机记录，继续吗？')){await io.restore();io.player().reset();h.s=await store.send('read',{history:true})}})])
+   if(h.demo)row('本机演示数据备份（不含媒体原件）','导出本机演示档案与记录，只包含媒体引用，不包含照片、视频、音频原件与未来信件正文/录音。备份含虚拟资料，请妥善保管；恢复只适用于本机演示。',[
+     b('导出本机数据（不含原件）',async()=>{await exportOut('本机演示备份',io.backup(),'不含原件与未来信件')}),b('恢复本机备份',async()=>{if(await io.confirm('将用选中的演示备份替换本机记录，继续吗？')){await io.restore();io.player().reset();h.s=await store.send('read',{history:true})}})])
  }else if(tab===5){
    const cal=calendar.ensure(JSON.parse(JSON.stringify(read('calendar',calendar.fresh()))))
    const month=q.month||s.date.slice(0,7)
@@ -3411,7 +3607,7 @@ function growth(h){
    row('成长日历 · '+month,'每天可选一张已有照片作封面；按事件发生时的双月龄查看照片、第一次、留言与睡眠。保留原始记录，封面只引用照片原件不重复存储。',[
      b('上月',()=>{q.month=calendar.addMonth(month,-1);q.calDay=''}),b('本月',()=>{q.month=s.date.slice(0,7);q.calDay=''}),
      b('下月',()=>{q.month=calendar.addMonth(month,1);q.calDay=''}),
-     b('导出本月日历',async()=>{const data=calendar.exportMonth(s,cal,month);await io.exportFile('morning-calendar-'+month+'.json',JSON.stringify(data))})
+     b('导出本月日历',async()=>{const data=calendar.exportMonth(s,cal,month);await exportOut('本月日历',io.exportFile('morning-calendar-'+month+'.json',JSON.stringify(data)),'不含原件与未来信件')})
    ])
    const days=calendar.monthDays(s,cal,month)
    if(!days.length)row('这个月还没有记录或封面','空白月份不虚构数据；有记录或设置封面后会出现在日历中。')

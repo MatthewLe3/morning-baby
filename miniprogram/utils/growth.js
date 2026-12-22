@@ -8,6 +8,7 @@ const trends=require('./trends')
 const wishes=require('./wishes')
 const stats=require('./stats')
 const fullbackup=require('./fullbackup')
+const outbox=require('./outbox')
 const records=require('./records')
 const sleep=require('./sleep')
 const categories=['身高 cm','体重 kg','头围 cm','饮水 ml','户外 分钟','睡眠 分钟','体温 ℃','换尿布','洗澡','出牙','纪念日','观察']
@@ -48,6 +49,17 @@ function summary(s,from,to){
 function growth(h){
  const {s,q,io,row,button:b,tabs,read,save,write,admin,uid,toggle}=h
  const edit=(label,fn,active)=>write&&b(label,fn,active)
+ // 导出结果区分：已另存成功 / 已在本机生成但取消或转发失败 / 未生成；并注明原件与未来信件排除项。
+ const exportOut=async(label,promise,extra)=>{
+   let r
+   try{r=await promise}catch(e){io.toast(label+'未生成：'+(e.message||'请重试'));return null}
+   const tail=extra?'；'+extra:''
+   if(r&&r.ok&&r.saved)io.toast(label+'已另存成功'+tail)
+   else if(r&&r.local)io.toast(label+'已在本机生成，但未另存成功（'+(r.cancelled?'已取消分享':'转发失败')+'）'+tail)
+   else if(r&&r.ok)io.toast(label+'已另存成功'+tail)
+   else io.toast(label+'未生成，请重试'+tail)
+   return r
+ }
  const tab=tabs('tab',['成长记录','家庭交接','纪念册','报告','更多','成长日历','100 件小事'])
  if(tab===0){
    const logs=read('logs',[])
@@ -205,7 +217,7 @@ function growth(h){
    if(!Array.isArray(q.exportSel))q.exportSel=trends.ALL_SECTIONS.slice()
    const fup=trends.followup(s,space,s.date,q.exportSel,days)
    row('随访摘要 · 选择要包含的项目','只导出勾选的项目；缺失数据写明「未记录」，仅作就诊沟通参考，不做诊断。',trends.ALL_SECTIONS.map(k=>b((q.exportSel.includes(k)?'✓ ':'')+trends.SECTIONS[k].label,()=>{q.exportSel=toggle(q.exportSel,k)})))
-   row('随访摘要预览',fup.text,[b('保存摘要图片',()=>io.report(fup.title,fup.text)),b('导出所选（JSON）',()=>io.exportFile('morning-followup-'+s.date+'.json',JSON.stringify({app:'morning-baby',kind:'followup',title:fup.title,from:fup.from,to:fup.to,selected:fup.selected,text:fup.text,data:fup.data,note:'仅含所选项目，缺失为 null 或未记录；不含媒体原件'})))],'card')
+   row('随访摘要预览',fup.text,[b('保存摘要图片',()=>io.report(fup.title,fup.text)),b('导出所选（JSON）',()=>exportOut('随访摘要',io.exportFile('morning-followup-'+s.date+'.json',JSON.stringify({app:'morning-baby',kind:'followup',title:fup.title,from:fup.from,to:fup.to,selected:fup.selected,text:fup.text,data:fup.data,note:'仅含所选项目，缺失为 null 或未记录；不含媒体原件，也不含未来信件正文与录音'})),'不含原件与未来信件'))],'card')
    row('家长就诊备注',(h.prefs&&h.prefs.followNote)||'未填写',[admin&&b('编辑备注',async()=>{
      const d=await io.ask('就诊备注',[['note','想和医生沟通的问题或观察（300 字内）',(h.prefs&&h.prefs.followNote)||'','textarea']])
      if(d)await save('prefs',{...h.prefs,followNote:String(d.note||'').trim().slice(0,300)})
@@ -239,28 +251,48 @@ function growth(h){
    const used=albums.filter(x=>x.type==='video').reduce((n,x)=>n+x.size,0)
    const cap=h.prefs.cap||500
    const size=JSON.stringify(space).length
-   row('局部数据导出（当前宝宝最近记录）','只导出当前宝宝的资料、最近 32 天摘要与最近 14 个记录日；这不是完整备份。需要覆盖所有宝宝全部可访问历史与恢复校验时，请使用下方「完整备份」。',[
+   row('局部数据导出（当前宝宝最近记录）','只导出当前宝宝的资料、最近 32 天摘要与最近 14 个记录日；这不是完整备份。需要覆盖所有宝宝全部可访问历史与恢复校验时，请使用下方「完整备份」。导出不含媒体原件与未来信件。',[
      b('导出局部数据',async()=>{
+       const pending=outbox.unsynced(s.me)
+       if(pending.length){
+         const go=await io.confirm('当前还有 '+pending.length+' 条待同步记录尚未进入云端，局部导出不会包含这些内容。\n建议先在首页「重试同步」后再导出。仍要导出云端已有数据吗？')
+         if(!go){io.toast('已取消导出：请先同步待同步记录');return}
+       }
        let full
        try{full=await store.send('read',{history:true});const page=await store.send('history',{limit:14});h.s=page}
        catch(e){io.toast(e.message||'导出失败');return}
        const data={app:'morning-baby',version:2,exportedAt:new Date().toISOString(),scope:'partial-current-child',
-         note:'局部导出：仅当前宝宝最近 14 个记录日与摘要，不含全部历史、不含媒体原件；不是完整备份。',
+         note:'局部导出：仅当前宝宝最近 14 个记录日与摘要，不含全部历史、不含媒体原件与未来信件正文/录音；不是完整备份。',
          family:{name:full.name,baby:full.baby,children:full.children,members:full.members,enabled:full.enabled,prefs:full.space&&full.space.prefs},
          space:full.space,records:full.records,history:full.history||[],archive:(h.s&&h.s.archive)||{days:[]},care:full.care||null}
-       await io.exportFile('morning-partial-'+s.date+'.json',JSON.stringify(data))
+       if(pending.length)data.localPending={included:false,count:pending.length,note:'导出时本机有 '+pending.length+' 条待同步记录未包含，请同步后重新导出'}
+       await exportOut('局部导出',io.exportFile('morning-partial-'+s.date+'.json',JSON.stringify(data)),'不含原件与未来信件')
      })
    ])
-   row('完整备份（所有宝宝 · 全部可访问历史）','逐一切换每位宝宝并分页读取全部可访问日期明细（不受最近 14 天或摘要 32 天限制），附原件引用清单与校验和；读取失败会自动重试，数量不一致不会生成成功结果。备份不含照片/视频/音频原件，也不含未来信件正文与录音。',[
+   row('完整备份（所有宝宝 · 全部可访问历史）','按服务端成员权限只读分页读取每位宝宝，不切换当前选中宝宝、不改家庭版本、不影响其他成员编辑与本机待同步队列。导出前交叉核对日期登记、归档索引与真实日明细；旧版本缺少/不完整登记时会明确标注覆盖范围受限，无法证明完整则停止并报告缺口。此操作不会自动迁移索引。仅含云端已同步数据与媒体引用；本机待同步记录需先同步，授权不包括照片/视频/音频原件与未来信件正文/录音。',[
      b('导出完整备份',async()=>{
+       const pending=outbox.unsynced(s.me)
+       if(pending.length){
+         const go=await io.confirm('当前还有 '+pending.length+' 条待同步记录尚未进入云端，完整备份不会包含这些内容。\n建议先到首页点「重试同步」，同步成功后再导出。\n仍要只导出云端已有数据吗？')
+         if(!go){io.toast('已取消导出：请先同步待同步记录');return}
+       }
        try{
          const data=await fullbackup.buildFullBackup(store.send)
-         const check=fullbackup.validateBackup(data)
-         if(!check.ok){io.toast('备份校验未通过：'+check.issues[0]);return}
-         data.validation={ok:true,children:check.children,days:check.days,records:check.records}
+         const chk=fullbackup.validateBackup(data)
+         if(!chk.ok){io.toast('备份核对未通过：'+chk.issues[0]);return}
+         data.validation={ok:true,children:chk.children,days:chk.days,records:chk.records,complete:chk.complete,limited:chk.limited}
+         if(pending.length)data.localPending={included:false,count:pending.length,note:'导出时本机有 '+pending.length+' 条待同步记录未包含，请同步后重新导出'}
          h.s=await store.send('read',{history:true})
-         await io.exportFile('morning-full-backup-'+s.date+'.json',JSON.stringify(data))
-         io.toast('完整备份已生成：'+check.children+' 位宝宝 / '+check.days+' 天 / '+check.records+' 条记录')
+         const summary=chk.children+' 位宝宝 / '+chk.days+' 天 / '+chk.records+' 条记录'
+         const label=chk.complete?'完整备份':'备份（覆盖范围受限）'
+         let r
+         try{r=await io.exportFile('morning-full-backup-'+s.date+'.json',JSON.stringify(data))}
+         catch(e){io.toast(label+'未生成：'+(e.message||'请重试'));return}
+         const tail='（不含原件与未来信件'+(pending.length?'，不含 '+pending.length+' 条待同步':'')+'）'
+         if(r&&r.ok&&r.saved)io.toast((chk.complete?'完整备份已另存成功：'+summary:label+'已另存成功：'+summary)+tail)
+         else if(r&&r.local)io.toast(label+'已在本机生成，但未另存成功（'+(r.cancelled?'已取消分享':'转发失败')+'）：'+summary+tail)
+         else if(r&&r.ok)io.toast((chk.complete?'完整备份已另存成功：'+summary:label+'已另存成功：'+summary)+tail)
+         else io.toast(label+'未生成，请重试')
        }catch(e){io.toast(e.message||'完整备份失败，请重试；未成功前请勿当作已备份')}
      }),
      b('恢复演练（只读校验）',async()=>{
@@ -270,16 +302,17 @@ function growth(h){
        try{data=JSON.parse(String(await io.readText(file.path)))}catch(e){io.toast('备份文件无法解析');return}
        const v=fullbackup.validateBackup(data)
        if(!v.ok){io.toast('校验未通过：'+v.issues[0]);return}
-       if(!await io.confirm('恢复演练校验通过：'+v.children+' 位宝宝、'+v.days+' 天、'+v.records+' 条记录。\n本次只读校验，不会覆盖现有家庭数据；实际恢复需管理员在维护窗口按云端备份流程执行。'))return
-       io.toast('恢复演练通过，未写入或覆盖任何数据')
+       const scope=v.limited?'（覆盖范围受限：'+((data.coverage&&data.coverage.notes&&data.coverage.notes[0])||'旧版本缺少日期登记')+'）':''
+       if(!await io.confirm('恢复演练校验通过：'+v.children+' 位宝宝、'+v.days+' 天、'+v.records+' 条记录。'+scope+'\n本次只读校验，不会覆盖现有家庭数据；实际恢复需管理员在维护窗口按云端备份流程执行。'))return
+       io.toast(v.limited?'恢复演练通过（覆盖范围受限，未覆盖任何数据）':'恢复演练通过，未写入或覆盖任何数据')
      })
    ])
    row('原件备份（与数据导出分开）','数据导出与完整备份均只带媒体引用，不含原件字节。单独保存原件的途径：1）在拍摄设备或手机相册保存原始照片、视频与录音；2）云端原件位于家庭私有存储桶，由管理员按维护流程另行导出存储桶备份；3）应用内短时签名链接仅用于查看。\n当前索引：纪念册 '+albums.length+' 个 · 音频 '+tracks.length+' 首。视频已用 '+(used/1048576).toFixed(1)+' / '+cap+' MB。',[
      b('导出原件引用清单',async()=>{
        const manifest={app:'morning-baby',kind:'media-manifest',exportedAt:new Date().toISOString(),
-         note:'仅媒体引用清单，不含原件；请与原件一起另行备份',
+         note:'仅媒体引用清单，不含原件；请与原件一起另行备份；不含未来信件正文/录音',
          items:albums.concat(tracks).filter(x=>x&&x.ref).map(x=>({type:x.type,size:x.size,ref:x.ref,title:x.title||''}))}
-       await io.exportFile('morning-media-list-'+s.date+'.json',JSON.stringify(manifest))
+       await exportOut('原件引用清单',io.exportFile('morning-media-list-'+s.date+'.json',JSON.stringify(manifest)),'不含原件与未来信件')
      })
    ])
    const daysLeft=Math.max(0,Math.round((Date.parse(config.envExpiry+'T00:00:00+08:00')-Date.parse(s.date+'T00:00:00+08:00'))/86400000))
@@ -355,8 +388,8 @@ function growth(h){
        }):null
      ].filter(Boolean))
    }
-   if(h.demo)row('本机演示数据备份（不含媒体原件）','导出所有演示档案与记录，只包含媒体引用，不包含照片、视频、音频原件。备份含虚拟资料，请妥善保管；恢复只适用于本机演示。',[
-     b('导出本机数据（不含原件）',io.backup),b('恢复本机备份',async()=>{if(await io.confirm('将用选中的演示备份替换本机记录，继续吗？')){await io.restore();io.player().reset();h.s=await store.send('read',{history:true})}})])
+   if(h.demo)row('本机演示数据备份（不含媒体原件）','导出本机演示档案与记录，只包含媒体引用，不包含照片、视频、音频原件与未来信件正文/录音。备份含虚拟资料，请妥善保管；恢复只适用于本机演示。',[
+     b('导出本机数据（不含原件）',async()=>{await exportOut('本机演示备份',io.backup(),'不含原件与未来信件')}),b('恢复本机备份',async()=>{if(await io.confirm('将用选中的演示备份替换本机记录，继续吗？')){await io.restore();io.player().reset();h.s=await store.send('read',{history:true})}})])
  }else if(tab===5){
    const cal=calendar.ensure(JSON.parse(JSON.stringify(read('calendar',calendar.fresh()))))
    const month=q.month||s.date.slice(0,7)
@@ -374,7 +407,7 @@ function growth(h){
    row('成长日历 · '+month,'每天可选一张已有照片作封面；按事件发生时的双月龄查看照片、第一次、留言与睡眠。保留原始记录，封面只引用照片原件不重复存储。',[
      b('上月',()=>{q.month=calendar.addMonth(month,-1);q.calDay=''}),b('本月',()=>{q.month=s.date.slice(0,7);q.calDay=''}),
      b('下月',()=>{q.month=calendar.addMonth(month,1);q.calDay=''}),
-     b('导出本月日历',async()=>{const data=calendar.exportMonth(s,cal,month);await io.exportFile('morning-calendar-'+month+'.json',JSON.stringify(data))})
+     b('导出本月日历',async()=>{const data=calendar.exportMonth(s,cal,month);await exportOut('本月日历',io.exportFile('morning-calendar-'+month+'.json',JSON.stringify(data)),'不含原件与未来信件')})
    ])
    const days=calendar.monthDays(s,cal,month)
    if(!days.length)row('这个月还没有记录或封面','空白月份不虚构数据；有记录或设置封面后会出现在日历中。')

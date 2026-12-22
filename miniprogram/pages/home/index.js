@@ -13,6 +13,11 @@ const {ioFor}=wechat
 const {types,day,clock}=require('../../utils/model')
 function toast(title){wx.showToast({title,icon:'none',duration:2600})}
 const clone=v=>JSON.parse(JSON.stringify(v))
+// 身份失效或撤权类错误需要清除家庭资料并回到主状态；其余非必需读取失败只忽略回忆模块。
+function authFailure(e){
+  const msg=String((e&&e.message)||'')
+  return /请先创建或加入家庭|请重新加入家庭|还没有家庭访问权限|请用微信打开|请等待管理员批准/.test(msg)
+}
 Page({
   ...base,
   data:{...base.data,editor:null,value:'',whenDate:'',whenTime:'',editingId:'',editingAuthor:'',editingDay:'',draftId:'',
@@ -39,10 +44,19 @@ Page({
     if(pref.off){this.setData({memory:null});return}
     const past=memories.pastDate(s.date)
     if(!past){this.setData({memory:null});return}
+    // 出生日期之前的往年同日没有可回忆的记录，直接跳过，避免无效请求打破主页面状态。
+    const birthday=s.baby&&typeof s.baby.birthday==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s.baby.birthday)?s.baby.birthday:''
+    if(birthday&&past<birthday){this.setData({memory:null});return}
     const st=store.getState()
     let res=st
     if(force||!st||!st.archive||st.archive.exact!==past){
-      try{res=await store.send('history',{date:past})}catch(e){this.setData({memory:null});return}
+      try{res=await store.query('history',{date:past})}
+      catch(e){
+        this.setData({memory:null})
+        // 撤权/身份失效时立即刷新主状态清除家庭资料；网络或业务失败不破坏主页面。
+        if(authFailure(e))await this.reload()
+        return
+      }
     }
     const d=(res.archive&&res.archive.days||[]).find(x=>x.date===past)
     const recs=memories.visible(d?d.records:[],past,pref.hidden)
@@ -68,6 +82,12 @@ Page({
   refreshPlayer(){const st=wechat.playerState();this.setData({playing:st&&st.active?{title:st.active.title,playing:!!st.playing}:null})},
   async togglePlaying(){wechat.playerAction('toggle');this.refreshPlayer()},
   async nextPlaying(){wechat.playerAction('next');this.refreshPlayer()},
+  // 首页刷新（含下拉刷新）：同步状态、待同步提示与睡眠计时；不覆盖编辑中表单由 base.reload 的请求顺序保证。
+  async reload(){
+    await base.reload.call(this)
+    this.refreshSync()
+    this.syncSleepTimer()
+  },
   onHide(){this.isVisible=false;this.stopTick();this.stopReconcile()},
   onUnload(){this.isVisible=false;this.stopTick();this.stopReconcile()},
   who(){const s=this.data.s;return {id:s.me,name:s.name,role:s.role}},
@@ -89,7 +109,7 @@ Page({
     const s=this.data.s
     if(!s||s.status!=='ready')return false
     if(this.data.busy||this.data.editor||this.data.sheet||this.data.mediaBusy)return false
-    const sigOf=d=>JSON.stringify({c:d.care&&d.care.caregiver&&d.care.caregiver.id,p:d.care&&d.care.pending&&d.care.pending.id,v:d.s.version,n:d.records.length,first:d.records[0]&&d.records[0].id})
+    const sigOf=d=>JSON.stringify({c:d.care&&d.care.caregiver&&d.care.caregiver.id,p:d.care&&d.care.pending&&d.care.pending.id,v:d.s.version,k:d.s.child,n:d.records.length,first:d.records[0]&&d.records[0].id})
     const before=sigOf(this.data)
     this.reconciling=true
     try{
@@ -98,11 +118,14 @@ Page({
       if(this.data.busy||this.data.editor||this.data.sheet||this.data.mediaBusy)return false
       const desc=common.describe(st)
       this.setData({...desc,syncError:''})
-      this.syncTab();this.refreshSync();this.refreshPlayer()
+      this.syncTab();this.refreshSync();this.refreshPlayer();this.syncSleepTimer()
       if(before!==sigOf(this.data))toast('已更新家人的最新内容')
       if(this.data.memory)await this.loadMemory(true)
       return true
     }catch(e){
+      // 身份失效/撤权时 store 已清除就绪状态：立即刷新页面清空家庭资料，不保留旧宝宝内容。
+      const cur=store.getState()
+      if(!cur||cur.status!=='ready'){try{await this.reload()}catch(err){}return false}
       this.setData({syncError:(e&&e.message)||'暂时无法核对，显示上次同步内容'})
       return false
     }finally{this.reconciling=false}
@@ -169,6 +192,7 @@ Page({
     try{
       const res=await sync.record({judge:msg=>this.judge(msg),chooseValue:(a,b)=>this.chooseValue(a,b)},store.send,{uid:me,child,label},op,data)
       if(res.state)this.setData(common.describe(res.state))
+      this.syncSleepTimer()
       if(res.ok||res.queued)return true
       if(!res.cancel)toast(res.message)
       return false
@@ -184,6 +208,7 @@ Page({
         try{
           const next=await store.send('undo',{id:r.id,author:r.author,date:r.day})
           this.setData(common.describe(next))
+          this.syncSleepTimer()
         }catch(err){toast(err.message||'撤回失败，请重试');await this.reload()}
         finally{this.setData({busy:false});this.refreshSync()}
       }})
@@ -194,6 +219,7 @@ Page({
     try{
       const res=await sync.flush(store.send,{judge:msg=>this.judge(msg),chooseValue:(a,b)=>this.chooseValue(a,b)})
       if(res.state)this.setData(common.describe(res.state))
+      this.syncSleepTimer()
       if(res.error)toast(res.error)
       else if(res.ok)toast('已同步 '+res.ok+' 条')
       else if(!res.empty)toast('仍有待核对的记录')
@@ -208,11 +234,27 @@ Page({
     try{
       const res=await sync.resolve(key,choice,store.send,{judge:msg=>this.judge(msg),chooseValue:(a,b)=>this.chooseValue(a,b)})
       if(res.state)this.setData(common.describe(res.state))
+      this.syncSleepTimer()
       if(!res.ok)toast(res.message||'处理失败')
     }finally{this.setData({busy:false});this.refreshSync()}
   },
   // —— 一键入睡 / 醒来 / 夜醒 / 修正时间（不同照护人可接力）——
-  startTick(){this.stopTick();if(!this.data.sleepActive)return;this.syncTick();this.timer=setInterval(()=>this.syncTick(),1000)},
+  // 睡眠计时由当前 sleepActive 派生：远端入睡/改开始时间/醒来、前后台、下拉刷新与切换宝宝后统一对齐；
+  // 同一段睡眠不重复创建定时器，切换或结束后清理旧文字与定时器。
+  startTick(){this.syncSleepTimer()},
+  syncSleepTimer(){
+    const a=this.data.sleepActive
+    if(!a){
+      this.stopTick();this.tickId=''
+      if(this.data.sleepTickText)this.setData({sleepTickText:''})
+      return
+    }
+    if(this.timer&&this.tickId===a.id){this.syncTick();return}
+    this.stopTick()
+    this.tickId=a.id
+    this.syncTick()
+    this.timer=setInterval(()=>this.syncTick(),1000)
+  },
   stopTick(){if(this.timer){clearInterval(this.timer);this.timer=null}},
   syncTick(){
     const a=this.data.sleepActive

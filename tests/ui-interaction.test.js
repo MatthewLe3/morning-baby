@@ -31,8 +31,8 @@ function freshHarness(){
     url:async a=>a&&a.ref||'',
     show:async()=>{},
     report:async(t)=>{log.reports.push(t)},
-    exportFile:async(n,t)=>{log.exported.push({name:n,data:t})},
-    backup:async()=>{},restore:async()=>{},
+    exportFile:async(n,t)=>{log.exported.push({name:n,data:t});return {ok:true,local:true,saved:true,path:'/tmp/'+n,name:n}},
+    backup:async()=>({ok:true,local:true,saved:true}),restore:async()=>{},
     player:()=>({reset(){},seek(){},next(){},play(){},status(){return {}},mode(){},timer(){},toggle(){},attach(){}}),
     audio:()=>({load(){},play:async()=>{},pause(){}}),
     remember(){},recall(){},
@@ -270,5 +270,55 @@ test('第二批：成长「更多」可导出完整备份并做只读恢复演�
     await H.click('恢复演练（只读校验）')
     assert.ok(H.log.toasts.some(t=>/恢复演练通过/.test(t)),H.log.toasts.join('；'))
     assert.equal(JSON.stringify(H.storage.get('morning.demo.v1')),before,'恢复演练只读校验，不覆盖现有数据')
+  }finally{cleanup()}
+})
+
+test('任务004-3：导出前提示未同步项不混入备份；导出返回值区分本机生成与另存成功/取消/转发失败',async()=>{
+  const H=freshHarness()
+  try{
+    await H.store.send()
+    const s=H.store.getState()
+    const outbox=require('../miniprogram/utils/outbox')
+    outbox.clear()
+    outbox.enqueue({id:'req-t4-ui-pending',op:'add',data:{kind:'meal',value:'未同步内容不应进备份',id:'req-t4-ui-pending'},label:'辅食记录',uid:s.me,child:s.child})
+    await H.open('growth')
+    await H.click('更多')
+    const calls=[]
+    H.io.exportFile=async(n,t)=>{calls.push({name:n,data:t});return {ok:true,local:true,saved:true,path:'/tmp/'+n,name:n}}
+    // 用户取消“仍要导出”确认：不生成文件，并提示先同步
+    H.log.confirm=false
+    await H.click('导出完整备份')
+    assert.equal(calls.length,0,'取消导出不应生成备份文件')
+    assert.ok(H.log.toasts.some(t=>/已取消导出：请先同步待同步记录/.test(t)),H.log.toasts.join('；'))
+    // 确认导出：备份不包含待同步记录，并标注 localPending 与排除项
+    H.log.confirm=true
+    await H.click('导出完整备份')
+    assert.equal(calls.length,1)
+    assert.ok(calls[0].name.startsWith('morning-full-backup-'))
+    const data=JSON.parse(calls[0].data)
+    assert.equal(data.localPending.included,false)
+    assert.equal(data.localPending.count,1)
+    assert.ok(!JSON.stringify(data).includes('未同步内容不应进备份'),'待同步内容不计入云端备份')
+    assert.match(data.note,/待同步|原件|未来信件/)
+    assert.equal(data.originals.included,false)
+    assert.equal(data.letters.included,false)
+    assert.ok(H.log.toasts.some(t=>/已另存成功/.test(t)&&/待同步/.test(t)),H.log.toasts.join('；'))
+    // 用户取消分享：本机已生成但未另存成功
+    H.io.exportFile=async()=>({ok:false,local:true,saved:false,cancelled:true,message:'已取消分享'})
+    H.log.toasts.length=0
+    await H.click('导出完整备份')
+    assert.ok(H.log.toasts.some(t=>/已在本机生成，但未另存成功（已取消分享）/.test(t)),H.log.toasts.join('；'))
+    assert.ok(!H.log.toasts.some(t=>/已另存成功/.test(t)))
+    // 转发失败：本机已生成但未另存成功
+    H.io.exportFile=async()=>({ok:false,local:true,saved:false,cancelled:false,message:'转发失败'})
+    H.log.toasts.length=0
+    await H.click('导出完整备份')
+    assert.ok(H.log.toasts.some(t=>/已在本机生成，但未另存成功（转发失败）/.test(t)),H.log.toasts.join('；'))
+    // 未生成（写入失败）：不得声称已生成或已另存
+    H.io.exportFile=async()=>({ok:false,local:false,saved:false,cancelled:false})
+    H.log.toasts.length=0
+    await H.click('导出完整备份')
+    assert.ok(H.log.toasts.some(t=>/未生成/.test(t)))
+    outbox.clear()
   }finally{cleanup()}
 })

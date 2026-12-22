@@ -81,14 +81,22 @@ function ioFor(page){
      })
    },
    async readText(path){return fs.readFileSync(path,'utf8')},
+   // 导出结果区分「本机已生成」与「已另存/转发成功」：取消分享或转发失败时都保留本机副本，但不当作已保存。
    async exportFile(name,text){
      const path=wx.env.USER_DATA_PATH+'/'+name
-     fs.writeFileSync(path,text,'utf8')
-     try{await call(wx.shareFileMessage,{filePath:path,fileName:name});return true}
-     catch(e){
-       if(/cancel/.test((e&&e.message)||''))return false
-       wx.showModal({title:'文件已生成',content:'当前微信版本不能直接转发文件，请升级微信后重试，或复制到电脑保存。',showCancel:false})
-       return false
+     try{fs.writeFileSync(path,text,'utf8')}
+     catch(e){return {ok:false,local:false,saved:false,cancelled:false,path:'',name,message:'本机文件生成失败'}}
+     const share=()=>new Promise((resolve,reject)=>{
+       if(typeof wx.shareFileMessage!=='function'){reject({errMsg:'shareFileMessage:fail not supported'});return}
+       wx.shareFileMessage({filePath:path,fileName:name,success:()=>resolve(true),fail:e=>reject(e||{})})
+     })
+     try{
+       await share()
+       return {ok:true,local:true,saved:true,cancelled:false,path,name,message:'已另存成功'}
+     }catch(e){
+       const cancel=/cancel/i.test(String((e&&(e.errMsg||e.message))||''))
+       return {ok:false,local:true,saved:false,cancelled:cancel,path,name,
+         message:cancel?'已取消分享：文件已在本机生成，但尚未另存成功':'转发失败：文件已在本机生成，但尚未另存成功'}
      }
    },
    async confirm(content){const a=await call(wx.showModal,{title:'请确认',content});return !!(a&&a.confirm)},
@@ -173,9 +181,10 @@ function ioFor(page){
      })
    },
    async backup(){
-     const path=wx.env.USER_DATA_PATH+'/morning-backup.json'
-     fs.writeFileSync(path,backup.backup(wx),'utf8')
-     await call(wx.shareFileMessage,{filePath:path,fileName:'morning-backup.json'})
+     let parsed
+     try{parsed=JSON.parse(backup.backup(wx))}catch(e){parsed={version:1,data:wx.getStorageSync('morning.demo.v1')}}
+     if(parsed&&parsed.data&&typeof parsed.data==='object'&&parsed.data.letters)delete parsed.data.letters
+     return io.exportFile('morning-backup.json',JSON.stringify({...parsed,lettersExcluded:true,note:'本机演示备份不含照片/视频/音频原件，也不含未来信件正文/录音'}))
    },
    async restore(){
      const file=await io.pick('backup')

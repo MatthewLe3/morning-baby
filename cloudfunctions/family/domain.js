@@ -20,7 +20,7 @@ const MIME={
   mp4:'video/mp4',mov:'video/quicktime',m4v:'video/x-m4v','3gp':'video/3gpp'
 }
 const DATE=/^\d{4}-\d{2}-\d{2}$/
-const OPS=new Set(['read','create','join','cancel','invite','manage','toggle','baby','add','edit','undo','handoff','history','migrate','letters','letterSave','letterOpen','saveSpace','newChild','selectChild','reserve','verify','mediaUrl'])
+const OPS=new Set(['read','create','join','cancel','invite','manage','toggle','baby','add','edit','undo','handoff','history','migrate','letters','letterSave','letterOpen','backup','saveSpace','newChild','selectChild','reserve','verify','mediaUrl'])
 
 function mediaRefs(space){
   const out=[]
@@ -64,6 +64,11 @@ const fileKey=path=>path.split('/').pop().split('.')[0]
 // 每次上传许可单独一条记录，按家庭与随机文件名定位，避免同一成员并发上传音频与封面时互相覆盖；记录内保存上传者 uid。
 const assetDocId=(family,path)=>family+'_'+fileKey(path)
 const matches=(x,y)=>!!(x&&y&&x.ref===y.ref&&x.size===y.size&&x.type===y.type)
+function digestOf(text){
+  let h=2166136261
+  for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)>>>0}
+  return ('00000000'+h.toString(16)).slice(-8)
+}
 const summaryOf=list=>list.filter(r=>!r.hidden).map(r=>({
   id:r.id,author:r.author,time:r.time,kind:r.kind,by:r.by,value:r.value,
   ...(r.group?{group:r.group}:{}),...(r.rep?{rep:true}:{}),...(r.suspected?{suspected:true}:{})
@@ -146,6 +151,45 @@ async function run(io,uid,cmd,now=Date.now()){
   const who=model.member(f,u.id)
   const admin=who.role==='admin'
   const current=space.child(f,u.id)
+  if(op==='backup'){
+    // 只读分页导出：按目标宝宝读取必要索引与日明细，不切换成员选中宝宝、不改家庭版本、不写库。
+    const target=typeof cmd.target==='string'?f.children.find(c=>c.id===cmd.target):null
+    check(target,'未找到宝宝')
+    const bucketPrefix=u.family+'-'+(target.id==='first'?'':target.id+'-')
+    const metaPrefix=u.family+'-'+target.id+'-'
+    if(cmd.action==='days'||Array.isArray(cmd.dates)){
+      check(Array.isArray(cmd.dates)&&cmd.dates.length>0&&cmd.dates.length<=14,'日期批次无效')
+      const seen=new Set(),days=[]
+      for(const d of cmd.dates){
+        check(typeof d==='string'&&DATE.test(d)&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d,'日期无效')
+        check(!seen.has(d),'日期批次重复')
+        seen.add(d)
+        const doc=await get('days',bucketPrefix+d)
+        const list=doc&&Array.isArray(doc.records)?doc.records:[]
+        const visible=list.filter(r=>r&&!r.hidden).map(r=>({...r,stamp:clock(r.time),day:d}))
+        days.push({date:d,exists:!!doc,records:visible,rawCount:list.length})
+      }
+      return {status:'ready',backup:{kind:'days',target:target.id,days}}
+    }
+    const idx=(await get('days',metaPrefix+'index'))||{}
+    const reg=await get('days',metaPrefix+'reg')
+    const summary=(await get('days',metaPrefix+'summary'))||{}
+    const history=[]
+    const today=day(now)
+    for(const k of Object.keys(summary||{}).sort()){
+      if(k===today)continue
+      for(const r of summary[k]||[])if(r&&!r.hidden)history.push({...r,day:k})
+    }
+    const todayDoc=await get('days',bucketPrefix+today)
+    const todayList=todayDoc&&Array.isArray(todayDoc.records)?todayDoc.records:[]
+    const todayOut=todayList.filter(r=>r&&!r.hidden).map(r=>({...r,stamp:clock(r.time),day:today}))
+    return {status:'ready',backup:{kind:'meta',target:target.id,version:Number.isInteger(f.version)?f.version:0,
+      name:target.baby&&target.baby.name||'',baby:target.baby,space:target.space,history,records:todayOut,
+      index:{days:idx&&idx.days&&typeof idx.days==='object'?idx.days:{},known:Object.keys((idx&&idx.known)||{}).sort()},
+      registry:reg&&reg.dates&&typeof reg.dates==='object'?Object.keys(reg.dates).sort():null,
+      summaryDates:Object.keys(summary||{}).sort(),summaryDigest:digestOf(JSON.stringify(summary||{})),
+      recordsDigest:digestOf(todayOut.map(r=>r.id+':'+r.value).join('|'))}}
+  }
   if(op==='mediaUrl'){
     check(typeof cmd.ref==='string'&&cmd.ref,'文件标识无效')
     check(mediaRefs(current.space).some(v=>v&&v.ref===cmd.ref),'媒体未加入家庭')

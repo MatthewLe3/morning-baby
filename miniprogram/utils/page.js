@@ -10,7 +10,16 @@ function toast(title){wx.showToast({title,icon:'none'})}
 const empty=()=>({s:{status:'loading'},loading:false,error:'',care:null,prefs:{},records:[],tasks:[],options:[],shortcuts:[],members:[],age:null,breakfast:'',dateLabel:'',
   sleep:null,sleepActive:null,summary:{milk:'未记录',meals:'未记录',sleepText:'未记录'},nextMeal:null,upcoming:[],activities:[],messages:[],firsts:[],order:ui.ORDER.slice(),large:false})
 function describe(s) {
-  if(s.status!=='ready') return empty()
+  // 非 ready 状态（新用户、待审批、被拒绝、被移出等）保留服务端允许展示的状态与通知，
+  // 同时清空旧家庭资料，避免把上一份宝宝/记录继续显示在页面上。
+  if(!s||s.status!=='ready'){
+    const out=empty()
+    const status=s&&typeof s.status==='string'?s.status:'loading'
+    out.s={status}
+    if(s&&typeof s.notice==='string'&&s.notice)out.s.notice=s.notice
+    out.loading=status==='loading'
+    return out
+  }
   const space=s.space||{}
   const prefs=space.prefs||{}
   const when=new Date(s.date+'T00:00:00Z')
@@ -51,7 +60,7 @@ function describe(s) {
 function factory(){return {
   data:{demo:store.demo,s:{status:'loading'},loading:true,error:'',busy:false,prefs:{},large:false,order:ui.ORDER.slice()},
   onShow(){this.syncTab();this.reload()},
-  onPullDownRefresh(){this.reload().finally(()=>wx.stopPullDownRefresh())},
+  onPullDownRefresh(){return this.reload().finally(()=>wx.stopPullDownRefresh())},
   syncTab(){tabbar.sync(this,this.route,!!this.data.large)},
   async reload(){
     if(this.refreshing)return

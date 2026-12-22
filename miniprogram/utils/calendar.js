@@ -98,6 +98,6 @@ function exportMonth(s,cal,month){
   ensure(cal)
   const days=monthDays(s,cal,month).map(d=>({date:d.date,age:ageAt(s.baby,d.date),cover:d.cover?{type:'image',size:d.cover.size,ref:d.cover.ref,note:'仅引用封面图片，不含原件字节'}:null,
     events:d.events.map(e=>({kind:e.kind,title:e.title,text:e.text,stamp:e.stamp,by:e.by,age:e.age}))}))
-  return {app:'morning-baby',kind:'calendar-month',month,exportedAt:new Date().toISOString(),note:'成长日历按月导出：含事件文字与封面引用，不含照片/视频原件；空白日期不出现。',days}
+  return {app:'morning-baby',kind:'calendar-month',month,exportedAt:new Date().toISOString(),note:'成长日历按月导出：含事件文字与封面引用，不含照片/视频原件与未来信件正文/录音；空白日期不出现。',days}
 }
 module.exports={fresh,ensure,images,setCover,removeCover,restoreCover,ageAt,eventsOn,addMonth,daysInMonth,monthDays,exportMonth}

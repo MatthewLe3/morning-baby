@@ -217,7 +217,7 @@ test('第二批：可选本机暂存按成员/宝宝隔离、非明文保存、�
     assert.ok(key,'按成员与宝宝生成独立存储键')
     const raw=cache.get(key)
     assert.equal(typeof raw,'string')
-    assert.ok(!raw.includes(sensitive)&&!raw.includes('150')&&!raw.includes('母乳'),'普通存储中不得保存记录明文')
+    assert.ok(!raw.includes(sensitive)&&!raw.includes('母乳')&&!raw.includes('宝宝'),'普通存储中不得保存记录明文')
     assert.ok(!JSON.stringify([...cache.keys()]).includes(sensitive))
     // 模拟进程重启：重新加载模块后恢复同一成员/宝宝
     ob=load()
@@ -304,7 +304,7 @@ test('第二批：完整备份覆盖所有宝宝全部历史、失败重试与�
   // 失败重试：历史读取第一次失败可自动重试成功
   let fails=0
   const flaky=async(op,data)=>{
-    if(op==='history'&&fails<1){fails++;const e=new Error('暂时无法连接家庭服务');e.retryable=true;throw e}
+    if(op==='backup'&&fails<1){fails++;const e=new Error('暂时无法连接家庭服务');e.retryable=true;throw e}
     return A.send(op,data)
   }
   const retried=await fullbackup.buildFullBackup(flaky,{retries:2})
@@ -313,7 +313,7 @@ test('第二批：完整备份覆盖所有宝宝全部历史、失败重试与�
   // 重试次数用尽时失败且不返回“备份完成”
   let always=0
   const broken=async(op,data)=>{
-    if(op==='history'&&always++<5){const e=new Error('网络中断');e.retryable=true;throw e}
+    if(op==='backup'&&always++<5){const e=new Error('网络中断');e.retryable=true;throw e}
     return A.send(op,data)
   }
   await assert.rejects(fullbackup.buildFullBackup(broken,{retries:1}),/网络中断/)
