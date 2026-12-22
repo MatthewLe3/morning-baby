@@ -6,6 +6,8 @@ const sleepLib=require('./sleep')
 const calendar=require('./calendar')
 const trends=require('./trends')
 const wishes=require('./wishes')
+const stats=require('./stats')
+const fullbackup=require('./fullbackup')
 const records=require('./records')
 const sleep=require('./sleep')
 const categories=['身高 cm','体重 kg','头围 cm','饮水 ml','户外 分钟','睡眠 分钟','体温 ℃','换尿布','洗澡','出牙','纪念日','观察']
@@ -15,19 +17,14 @@ function summary(s,from,to){
  const {logs=[],care={},tasks=[],media=[],firsts=[]}=s.space
  const actual=[...s.records,...(s.history||[])].filter(x=>month(day(x.time)))
  const count=kind=>actual.filter(x=>x.kind===kind).length
- const amount=actual.filter(x=>x.kind==='milk').reduce((a,x)=>a+(parseFloat(x.value)||0),0)
- // 统一记录：同一餐（group 相同）只计一次；旧版「用餐」日志仅在该日没有统一辅食记录时计入，避免重复也不丢历史。
- const mealRecords=actual.filter(x=>x.kind==='meal')
- const mealGroups=new Set(mealRecords.map(x=>x.group||x.id))
+ const amount=stats.milkTotal(actual)
+ // 统一记录口径：同一餐/活动按 group 只计一次，旧版「用餐」日志只在其对应统一记录不存在时计入（同天有其他新餐次也不整日忽略）。
  const selected=logs.filter(x=>month(x.day))
- const legacyMeals=selected.filter(x=>x.kind==='用餐'&&!mealRecords.some(r=>day(r.time)===x.day))
- const mealCount=mealGroups.size+legacyMeals.length
+ const allLogs=logs||[]
+ const mealCount=stats.mealCount(actual,allLogs,from,to)
  const done=(care.done||[]).filter(x=>month(x.date))
  const tally=k=>done.filter(x=>x.type===k).length
- const playRecords=actual.filter(x=>x.kind==='play')
- const playGroups=new Set(playRecords.map(x=>x.group||x.id))
- const legacyPlay=done.filter(x=>['game','toy'].includes(x.type)&&!playRecords.some(r=>day(r.time)===x.date&&String(r.value).includes(x.title)))
- const playCount=playGroups.size+legacyPlay.length
+ const playCount=stats.playCount(actual,care.done||[],from,to)
  const sum=k=>selected.filter(x=>x.kind===k).reduce((a,x)=>a+(parseFloat(x.text)||0),0)
  const top=type=>{
    const histogram=new Map()
@@ -242,20 +239,42 @@ function growth(h){
    const used=albums.filter(x=>x.type==='video').reduce((n,x)=>n+x.size,0)
    const cap=h.prefs.cap||500
    const size=JSON.stringify(space).length
-   row('家庭数据导出','导出家庭档案、当前宝宝资料与设置、最近记录、最近 32 天摘要与最近 14 个记录日明细。文件含家庭资料，请妥善保管；恢复时导入前请先备份。',[
-     b('导出家庭数据',async()=>{
+   row('局部数据导出（当前宝宝最近记录）','只导出当前宝宝的资料、最近 32 天摘要与最近 14 个记录日；这不是完整备份。需要覆盖所有宝宝全部可访问历史与恢复校验时，请使用下方「完整备份」。',[
+     b('导出局部数据',async()=>{
        let full
        try{full=await store.send('read',{history:true});const page=await store.send('history',{limit:14});h.s=page}
        catch(e){io.toast(e.message||'导出失败');return}
-       const data={app:'morning-baby',version:2,exportedAt:new Date().toISOString(),scope:'family',
-         note:'仅含数据与媒体引用清单，不含照片、视频、音频原件；不保证云端永久保管，请自行备份。',
+       const data={app:'morning-baby',version:2,exportedAt:new Date().toISOString(),scope:'partial-current-child',
+         note:'局部导出：仅当前宝宝最近 14 个记录日与摘要，不含全部历史、不含媒体原件；不是完整备份。',
          family:{name:full.name,baby:full.baby,children:full.children,members:full.members,enabled:full.enabled,prefs:full.space&&full.space.prefs},
          space:full.space,records:full.records,history:full.history||[],archive:(h.s&&h.s.archive)||{days:[]},care:full.care||null}
-       await io.exportFile('morning-family-'+s.date+'.json',JSON.stringify(data))
+       await io.exportFile('morning-partial-'+s.date+'.json',JSON.stringify(data))
      })
    ])
-   row('原件备份（与数据导出分开）','家庭数据导出只带媒体引用，不含原件字节。请另行保存手机相册照片、视频与录音原件；换设备时先备份原件，再恢复引用。',
-     '当前索引：纪念册 '+albums.length+' 个 · 音频 '+tracks.length+' 首。视频已用 '+(used/1048576).toFixed(1)+' / '+cap+' MB。',[
+   row('完整备份（所有宝宝 · 全部可访问历史）','逐一切换每位宝宝并分页读取全部可访问日期明细（不受最近 14 天或摘要 32 天限制），附原件引用清单与校验和；读取失败会自动重试，数量不一致不会生成成功结果。备份不含照片/视频/音频原件，也不含未来信件正文与录音。',[
+     b('导出完整备份',async()=>{
+       try{
+         const data=await fullbackup.buildFullBackup(store.send)
+         const check=fullbackup.validateBackup(data)
+         if(!check.ok){io.toast('备份校验未通过：'+check.issues[0]);return}
+         data.validation={ok:true,children:check.children,days:check.days,records:check.records}
+         h.s=await store.send('read',{history:true})
+         await io.exportFile('morning-full-backup-'+s.date+'.json',JSON.stringify(data))
+         io.toast('完整备份已生成：'+check.children+' 位宝宝 / '+check.days+' 天 / '+check.records+' 条记录')
+       }catch(e){io.toast(e.message||'完整备份失败，请重试；未成功前请勿当作已备份')}
+     }),
+     b('恢复演练（只读校验）',async()=>{
+       const file=await io.pick('backup')
+       if(!file)return
+       let data
+       try{data=JSON.parse(String(await io.readText(file.path)))}catch(e){io.toast('备份文件无法解析');return}
+       const v=fullbackup.validateBackup(data)
+       if(!v.ok){io.toast('校验未通过：'+v.issues[0]);return}
+       if(!await io.confirm('恢复演练校验通过：'+v.children+' 位宝宝、'+v.days+' 天、'+v.records+' 条记录。\n本次只读校验，不会覆盖现有家庭数据；实际恢复需管理员在维护窗口按云端备份流程执行。'))return
+       io.toast('恢复演练通过，未写入或覆盖任何数据')
+     })
+   ])
+   row('原件备份（与数据导出分开）','数据导出与完整备份均只带媒体引用，不含原件字节。单独保存原件的途径：1）在拍摄设备或手机相册保存原始照片、视频与录音；2）云端原件位于家庭私有存储桶，由管理员按维护流程另行导出存储桶备份；3）应用内短时签名链接仅用于查看。\n当前索引：纪念册 '+albums.length+' 个 · 音频 '+tracks.length+' 首。视频已用 '+(used/1048576).toFixed(1)+' / '+cap+' MB。',[
      b('导出原件引用清单',async()=>{
        const manifest={app:'morning-baby',kind:'media-manifest',exportedAt:new Date().toISOString(),
          note:'仅媒体引用清单，不含原件；请与原件一起另行备份',
@@ -265,9 +284,9 @@ function growth(h){
    ])
    const daysLeft=Math.max(0,Math.round((Date.parse(config.envExpiry+'T00:00:00+08:00')-Date.parse(s.date+'T00:00:00+08:00'))/86400000))
    row('数据与用量','当前宝宝资料约 '+(size/1024).toFixed(1)+' KB（家庭文档上限约 235 KB，单项超限会提示先导出整理）\n当天记录 '+s.records.length+' / 300 条 · 最近同步 '+(store.getSyncedAt()?require('./model').clock(store.getSyncedAt()):'—')+'\n体验版云环境有效期至 '+config.envExpiry+'（按家庭日期约剩 '+daysLeft+' 天），到期前请导出备份；此处为配置提示，不会实时查询云端余量。')
-   row('归档索引校验（只读优先）','摘要只保留最近 32 天且不超过 100KB。先只读核对摘要覆盖的日期，确认已导出家庭数据备份后再补齐归档索引；原始每日明细不会被修改或删除。',[
+   row('归档索引校验（只读优先）','归档索引以真实日明细为准、不再截断；摘要仍只保留最近 32 天且不超过 100KB。先只读核对，确认已导出完整备份后再补齐或清理归档索引；原始每日明细不会被修改或删除。',[
      b('只读校验',async()=>{
-       try{const r=await store.send('migrate',{dryRun:true});if(r.migration){h.s=r;io.toast('核对：摘要 '+r.migration.dates+' 天，未入索引 '+r.migration.missing+' 天')}}
+       try{const r=await store.send('migrate',{dryRun:true});if(r.migration){h.s=r;io.toast('只读核对 '+r.migration.dates+' 天：缺失 '+r.migration.missing+'，不一致 '+r.migration.changed+'（未写入）')}}
        catch(e){io.toast(e.message||'校验失败')}
      }),
      admin&&b('迁移索引',async()=>{
@@ -276,15 +295,24 @@ function growth(h){
        catch(e){io.toast(e.message||'迁移失败')}
      })
    ])
-   row('写给未来的早安','写文字或录音，设定开信日与可见成员。提前只显示信封标题、收信人与开信日；正文与录音由服务端在到期且你属于可见成员时返回，未到期内容不进入普通家庭快照、缓存或导出。未到期信件仅保存在云端，请勿把它当作永久保管，换设备需使用同一微信身份并由管理员定期备份云端数据。',[
-     b('写一封信',async()=>{
-       const recipients=[{label:'全家（当前及以后的家庭成员）',value:'*'}].concat(s.members.filter(m=>m.id!==s.me).map(m=>({label:m.name+'（仅这位成员）',value:m.id})))
+   if(q.letterChild!==s.child){q.letterChild=s.child;q.letterItems=undefined;q.lettersNext=undefined;q.lettersHasMore=undefined;q.letter=undefined}
+   const letterList=Array.isArray(q.letterItems)?q.letterItems:(s.letters||[])
+   const lettersHasMore=q.lettersHasMore!==undefined?q.lettersHasMore:!!s.lettersHasMore
+   const lettersNext=q.lettersNext!==undefined?q.lettersNext:(s.lettersNext||'')
+   row('写给未来的早安','写文字或录音，按当前宝宝保存，设定开信日与可见成员。提前只显示信封标题、收信人与开信日；正文与录音由服务端在到期且你属于可见成员时返回，未到期内容不进入普通家庭快照、缓存或导出。未到期信件仅保存在云端，请勿当作永久保管；换设备需使用同一微信身份，并由管理员定期备份云端数据。',[
+     write&&b('写一封信',async()=>{
+       const recipients=[{label:'全家（当前及以后的家庭成员）',value:'*'}].concat(s.members.filter(m=>m.id!==s.me).map(m=>{
+         const roleLabel=m.role==='admin'?'管理员':m.role==='carer'?'照护成员':'只读成员'
+         return {label:m.name+'（'+roleLabel+' · 成员 '+m.id+'）',value:m.id}
+       }))
        const labels=recipients.map(r=>r.label)
-       const a=await io.ask('写给未来的早安',[['title','信封标题（不剧透内容，40 字内）',''],['to','可见成员',labels[0],labels],['date','开信日期',offset(s.date,30),'date'],['clock','开信时间','09:00','time'],['text','信件正文（到期后才能查看，2000 字内）','','textarea'],['rec','附带录音',['否','是'][0],['否','是']]])
+       const a=await io.ask('写给未来的早安',[['title','信封标题（不剧透内容，40 字内）',''],['to','可见成员（按成员 ID 区分同名家人）',labels[0],labels],['date','开信日期',offset(s.date,30),'date'],['clock','开信时间','09:00','time'],['text','信件正文（到期后才能查看，2000 字内）','','textarea'],['rec','附带录音',['否','是'][0],['否','是']]])
        if(!a)return
        check(a.title&&a.text&&a.date&&a.clock,'请填写信封标题、正文和开信时间')
        const openAt=records.timeOf(a.date,a.clock)
        check(Number.isFinite(openAt)&&openAt>Date.now(),'开信时间需晚于现在（以服务器时间为准）')
+       const rec=recipients[labels.indexOf(a.to)]
+       check(rec,'请选择可见成员')
        let audio=null
        if(a.rec==='是'){
          const file=await io.pick('audio')
@@ -292,28 +320,40 @@ function growth(h){
          check(file.size>0&&file.size<=20971520,'请选择 20 MB 以内的音频')
          audio=await io.persist(file)
        }
-       const to=[recipients[labels.indexOf(a.to)].value]
-       try{const res=await store.send('letterSave',{title:a.title.trim(),text:a.text.trim(),to,openAt,audio});h.s=res;io.toast('信已封存，等待开信日')}
+       const whoLabel=rec.value==='*'?'全家（当前及以后的家庭成员）':rec.label
+       if(!await io.confirm('确认信封信息：\n标题：'+a.title.trim()+'\n可见成员：'+whoLabel+'\n开信时间：'+a.date+' '+a.clock+'\n到期前仅显示信封信息，正文与录音由服务端校验后返回。'))return
+       try{const res=await store.send('letterSave',{title:a.title.trim(),text:a.text.trim(),to:[rec.value],openAt,audio});h.s=res;q.letterItems=res.letters||[];q.lettersNext=res.lettersNext||'';q.lettersHasMore=!!res.lettersHasMore;io.toast('信已封存，等待开信日')}
        catch(e){io.toast(e.message||'未能保存信件')}
      }),
-     b(s.letters?'刷新信封':'查看我的信封',async()=>{
-       try{const res=await store.send('letters');h.s=res;io.toast((res.letters||[]).length?'共 '+(res.letters||[]).length+' 封可见信封':'还没有可见的信封')}
+     b(letterList.length?'刷新信封':'查看我的信封',async()=>{
+       try{const res=await store.send('letters');h.s=res;q.letterItems=res.letters||[];q.lettersNext=res.lettersNext||'';q.lettersHasMore=!!res.lettersHasMore;io.toast((res.lettersTotal||(res.letters||[]).length)?'共 '+(res.lettersTotal||(res.letters||[]).length)+' 封可见信封':'还没有可见的信封')}
        catch(e){io.toast(e.message||'读取信封失败')}
      })
-   ])
-   for(const e of (s.letters||[])){
-     row('信封 · '+e.title,e.author+' 写于 '+day(e.createdAt)+' · 开信 '+e.openAt?day(e.openAt)+' '+clock(e.openAt)+' · 可见：'+e.to.join('、')+(e.due?' · 已到开信日':' · 未到期，仅显示信封信息'):'',
-       [b(e.due?'打开信封':'查看信封',async()=>{
-         try{const res=await store.send('letterOpen',{id:e.id});h.s=res;if(res.letter){q.letter=res.letter;io.toast('已打开信封')}}
+   ].filter(Boolean))
+   for(const e of letterList){
+     const created=Number(e.createdAt)||0
+     const envInfo=' 写于 '+day(created)+' '+clock(created)+' · 开信 '+day(e.openAt)+' '+clock(e.openAt)+' · 可见：'+e.to.join('、')+(e.due?' · 已到开信日':' · 未到期，仅显示信封信息')
+     row('信封 · '+e.title,e.author+envInfo,[
+       b(e.due?'打开信封':'查看信封',async()=>{
+         try{const res=await store.send('letterOpen',{id:e.id});h.s=res;if(res.letter){q.letter=res.letter;io.toast('已打开信封')}else io.toast('尚未到开信日，仅显示信封信息')}
          catch(err){io.toast(err.message||'暂时不能打开')}
-       })])
+       })
+     ])
    }
+   if(lettersHasMore)row('更多信封','已加载 '+letterList.length+' 封，还有更早的信封可回查。',[
+     b('加载更多信封',async()=>{
+       try{const res=await store.send('letters',{before:lettersNext});h.s=res;q.letterItems=letterList.concat(res.letters||[]);q.lettersNext=res.lettersNext||'';q.lettersHasMore=!!res.lettersHasMore}
+       catch(e){io.toast(e.message||'读取失败')}
+     })
+   ])
    if(q.letter){
      const l=q.letter
-     row('信件 · '+l.title,l.authorName+' 写于 '+day(l.createdAt)+' · 开信于 '+day(l.openedAt||Date.now())+'\n\n'+l.text,[l.audio?b('播放信内录音',async()=>{
-       if(!l.audioUrl){io.toast('录音暂不可播放');return}
-       try{const a=io.audio();a.load(l.audioUrl,0);await a.play()}catch(e){io.toast('录音播放失败，请核对网络')}
-     }):null].filter(Boolean))
+     row('信件 · '+l.title,l.authorName+' 写于 '+day(l.createdAt)+' '+clock(l.createdAt)+' · 开信于 '+day(l.openedAt||Date.now())+' '+clock(l.openedAt||Date.now())+'\n\n'+l.text,[
+       l.audio?b('播放信内录音',async()=>{
+         if(!l.audioUrl){io.toast(l.audioUnavailable?'录音暂不可用':'录音暂不可播放，请重试');return}
+         try{const a=io.audio();a.load(l.audioUrl,0);await a.play()}catch(e){io.toast('录音播放失败，请核对网络')}
+       }):null
+     ].filter(Boolean))
    }
    if(h.demo)row('本机演示数据备份（不含媒体原件）','导出所有演示档案与记录，只包含媒体引用，不包含照片、视频、音频原件。备份含虚拟资料，请妥善保管；恢复只适用于本机演示。',[
      b('导出本机数据（不含原件）',io.backup),b('恢复本机备份',async()=>{if(await io.confirm('将用选中的演示备份替换本机记录，继续吗？')){await io.restore();io.player().reset();h.s=await store.send('read',{history:true})}})])

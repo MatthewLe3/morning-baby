@@ -3,6 +3,7 @@ const tabbar=require('./tabbar')
 const ui=require('./ui')
 const food=require('./food')
 const sleepLib=require('./sleep')
+const stats=require('./stats')
 const {roles,types,clock}=require('./model')
 const {ages}=require('./age')
 function toast(title){wx.showToast({title,icon:'none'})}
@@ -26,9 +27,10 @@ function describe(s) {
   const nextMeal=food.nextMeal(s,f,Date.now())
   const breakfast=nextMeal?nextMeal.title:''
   // 统一记录汇总（当天）
-  const milk=records.filter(r=>r.kind==='milk').reduce((a,r)=>a+(parseFloat(r.value)||0),0)
-  const milkCount=records.filter(r=>r.kind==='milk').length
-  const mealGroups=new Set(records.filter(r=>r.kind==='meal').map(r=>r.group||r.id))
+  // 与报告/趋势/导出共用同一口径：同一次记录按代表值计一份，旧「用餐」日志仅未被统一记录覆盖时计入。
+  const milk=stats.milkTotal(records)
+  const milkCount=records.some(r=>r.kind==='milk')
+  const mealCount=stats.mealCount(records,space.logs||[],s.date,s.date)
   const sl=sleepLib.ensure(JSON.parse(JSON.stringify(space.sleep||sleepLib.fresh())))
   const daySleep=sleepLib.minutesOn(sl,s.date)
   const active=sl.active
@@ -42,7 +44,7 @@ function describe(s) {
   return {s:{...s,space:null,history:[]},age,tasks,breakfast,care:s.care||null,dateLabel,options,records,
     shortcuts:options.filter(t=>t.on),loading:false,error:'',prefs,large,order:uiPrefs.order,
     sleep:{sessions:(sl.sessions||[]).length,dayTotal:Math.round(daySleep.total),dayText:daySleep.total>0?sleepLib.fmt(daySleep.total):'未记录',nightText:daySleep.night>0?sleepLib.fmt(daySleep.night):''},
-    sleepActive,summary:{milk:milkCount?Math.round(milk)+' ml':'未记录',meals:mealGroups.size?mealGroups.size+' 次':'未记录',sleepText:daySleep.total>0?sleepLib.fmt(Math.round(daySleep.total)):'未记录'},
+    sleepActive,summary:{milk:milkCount?Math.round(milk)+' ml':'未记录',meals:mealCount?mealCount+' 次':'未记录',sleepText:daySleep.total>0?sleepLib.fmt(Math.round(daySleep.total)):'未记录'},
     nextMeal,upcoming,activities,messages,firsts,
     members:s.members.map(m=>({...m,caption:roles[m.role]}))}
 }

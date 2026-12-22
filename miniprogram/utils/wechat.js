@@ -65,13 +65,22 @@ function ioFor(page){
    // 相似记录交由家人判定：同一次 / 另一次 / 先不记录，服务端不会自动吞掉或合并。
    judge(message){
      return new Promise(resolve=>{
-       const label=String(message||'').slice(0,80)
+       const label=String(message||'发现相似记录').slice(0,40)
        const done=res=>resolve(res)
        if(typeof wx.showActionSheet!=='function'){done('');return}
        wx.showActionSheet({alertText:label,itemList:['补充同一次记录','这是另一次','先不记录'],
          success:res=>done(['same','separate',''][res.tapIndex]||''),fail:()=>done('')})
      })
    },
+   // 两次奶量不同时由家人选择以哪次为准；取消则不新增记录。
+   chooseValue(existing,current){
+     return new Promise(resolve=>{
+       if(typeof wx.showActionSheet!=='function'){resolve('');return}
+       wx.showActionSheet({alertText:'两次奶量不同，请选择以哪次为准',itemList:['已有：'+String(existing==null?'':existing),'本次：'+String(current==null?'':current)],
+         success:r=>resolve(r.tapIndex===0?'match':r.tapIndex===1?'new':''),fail:()=>resolve('')})
+     })
+   },
+   async readText(path){return fs.readFileSync(path,'utf8')},
    async exportFile(name,text){
      const path=wx.env.USER_DATA_PATH+'/'+name
      fs.writeFileSync(path,text,'utf8')

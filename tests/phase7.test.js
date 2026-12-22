@@ -175,6 +175,9 @@ test('第7期 食材、偏好、库存与用餐共用同一食材标识，照护
   const f=F.blank(true)
   f.tried['南瓜']='喜欢';f.tried['大米']='已尝试';f.tried['鸡肉']='已尝试'
   f.plan[s.date+'_0']='r000'
+  // 管理员先确认进食准备与质地；照护成员随后在不改变关键设置的前提下排餐
+  const aSeed=await request('openid-A',{op:'read'})
+  await request('openid-A',{op:'saveSpace',key:'food',version:aSeed.version,child:'first',value:F.blank(true)})
   const bView=await request('openid-B',{op:'read'})
   const saved=await request('openid-B',{op:'saveSpace',key:'food',version:bView.version,child:'first',value:f})
   assert.equal(saved.space.food.plan[s.date+'_0'],'r000','照护成员可以保存家庭餐桌')

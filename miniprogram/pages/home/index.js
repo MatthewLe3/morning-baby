@@ -16,10 +16,11 @@ const clone=v=>JSON.parse(JSON.stringify(v))
 Page({
   ...base,
   data:{...base.data,editor:null,value:'',whenDate:'',whenTime:'',editingId:'',editingAuthor:'',editingDay:'',draftId:'',
-    sheet:'',handoffTo:'',handoffNote:'',membersPick:[],syncItems:[],lastSync:'',playing:null,memory:null,memoriesOn:true,
+    sheet:'',handoffTo:'',handoffNote:'',membersPick:[],syncItems:[],lastSync:'',playing:null,memory:null,memoriesOn:true,syncError:'',hasConflict:false,pendingSave:false,
     sleepTickText:'',sleepFix:null,first:null,mediaBusy:false},
   onLoad(){this.io=ioFor(this)},
   async onShow(){
+    this.isVisible=true
     this.syncTab()
     this.refreshSync()
     await this.reload()
@@ -27,6 +28,7 @@ Page({
     this.refreshPlayer()
     this.startTick()
     await this.loadMemory()
+    this.startReconcile()
   },
   // 一年前的今天：只在存在真实往年记录时显示；隐藏/关闭只记本机偏好，不删除历史。
   async loadMemory(force){
@@ -66,8 +68,8 @@ Page({
   refreshPlayer(){const st=wechat.playerState();this.setData({playing:st&&st.active?{title:st.active.title,playing:!!st.playing}:null})},
   async togglePlaying(){wechat.playerAction('toggle');this.refreshPlayer()},
   async nextPlaying(){wechat.playerAction('next');this.refreshPlayer()},
-  onHide(){this.stopTick()},
-  onUnload(){this.stopTick()},
+  onHide(){this.isVisible=false;this.stopTick();this.stopReconcile()},
+  onUnload(){this.isVisible=false;this.stopTick();this.stopReconcile()},
   who(){const s=this.data.s;return {id:s.me,name:s.name,role:s.role}},
   rawSpace(key,def){
     const st=store.getState()
@@ -75,13 +77,58 @@ Page({
   },
   refreshSync(){
     const items=outbox.list()
-    this.setData({syncItems:items,lastSync:store.getSyncedAt()?clock(store.getSyncedAt()):''})
+    const s=this.data.s
+    const pendingSave=s&&s.me&&s.status==='ready'?ui.pendingPref(s.me):false
+    this.setData({syncItems:items,hasConflict:items.some(x=>x.status==='conflict'),lastSync:store.getSyncedAt()?clock(store.getSyncedAt()):'',pendingSave})
+  },
+  // 前台数据核对：仅在页面可见、空闲且没有编辑/弹层时每 20 秒静默核对一次；后台停止，回前台由 onShow 立即刷新。
+  startReconcile(){this.stopReconcile();this.reconTimer=setInterval(()=>{if(this.isVisible!==false)this.reconcile()},20000)},
+  stopReconcile(){if(this.reconTimer){clearInterval(this.reconTimer);this.reconTimer=null}},
+  async reconcile(){
+    if(this.reconciling){return false}
+    const s=this.data.s
+    if(!s||s.status!=='ready')return false
+    if(this.data.busy||this.data.editor||this.data.sheet||this.data.mediaBusy)return false
+    const sigOf=d=>JSON.stringify({c:d.care&&d.care.caregiver&&d.care.caregiver.id,p:d.care&&d.care.pending&&d.care.pending.id,v:d.s.version,n:d.records.length,first:d.records[0]&&d.records[0].id})
+    const before=sigOf(this.data)
+    this.reconciling=true
+    try{
+      const st=await store.send('read',{slip:true})
+      // 请求期间若已打开编辑表单或弹层，丢弃本次结果，避免覆盖输入。
+      if(this.data.busy||this.data.editor||this.data.sheet||this.data.mediaBusy)return false
+      const desc=common.describe(st)
+      this.setData({...desc,syncError:''})
+      this.syncTab();this.refreshSync();this.refreshPlayer()
+      if(before!==sigOf(this.data))toast('已更新家人的最新内容')
+      if(this.data.memory)await this.loadMemory(true)
+      return true
+    }catch(e){
+      this.setData({syncError:(e&&e.message)||'暂时无法核对，显示上次同步内容'})
+      return false
+    }finally{this.reconciling=false}
+  },
+  async togglePending(e){
+    const on=!!e.detail.value
+    const s=this.data.s
+    if(!s||s.status!=='ready')return
+    ui.setPending(s.me,on)
+    outbox.configure({uid:s.me,child:s.child,persist:on})
+    this.setData({pendingSave:on})
+    toast(on?'已开启本机暂存：同步成功后自动清理':'已关闭本机暂存：待同步仅留在内存，退出小程序可能丢失')
+    this.refreshSync()
   },
   judge(message){
     return new Promise(resolve=>{
       if(typeof wx.showActionSheet!=='function'){resolve('');return}
-      wx.showActionSheet({alertText:String(message||'').slice(0,80),itemList:[sync.JUDGE,sync.SEPARATE,sync.CANCEL],
+      wx.showActionSheet({alertText:String(message||'发现相似记录').slice(0,40),itemList:[sync.JUDGE,sync.SEPARATE,sync.CANCEL],
         success:r=>resolve(['same','separate',''][r.tapIndex]||''),fail:()=>resolve('')})
+    })
+  },
+  chooseValue(existing,current){
+    return new Promise(resolve=>{
+      if(typeof wx.showActionSheet!=='function'){resolve('');return}
+      wx.showActionSheet({alertText:'两次奶量不同，请选择以哪次为准',itemList:['已有：'+String(existing==null?'':existing),'本次：'+String(current==null?'':current)],
+        success:r=>resolve(r.tapIndex===0?'match':r.tapIndex===1?'new':''),fail:()=>resolve('')})
     })
   },
   // —— 快速记录（含补记、修改、相似提醒与待同步）——
@@ -120,7 +167,7 @@ Page({
     const {me,child}=this.data.s
     this.setData({busy:true})
     try{
-      const res=await sync.record({judge:msg=>this.judge(msg)},store.send,{uid:me,child,label},op,data)
+      const res=await sync.record({judge:msg=>this.judge(msg),chooseValue:(a,b)=>this.chooseValue(a,b)},store.send,{uid:me,child,label},op,data)
       if(res.state)this.setData(common.describe(res.state))
       if(res.ok||res.queued)return true
       if(!res.cancel)toast(res.message)
@@ -145,7 +192,7 @@ Page({
     if(this.data.busy)return
     this.setData({busy:true})
     try{
-      const res=await sync.flush(store.send,{judge:msg=>this.judge(msg)})
+      const res=await sync.flush(store.send,{judge:msg=>this.judge(msg),chooseValue:(a,b)=>this.chooseValue(a,b)})
       if(res.state)this.setData(common.describe(res.state))
       if(res.error)toast(res.error)
       else if(res.ok)toast('已同步 '+res.ok+' 条')
@@ -159,7 +206,7 @@ Page({
     if(!choice)return
     this.setData({busy:true})
     try{
-      const res=await sync.resolve(key,choice,store.send)
+      const res=await sync.resolve(key,choice,store.send,{judge:msg=>this.judge(msg),chooseValue:(a,b)=>this.chooseValue(a,b)})
       if(res.state)this.setData(common.describe(res.state))
       if(!res.ok)toast(res.message||'处理失败')
     }finally{this.setData({busy:false});this.refreshSync()}

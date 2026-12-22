@@ -136,14 +136,19 @@ test('第5期 统一用餐：相似先提醒再由家人判定同一次/另一�
   assert.equal(first.records[0].plan.key,date+'_1')
   assert.equal(first.records[0].group,undefined)
   const bSame={op:'add',kind:'meal',value:'南瓜鸡肉粥 半碗',id:'req-p5-meal-02',at:start+300000}
-  await assert.rejects(db.request('openid-B',bSame),/相似提醒/)
-  let after=await db.request('openid-B',{...bSame,duplicate:'same'})
+  const ask=await db.request('openid-B',bSame)
+  assert.equal(ask.similar.code,'RECORD_SIMILAR','相似提醒以明确结果码返回')
+  assert.equal(ask.similar.matchId,first.records[0].id)
+  assert.equal(ask.records.length,1,'提醒阶段不新增记录')
+  let after=await db.request('openid-B',{...bSame,duplicate:'same',matchId:ask.similar.matchId})
   assert.equal(after.records.length,2)
   assert.equal(after.records[0].group,after.records[1].id,'补充记录归到同一餐')
+  assert.equal(after.saved.merged,true)
   assert.match(growth.summary(after,date,date),/辅食 1 次/,'两次记录合并为一次用餐')
   // 同一请求重试不新增
-  const replay=await db.request('openid-B',{...bSame,duplicate:'same'})
+  const replay=await db.request('openid-B',{...bSame,duplicate:'same',matchId:ask.similar.matchId})
   assert.equal(replay.records.length,2)
+  assert.equal(replay.saved.id,'req-p5-meal-02')
   // 真正的第二顿：由家人判定为另一次后保留两条独立餐次
   after=await db.request('openid-B',{op:'add',kind:'meal',value:'南瓜鸡肉粥 半碗',id:'req-p5-meal-03',at:start+420000,duplicate:'separate'})
   assert.equal(after.records.length,3)
@@ -155,8 +160,9 @@ test('第5期 统一用餐：相似先提醒再由家人判定同一次/另一�
   assert.equal(marked.every(r=>r.group===after.records.find(x=>x.id==='req-p5-meal-01').group||!r.group||r.group===r.id),true)
   // 活动打卡采用同一原则：首页活动与陪伴打卡相近时也要先问
   await db.request('openid-A',{op:'add',kind:'play',value:'一起读了两遍小熊绘本',id:'req-p5-play-01',at:start+600000})
-  await assert.rejects(db.request('openid-B',{op:'add',kind:'play',value:'一起读了两遍小熊绘本',id:'req-p5-play-02',at:start+700000}),/相似提醒/)
-  const play=await db.request('openid-B',{op:'add',kind:'play',value:'一起读了两遍小熊绘本',id:'req-p5-play-02',at:start+700000,duplicate:'same'})
+  const playAsk=await db.request('openid-B',{op:'add',kind:'play',value:'一起读了两遍小熊绘本',id:'req-p5-play-02',at:start+700000})
+  assert.equal(playAsk.similar.code,'RECORD_SIMILAR')
+  const play=await db.request('openid-B',{op:'add',kind:'play',value:'一起读了两遍小熊绘本',id:'req-p5-play-02',at:start+700000,duplicate:'same',matchId:playAsk.similar.matchId})
   assert.match(growth.summary(play,date,date),/亲子活动 1(?!\d)/)
 })
 
@@ -268,7 +274,6 @@ test('第5期 离线待同步、同步成功、冲突分流与重试前复核身
   outbox.clear()
   const key={uid:'u-a',child:'first',label:'辅食记录'}
   const draft={kind:'meal',value:'南瓜泥',id:'req-p5-sync-01',at:start}
-  let calls=[]
   const offline=async()=>{const e=new Error('暂时无法连接家庭服务');e.retryable=true;throw e}
   const queued=await sync.record({judge:async()=>''},offline,key,'add',draft)
   assert.equal(queued.queued,true)
@@ -294,7 +299,7 @@ test('第5期 离线待同步、同步成功、冲突分流与重试前复核身
     sent.push({op,...data})
     if(op==='read')return {status:'ready',me:'u-a',child:'first',role:'carer'}
     if(server.has(data.id))return server.get(data.id)
-    const state={status:'ready',me:'u-a',child:'first',role:'carer',records:[{id:data.id,value:data.value}]}
+    const state={status:'ready',me:'u-a',child:'first',role:'carer',records:[{id:data.id,value:data.value}],saved:{id:data.id,group:data.id,date:start}}
     server.set(data.id,state)
     return state
   }
@@ -307,44 +312,66 @@ test('第5期 离线待同步、同步成功、冲突分流与重试前复核身
   assert.equal(second.empty,true,'已同步项不重复发送')
   assert.equal(sent.filter(x=>x.op==='add').length,1)
 
-  // 只读成员不能补记；相似提醒转为需核对并由家人选择同一次/另一次
+  // 只读成员不能补记
   outbox.clear()
   await sync.record({judge:async()=>''},offline,key,'add',{...draft,id:'req-p5-sync-02'})
   await sync.flush(async(op,data)=>{if(op==='read')return {status:'ready',me:'u-a',child:'first',role:'viewer'};throw Error('不应发送')},{})
   assert.equal(outbox.list()[0].status,'conflict')
   assert.match(outbox.list()[0].error,/只读/)
+
+  // 相似结果（RECORD_SIMILAR）先进入需核对；resolve 前复核身份与宝宝，再带匹配标识重发
   outbox.clear()
   await sync.record({judge:async()=>''},offline,key,'add',{...draft,id:'req-p5-sync-03'})
-  let attempt=0
+  const similarResult={status:'ready',me:'u-a',child:'first',role:'carer',records:[],similar:{code:'RECORD_SIMILAR',matchId:'req-old-01',matchValue:'南瓜泥',kind:'meal',message:'发现相似记录，请选择补充同一次或另一次'}}
   const similarServer=async(op,data)=>{
     if(op==='read')return {status:'ready',me:'u-a',child:'first',role:'carer'}
-    attempt++
-    if(!data.duplicate){const e=new Error('相似提醒：10 分钟内已有相近记录');throw e}
-    return {status:'ready',me:'u-a',child:'first',role:'carer',records:[{id:data.id,group:data.duplicate==='same'?'req-old':undefined}]}
+    if(data.duplicate){assert.equal(data.matchId,'req-old-01');return {status:'ready',me:'u-a',child:'first',role:'carer',records:[{id:data.id,group:'req-old-01'}],saved:{id:data.id,group:'req-old-01',date:start,merged:true}}}
+    return similarResult
   }
   await sync.flush(similarServer,{})
   const conflict=outbox.list()[0]
   assert.equal(conflict.status,'conflict')
-  assert.equal(conflict.similar,true)
-  const fixed=await sync.resolve(conflict.key,'same',similarServer)
+  assert.equal(conflict.similar.code,'RECORD_SIMILAR')
+  assert.equal(conflict.similar.matchId,'req-old-01')
+  // resolve 也先核对身份：换成另一成员时拒绝并标为需核对
+  let touched=false
+  const wrong=await sync.resolve(conflict.key,'same',async(op)=>{touched=true;if(op==='read')return {status:'ready',me:'u-other',child:'first',role:'carer'};throw Error('不应发送')},{})
+  assert.equal(wrong.ok,false)
+  assert.equal(touched,true)
+  assert.match(outbox.list()[0].error,/身份或宝宝/)
+  outbox.patch(conflict.key,{status:'conflict',error:'需核对'})
+  const fixed=await sync.resolve(conflict.key,'same',similarServer,{})
   assert.equal(fixed.ok,true)
   assert.equal(outbox.list()[0].status,'synced')
 
-  // 首次提交时相似提醒：由家人选择，不吞掉真正的另一次
+  // 首次提交时相似提醒：由家人选择另一次，保留两条；取消则不写入
   outbox.clear()
   const choices=[]
-  const io={judge:async()=>{choices.push(1);return 'separate'}}
-  const res=await sync.record(io,async(op,data)=>{
-    if(!data.duplicate){const e=new Error('相似提醒：请判断');throw e}
-    return {status:'ready',me:'u-a',child:'first',role:'carer',records:[{id:data.id,dup:data.duplicate||''}]}
+  const res=await sync.record({judge:async()=>{choices.push(1);return 'separate'}},async(op,data)=>{
+    if(!data.duplicate)return similarResult
+    assert.equal(data.duplicate,'separate')
+    return {status:'ready',me:'u-a',child:'first',role:'carer',records:[{id:data.id,dup:'separate'}]}
   },key,'add',{...draft,id:'req-p5-sync-04'})
   assert.equal(res.ok,true)
   assert.equal(res.state.records[0].dup,'separate','家人选择另一次后原样保留')
   assert.equal(choices.length,1)
-  // 取消判定不写入
-  const cancelled=await sync.record({judge:async()=>''},async()=>{throw new Error('相似提醒：请判断')},key,'add',{...draft,id:'req-p5-sync-05'})
+  const cancelled=await sync.record({judge:async()=>''},async()=>similarResult,key,'add',{...draft,id:'req-p5-sync-05'})
   assert.equal(cancelled.cancel,true)
   assert.equal(outbox.list().filter(x=>x.status==='pending').length,0)
+
+  // 两次奶量不同且选同一次：必须再选择以哪次为准，并带 matchId 与 keep 重发
+  let milkSent=null
+  const milkRes=await sync.record({judge:async()=>'same',chooseValue:async(a,b)=>{assert.equal(a,'120 ml');assert.equal(b,'150 ml');return 'match'}},async(op,data)=>{
+    if(!data.duplicate)return {status:'ready',me:'u-a',child:'first',role:'carer',records:[],similar:{code:'RECORD_SIMILAR',matchId:'req-milk-old',matchValue:'120 ml',kind:'milk',message:'发现相似记录'}}
+    milkSent={duplicate:data.duplicate,matchId:data.matchId,keep:data.keep}
+    return {status:'ready',me:'u-a',child:'first',role:'carer',records:[{id:data.id,group:'req-milk-old'}]}
+  },key,'add',{kind:'milk',value:'150 ml',id:'req-p5-sync-06',at:start})
+  assert.equal(milkRes.ok,true)
+  assert.deepEqual(milkSent,{duplicate:'same',matchId:'req-milk-old',keep:'match'})
+  // 选同一次但取消选择正确值：不新增记录
+  const milkCancel=await sync.record({judge:async()=>'same',chooseValue:async()=>''},async(op,data)=>{if(!data.duplicate)return {status:'ready',me:'u-a',child:'first',role:'carer',records:[],similar:{code:'RECORD_SIMILAR',matchId:'req-milk-old',matchValue:'120 ml',kind:'milk',message:'发现相似记录'}};throw Error('不应发送')},key,'add',{kind:'milk',value:'150 ml',id:'req-p5-sync-07',at:start})
+  assert.equal(milkCancel.ok,false)
+  assert.equal(milkCancel.cancel,true)
 })
 
 test('第5期 资料长度与日志上限收紧，超限给出可读提示',async()=>{

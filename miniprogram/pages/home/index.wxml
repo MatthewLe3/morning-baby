@@ -26,6 +26,11 @@
       <view class="row"><text class="em grow">{{playing.playing?'正在播放':'已暂停'}} · {{playing.title}}</text><text class="chip" bindtap="togglePlaying">{{playing.playing?'暂停':'继续'}}</text><text class="link" bindtap="nextPlaying">下一首</text></view>
     </view>
 
+    <view class="panel sync-error" wx:if="{{syncError}}">
+      <view class="em">暂时未能核对最新内容</view>
+      <view class="muted">{{syncError}}（正在显示上次同步内容，可下拉刷新重试）</view>
+    </view>
+
     <!-- 当前状态：照护人 / 交接 / 睡眠 -->
     <view class="panel care" wx:if="{{care}}">
       <view class="row"><text class="em">今天谁陪我</text><text class="row-actions"><text class="link" bindtap="openSort">排序与大字</text><text class="link" bindtap="openSlip">交接单 ›</text></text></view>
@@ -104,8 +109,10 @@
     </view>
     <view class="first-add" wx:if="{{s.role!=='viewer'}}" bindtap="openFirst">＋ 记下「第一次」</view>
 
-    <view class="panel sync" wx:if="{{syncItems.length}}">
-      <view class="row"><text class="em">记录同步</text><text class="link" bindtap="syncNow">重试同步</text></view>
+    <view class="panel sync" wx:if="{{syncItems.length || hasConflict || pendingSave}}">
+      <view class="row"><text class="em">记录同步{{hasConflict?' · 有记录需核对':''}}</text><text class="link" bindtap="syncNow">重试同步</text></view>
+      <view class="muted" wx:if="{{!pendingSave}}">待同步只保存在本次打开期间，退出小程序可能丢失；可在「排序与大字」开启本机暂存（按成员与宝宝隔离）。</view>
+      <view class="muted" wx:else>已开启本机暂存：仅保存未同步的最小队列，成功同步后自动清理。</view>
       <view class="line sync-item" wx:for="{{syncItems}}" wx:key="key">
         <view class="grow">
           <view class="em">{{item.label}} · {{item.statusText}}</view>
@@ -269,6 +276,10 @@
       <text class="em grow">{{item==='activities'?'活动':item==='nextMeal'?'下一餐':item==='messages'?'置顶留言':'时间轴'}}</text>
       <text class="link" data-key="{{item}}" data-dir="-1" bindtap="moveModule">上移</text>
       <text class="link" data-key="{{item}}" data-dir="1" bindtap="moveModule">下移</text>
+    </view>
+    <view class="line">
+      <view class="grow"><text class="em">本机暂存待同步</text><view class="muted">关闭后待同步只在内存中、退出可能丢失；开启后按成员与宝宝隔离保存未同步记录，成功后清理。</view></view>
+      <switch checked="{{pendingSave}}" bindchange="togglePending" color="#B64A21"/>
     </view>
     <view class="line">
       <view class="grow"><text class="em">一年前的今天</text><view class="muted">只在自己有真实往年记录的当天出现；关闭后不再显示，也不删除历史。</view></view>

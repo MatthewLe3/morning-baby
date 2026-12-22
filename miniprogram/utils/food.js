@@ -173,6 +173,13 @@ function cookable(f,s,only){
   return {can,lack,expired,usable}
 }
 // 吃完扣减：同一扣减号重复提交不重复扣；撤回时把当时扣掉的克数加回当前库存（若已重新登记则累加）。
+// 扣减标识由实际用餐事件的组号稳定推导：同一餐重复点击或换人确认只扣一次，真正第二顿（另一次/新记录）才有新标识。
+function deductKey(groupId){
+  const text=String(groupId||'')
+  let h1=5381,h2=52711
+  for(let i=0;i<text.length;i++){h1=((h1*33)^text.charCodeAt(i))>>>0;h2=((h2*31)+text.charCodeAt(i)*7)>>>0}
+  return 'dd-'+h1.toString(16).padStart(8,'0')+h2.toString(16).padStart(8,'0')
+}
 function deduct(f,s,cmd,who){
   check(who&&who.role!=='viewer','当前为只读成员')
   check(typeof cmd.id==='string'&&/^[a-z0-9-]{8,60}$/.test(cmd.id),'请重试')
@@ -246,4 +253,4 @@ function diagnose(f,s){
   if(ok.length&&!inTime.length)why.push('合格菜谱都超过当前最长制作时间 '+f.limit+' 分钟')
   return {why,total,eligible:ok.length}
 }
-module.exports={foods,slots,statuses,textures,detail,stockNow,cookable,deduct,undoDeduct,conflicts,copyNext,diagnose,months,offset,monday,list,blank,split,reason,catalog,generate,shopping,allergies,nextMeal,SLOT_TIMES}
+module.exports={foods,slots,statuses,textures,detail,stockNow,cookable,deductKey,deduct,undoDeduct,conflicts,copyNext,diagnose,months,offset,monday,list,blank,split,reason,catalog,generate,shopping,allergies,nextMeal,SLOT_TIMES}

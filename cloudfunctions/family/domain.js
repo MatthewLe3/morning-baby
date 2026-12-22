@@ -66,7 +66,7 @@ const assetDocId=(family,path)=>family+'_'+fileKey(path)
 const matches=(x,y)=>!!(x&&y&&x.ref===y.ref&&x.size===y.size&&x.type===y.type)
 const summaryOf=list=>list.filter(r=>!r.hidden).map(r=>({
   id:r.id,author:r.author,time:r.time,kind:r.kind,by:r.by,value:r.value,
-  ...(r.group?{group:r.group}:{}),...(r.suspected?{suspected:true}:{})
+  ...(r.group?{group:r.group}:{}),...(r.rep?{rep:true}:{}),...(r.suspected?{suspected:true}:{})
 }))
 function summaryRecords(summary,since){
   const out=[]
@@ -181,15 +181,20 @@ async function run(io,uid,cmd,now=Date.now()){
   let records=((await get('days',daily))||{}).records||[]
   const summaryKey=c=>u.family+'-'+c.id+'-summary'
   const indexKey=u.family+'-'+current.id+'-index'
+  const regKey=u.family+'-'+current.id+'-reg'
   const childWillChange=action==='newChild'||action==='selectChild'
   const wantHistory=!!cmd.history
   const needSummaryWrite=['add','edit','undo'].includes(action)
   const wantSlip=!!cmd.slip||action==='handoff'
   const needIndex=needSummaryWrite||action==='history'||action==='migrate'||action==='read'
   let idx=null
+  let reg=null
   if(needIndex){
     idx=await get('days',indexKey)
     if(!idx||typeof idx!=='object'||!idx.days||typeof idx.days!=='object')idx={days:{}}
+    // 独立的不删除日期登记：即使索引文档被旧版本裁剪或误删，迁移仍能发现更早的记录日。
+    reg=await get('days',regKey)
+    if(!reg||typeof reg!=='object'||!reg.dates||typeof reg.dates!=='object')reg={dates:{}}
   }
   let summary=null
   let historySummary=null
@@ -200,11 +205,14 @@ async function run(io,uid,cmd,now=Date.now()){
   }
   // 写给未来的早安：信封索引与内容分开保存；未到期内容绝不进入普通快照，只在 letterOpen 中校验时间与可见成员后返回。
   const lettersOp=action==='letters'||action==='letterSave'||action==='letterOpen'
-  let letterIndex=null, letterDoc=null, letterOut=null
+  let letterIndex=null, letterDoc=null, letterOut=null, letterAsset=null
   if(lettersOp){
     letterIndex=(await get('days',u.family+'-letters'))||{items:[]}
     if(!Array.isArray(letterIndex.items))letterIndex.items=[]
     if(action==='letterOpen'&&typeof cmd.id==='string'&&/^[a-z0-9-]{8,80}$/.test(cmd.id))letterDoc=(await get('days',u.family+'-letter-'+cmd.id))||null
+    if(action==='letterOpen'&&letterDoc&&letterDoc.audio){
+      try{letterAsset=await get('assets',assetDocId(u.family,validateAsset(letterDoc.audio,u.family)))}catch(e){letterAsset=null}
+    }
   }
   // 记录操作的目标日期桶（补记/改时间会落到其它日期）全部在写入前读好。
   let at=0, targetDate='', targetKey='', targetBucket=null, sourceDate='', sourceKey='', sourceBucket=null
@@ -236,10 +244,20 @@ async function run(io,uid,cmd,now=Date.now()){
   let code
   let migration=null
   let currentRecords=records
-  const letterVisible=e=>!!e&&(e.to.includes('*')||e.to.includes(u.id)||e.author===u.id)
+  let similarOut=null
+  let savedOut=null
+  const letterVisible=(e,childId)=>!!e&&e.child===childId&&(e.to.includes('*')||e.to.includes(u.id)||e.author===u.id)
+  const toNames=to=>to.includes('*')?['全家']:to.map(id=>{const m=f.members.find(x=>x.id===id);return m?m.name:'已离开成员'})
   if(lettersOp){
     if(action==='letters'){
-      letterOut={envelopes:letterIndex.items.filter(letterVisible).map(e=>({id:e.id,title:e.title,author:e.authorName,to:e.to.includes('*')?['全家']:e.to.map(id=>{const m=f.members.find(x=>x.id===id);return m?m.name:''}).filter(Boolean),openAt:e.openAt,createdAt:e.createdAt,due:now>=e.openAt}))}
+      const locator=e=>(e.createdAt||0)+'|'+e.id
+      const before=typeof cmd.before==='string'?cmd.before:''
+      const limit=Math.min(50,Math.max(1,Number.isInteger(cmd.limit)?cmd.limit:20))
+      const all=letterIndex.items.filter(e=>letterVisible(e,current.id)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)||String(b.id).localeCompare(String(a.id)))
+      const filtered=before?all.filter(e=>locator(e)<before):all
+      const page=filtered.slice(0,limit)
+      letterOut={envelopes:page.map(e=>({id:e.id,title:e.title,author:e.authorName,to:toNames(e.to),toIds:e.to,openAt:e.openAt,createdAt:e.createdAt,due:now>=e.openAt})),
+        nextBefore:filtered.length>limit?locator(page[page.length-1]):'',hasMore:filtered.length>limit,total:all.length}
     }else if(action==='letterSave'){
       check(who.role!=='viewer','当前为只读成员')
       check(typeof cmd.title==='string'&&cmd.title.trim()&&cmd.title.trim().length<=40,'请填写信封标题（40 字以内）')
@@ -256,24 +274,32 @@ async function run(io,uid,cmd,now=Date.now()){
         const path=validateAsset(cmd.audio,u.family)
         const ad=await get('assets',assetDocId(u.family,path))
         check(ad&&matches(ad,cmd.audio)&&(ad.uid===u.id||admin)&&ad.expires>now&&!ad.revoked,'媒体无有效上传许可')
+        check(ad.child===current.id,'录音不属于当前宝宝')
         audio={type:'audio',size:cmd.audio.size,ref:cmd.audio.ref}
       }
       const id='lt-'+key()
       const doc={id,family:u.family,child:current.id,title:cmd.title.trim(),text:cmd.text.trim(),audio,author:u.id,authorName:who.name,to,openAt:cmd.openAt,createdAt:now}
       await put('days',u.family+'-letter-'+id,doc)
-      letterIndex.items.unshift({id,title:doc.title,author:doc.author,authorName:doc.authorName,to,openAt:doc.openAt,createdAt:now})
-      if(letterIndex.items.length>100)letterIndex.items.length=100
+      // 信封索引只追加、不截断；旧信由自身文档授权，不依赖最近列表是否存在。
+      letterIndex.items.unshift({id,child:current.id,title:doc.title,author:doc.author,authorName:doc.authorName,to,openAt:doc.openAt,createdAt:now})
       await put('days',u.family+'-letters',{items:letterIndex.items})
       letterOut={saved:id}
     }else if(action==='letterOpen'){
       check(typeof cmd.id==='string'&&/^[a-z0-9-]{8,80}$/.test(cmd.id),'请选择信封')
       check(letterDoc&&letterDoc.family===u.family,'没有找到这封信')
-      const env=letterIndex.items.find(x=>x.id===cmd.id)
-      check(env&&(env.to.includes('*')||env.to.includes(u.id)||letterDoc.author===u.id),'这封信不在你的可见成员里')
+      check(letterDoc.child===current.id,'请先切换到写信时的宝宝再打开')
+      check(letterDoc.to.includes('*')||letterDoc.to.includes(u.id)||letterDoc.author===u.id,'这封信不在你的可见成员里')
       check(now>=letterDoc.openAt,'还没到开信日，不能提前查看')
+      let audio=null,audioUnavailable=false
+      if(letterDoc.audio){
+        try{
+          const path=validateAsset(letterDoc.audio,u.family)
+          if(letterAsset&&matches(letterAsset,letterDoc.audio)&&letterAsset.child===letterDoc.child&&!letterAsset.revoked)audio={...letterDoc.audio,path}
+          else audioUnavailable=true
+        }catch(e){audioUnavailable=true}
+      }
       if(!letterDoc.openedBy)await put('days',u.family+'-letter-'+cmd.id,{...letterDoc,openedBy:u.id,openedAt:now})
-      const audio=letterDoc.audio?{...letterDoc.audio,path:validateAsset(letterDoc.audio,u.family)}:null
-      letterOut={letter:{id:letterDoc.id,title:letterDoc.title,text:letterDoc.text,audio,authorName:letterDoc.authorName,createdAt:letterDoc.createdAt,openedAt:letterDoc.openedAt||now,openAt:letterDoc.openAt}}
+      letterOut={letter:{id:letterDoc.id,title:letterDoc.title,text:letterDoc.text,audio,audioUnavailable,authorName:letterDoc.authorName,createdAt:letterDoc.createdAt,openedAt:letterDoc.openedAt||now,openAt:letterDoc.openAt}}
     }
   }else if(action==='invite'){
     check(admin,'仅管理员可邀请')
@@ -303,18 +329,35 @@ async function run(io,uid,cmd,now=Date.now()){
     care.apply(f,u.id,cmd,now,who)
     await put('families',u.family,f)
   }else if(action==='migrate'){
-    check(admin,'仅管理员可校验或迁移归档索引')
-    const dates=Object.keys(summary||{}).filter(d=>DATE.test(d)).sort()
-    const missing=dates.filter(d=>!(idx.days&&idx.days[d]))
-    if(cmd.apply&&missing.length){
+    const dryRun=!cmd.apply
+    if(!dryRun)check(admin,'仅管理员可迁移归档索引')
+    const cand=new Set([...Object.keys(idx.known||{}),...Object.keys(summary||{}),...Object.keys(idx.days||{}),...Object.keys((reg&&reg.dates)||{})])
+    if(Array.isArray(cmd.dates)){
+      check(cmd.dates.length<=200,'一次最多核对 200 个日期')
+      for(const d of cmd.dates){check(typeof d==='string'&&DATE.test(d)&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d,'日期无效');cand.add(d)}
+    }
+    // 只读核对：按真实日明细文档的可见条数比较索引，不以已裁剪的摘要为准。
+    const plan=[]
+    for(const d of [...cand].sort()){
+      const doc=await get('days',u.family+'-'+space.namespace(f,u.id,d))
+      const list=doc&&Array.isArray(doc.records)?doc.records:[]
+      const actual=list.filter(r=>r&&!r.hidden).length
+      const existing=Object.prototype.hasOwnProperty.call(idx.days||{},d)?idx.days[d]:null
+      const want=actual>0?actual:null
+      if(existing!==want)plan.push({date:d,from:existing,to:want})
+    }
+    const missing=plan.filter(p=>p.from===null&&p.to!==null).length
+    const stale=plan.filter(p=>p.to===null).length
+    if(!dryRun&&plan.length){
       // 迁移前把旧索引另存为可恢复备份；不改动任何原始日记录。
       await put('days',indexKey+'-backup-'+now,{index:idx,at:now,family:u.family,child:current.id})
-      for(const d of missing)idx.days[d]=(summary[d]||[]).length
-      const keys=Object.keys(idx.days).sort()
-      for(const k of keys.slice(0,Math.max(0,keys.length-1000)))delete idx.days[k]
+      idx.known=idx.known&&typeof idx.known==='object'?idx.known:{}
+      reg=reg||{dates:{}}
+      for(const p of plan){idx.known[p.date]=1;reg.dates[p.date]=1;if(p.to)idx.days[p.date]=p.to;else delete idx.days[p.date]}
       await put('days',indexKey,idx)
+      await put('days',regKey,reg)
     }
-    migration={dryRun:!cmd.apply,dates:dates.length,missing:missing.length,applied:cmd.apply?missing.length:0}
+    migration={dryRun,dates:cand.size,missing,stale,changed:plan.length,plan:plan.slice(0,50),applied:dryRun?0:plan.length}
   }else if(['newChild','selectChild','saveSpace'].includes(action)){
     const before=action==='saveSpace'&&['media','music','care','firsts','calendar','wishes'].includes(cmd.key)?mediaRefs({[cmd.key]:current.space[cmd.key]}):null
     space.change(f,u.id,cmd,today)
@@ -349,10 +392,15 @@ async function run(io,uid,cmd,now=Date.now()){
   }else if(['add','edit','undo'].includes(action)){
     const touched=new Set()
     if(action==='add'){
-      recordsLib.add(f,current.baby,targetBucket.records,u.id,who,cmd,now,at)
-      await put('days',targetKey,{records:targetBucket.records})
-      touched.add(targetDate)
-      if(targetDate===today)currentRecords=targetBucket.records
+      const res=recordsLib.add(f,current.baby,targetBucket.records,u.id,who,cmd,now,at)
+      if(res.similar){
+        similarOut=res.similar
+      }else{
+        savedOut={id:res.record.id,group:res.group||res.record.group||res.record.id,date:targetDate,merged:!!res.merged,idempotent:!!res.idempotent}
+        await put('days',targetKey,{records:targetBucket.records})
+        touched.add(targetDate)
+        if(targetDate===today)currentRecords=targetBucket.records
+      }
     }else if(action==='edit'){
       const res=recordsLib.edit(f,current.baby,sourceBucket.records,cmd,u.id,who,now,targetDate)
       if(res.moved){
@@ -373,28 +421,32 @@ async function run(io,uid,cmd,now=Date.now()){
       touched.add(targetDate)
       if(targetDate===today)currentRecords=targetBucket.records
     }
-    // 摘要是按宝宝与日期的加速索引，只保留最近 32 天且不超过 100KB；完整明细仍在每日文档中。
-    for(const d of touched){
-      const list=d===targetDate?targetBucket.records:(d===sourceDate?sourceBucket.records:[])
-      summary[d]=summaryOf(list)
+    if(touched.size){
+      // 摘要是按宝宝与日期的加速索引，只保留最近 32 天且不超过 100KB；完整明细仍在每日文档中。
+      for(const d of touched){
+        const list=d===targetDate?targetBucket.records:(d===sourceDate?sourceBucket.records:[])
+        summary[d]=summaryOf(list)
+      }
+      {
+        const keys=Object.keys(summary).sort()
+        for(const k of keys.slice(0,Math.max(0,keys.length-32)))delete summary[k]
+        while(JSON.stringify(summary).length>100000&&Object.keys(summary).length>1)delete summary[Object.keys(summary).sort()[0]]
+      }
+      await put('days',summaryKey(current),summary)
+      // 归档索引以真实日明细的可见条数为准，不受摘要裁剪影响，也不因超过 32 天或 1000 个记录日而丢弃。
+      idx.known=idx.known&&typeof idx.known==='object'?idx.known:{}
+      for(const d of touched){
+        const list=d===targetDate?targetBucket.records:(d===sourceDate?sourceBucket.records:[])
+        const count=list.filter(r=>r&&!r.hidden).length
+        idx.known[d]=1
+        if(count>0)idx.days[d]=count
+        else delete idx.days[d]
+      }
+      for(const d of touched){reg.dates[d]=1}
+      await put('days',indexKey,idx)
+      await put('days',regKey,reg)
+      if(wantHistory)historySummary=historySummary||summary
     }
-    {
-      const keys=Object.keys(summary).sort()
-      for(const k of keys.slice(0,Math.max(0,keys.length-32)))delete summary[k]
-      while(JSON.stringify(summary).length>100000&&Object.keys(summary).length>1)delete summary[Object.keys(summary).sort()[0]]
-    }
-    await put('days',summaryKey(current),summary)
-    for(const d of touched){
-      const n=(summary[d]||[]).length
-      if(n)idx.days[d]=n
-      else delete idx.days[d]
-    }
-    {
-      const keys=Object.keys(idx.days).sort()
-      for(const k of keys.slice(0,Math.max(0,keys.length-1000)))delete idx.days[k]
-    }
-    await put('days',indexKey,idx)
-    if(wantHistory)historySummary=historySummary||summary
   }else if(action==='history'){
     // 只读分页：不写入；摘要之外的更早日期按归档索引逐日读取。
   }else if(action!=='read'){
@@ -411,29 +463,37 @@ async function run(io,uid,cmd,now=Date.now()){
   const result=model.view(f,childWillChange?[]:currentRecords,u.id,now,today)
   if(wantHistory)result.history=Object.keys(historyView).sort().flatMap(k=>historyView[k].map(r=>({...r,day:k})))
   if(action==='history'){
+    let exact=null
+    if(cmd.date!==undefined){
+      check(typeof cmd.date==='string'&&DATE.test(cmd.date)&&new Date(cmd.date+'T00:00:00Z').toISOString().slice(0,10)===cmd.date,'日期无效')
+      if(current.baby&&current.baby.birthday)check(cmd.date>=current.baby.birthday,'日期早于宝宝出生日期')
+      check(cmd.date<=today,'日期不能晚于今天')
+      exact=cmd.date
+    }
     const before=typeof cmd.before==='string'&&DATE.test(cmd.before)?cmd.before:'9999-12-31'
-    const exact=typeof cmd.date==='string'&&DATE.test(cmd.date)?cmd.date:null
     const limit=Math.min(14,Math.max(1,Number.isInteger(cmd.limit)?cmd.limit:7))
     let dates
-    if(exact){
-      const known=Object.prototype.hasOwnProperty.call(idx.days||{},exact)||Object.prototype.hasOwnProperty.call(summary||{},exact)
-      dates=known?[exact]:[]
-    }else dates=[...new Set([...Object.keys(idx.days||{}),...Object.keys(summary||{})])].filter(d=>DATE.test(d)&&d<before).sort().reverse()
+    if(exact)dates=[exact]
+    else dates=[...new Set([...Object.keys(idx.days||{}),...Object.keys(summary||{})])].filter(d=>DATE.test(d)&&d<before).sort().reverse()
     const pageDates=dates.slice(0,limit)
     const daysOut=[]
     for(const d of pageDates){
       const bucketKey=u.family+'-'+space.namespace(f,u.id,d)
       const doc=await get('days',bucketKey)
       const list=doc&&Array.isArray(doc.records)?doc.records:[]
-      daysOut.push({date:d,records:list.filter(r=>!r.hidden).map(r=>({...r,stamp:clock(r.time),canUndo:admin||u.id===r.author,canEdit:admin||u.id===r.author}))})
+      const visible=list.filter(r=>!r.hidden).map(r=>({...r,stamp:clock(r.time),canUndo:admin||u.id===r.author,canEdit:admin||u.id===r.author}))
+      if(exact&&!visible.length)continue
+      daysOut.push({date:d,records:visible})
     }
-    result.archive={days:daysOut,nextBefore:dates.length>limit?pageDates[pageDates.length-1]:'',hasMore:dates.length>limit,total:dates.length,exact:exact||''}
+    result.archive={days:daysOut,nextBefore:dates.length>limit?pageDates[pageDates.length-1]:'',hasMore:dates.length>limit,total:exact?daysOut.length:dates.length,exact:exact||''}
   }
+  if(similarOut)result.similar=similarOut
+  if(savedOut)result.saved=savedOut
   if(migration)result.migration=migration
   if(admin)result.pending=f.pending
   if(code)result.code=code
   if(lettersOp&&letterOut){
-    if(action==='letters')result.letters=letterOut.envelopes
+    if(action==='letters'){result.letters=letterOut.envelopes;result.lettersNext=letterOut.nextBefore;result.lettersHasMore=letterOut.hasMore;result.lettersTotal=letterOut.total}
     else if(action==='letterSave')result.letterSaved=letterOut.saved
     else if(action==='letterOpen')result.letter=letterOut.letter
   }

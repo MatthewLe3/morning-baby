@@ -55,17 +55,29 @@ function archive(data,cmd){
   const c=space.child(data.family,data.id)
   const prefix=c.id==='first'?'':c.id+'-'
   const before=typeof cmd.before==='string'&&DATE.test(cmd.before)?cmd.before:'9999-12-31'
-  const exact=typeof cmd.date==='string'&&DATE.test(cmd.date)?cmd.date:null
+  let exact=null
+  if(cmd.date!==undefined){
+    model.check(typeof cmd.date==='string'&&DATE.test(cmd.date)&&new Date(cmd.date+'T00:00:00Z').toISOString().slice(0,10)===cmd.date,'日期无效')
+    if(c.baby&&c.baby.birthday)model.check(cmd.date>=c.baby.birthday,'日期早于宝宝出生日期')
+    model.check(cmd.date<=model.day(),'日期不能晚于今天')
+    exact=cmd.date
+  }
   const limit=Math.min(14,Math.max(1,Number.isInteger(cmd.limit)?cmd.limit:7))
-  const dates=(exact?[exact]:Object.keys(data.days).filter(k=>k.startsWith(prefix)&&DATE.test(k.slice(-10))&&k.slice(-10)<before)
-    .map(k=>k.slice(-10)).sort().reverse()).filter(d=>Array.isArray(data.days[prefix+d]))
-  const page=exact?dates.slice(0,limit):dates.slice(0,limit)
+  const dates=exact?[exact]:Object.keys(data.days).filter(k=>k.startsWith(prefix)&&DATE.test(k.slice(-10))&&k.slice(-10)<before)
+    .map(k=>k.slice(-10)).sort().reverse()
+  const page=dates.slice(0,limit)
   const who=data.family.members.find(m=>m.id===data.id)
   const admin=who&&who.role==='admin'
+  const days=[]
+  for(const d of page){
+    const records=(data.days[prefix+d]||[]).filter(r=>!r.hidden).map(r=>({...r,stamp:model.clock(r.time),canUndo:admin||r.author===data.id,canEdit:admin||r.author===data.id}))
+      .sort((a,b)=>(b.time||0)-(a.time||0))
+    if(exact&&!records.length)continue
+    days.push({date:d,records})
+  }
   return {
-    days:page.map(d=>({date:d,records:(data.days[prefix+d]||[]).filter(r=>!r.hidden).map(r=>({...r,stamp:model.clock(r.time),canUndo:admin||r.author===data.id,canEdit:admin||r.author===data.id}))
-      .sort((a,b)=>(b.time||0)-(a.time||0))})),
-    nextBefore:dates.length>limit?page[page.length-1]:'',hasMore:dates.length>limit,total:dates.length,exact:exact||''
+    days,
+    nextBefore:dates.length>limit?page[page.length-1]:'',hasMore:dates.length>limit,total:exact?days.length:dates.length,exact:exact||''
   }
 }
 async function local(cmd) {
@@ -87,28 +99,44 @@ async function local(cmd) {
   const records=data.days[group()]
   let migration=null
   let letterResult=null
+  let similarOut=null
+  let savedOut=null
   if(['letters','letterSave','letterOpen'].includes(cmd.op)){
     const who=family.members.find(m=>m.id===data.id)
     data.letters=data.letters||{}
     const list=Object.values(data.letters)
-    const visible=e=>e.to.includes('*')||e.to.includes(data.id)||e.author===data.id
-    if(cmd.op==='letters')letterResult={envelopes:list.filter(visible).map(e=>({id:e.id,title:e.title,author:e.authorName,to:e.to.includes('*')?['全家']:e.to.map(id=>{const m=family.members.find(x=>x.id===id);return m?m.name:''}).filter(Boolean),openAt:e.openAt,createdAt:e.createdAt,due:Date.now()>=e.openAt})).sort((a,b)=>b.createdAt-a.createdAt)}
+    const visible=e=>e&&e.child===current.id&&(e.to.includes('*')||e.to.includes(data.id)||e.author===data.id)
+    if(cmd.op==='letters'){
+      const locator=e=>(e.createdAt||0)+'|'+e.id
+      const before=typeof cmd.before==='string'?cmd.before:''
+      const limit=Math.min(50,Math.max(1,Number.isInteger(cmd.limit)?cmd.limit:20))
+      const all=list.filter(visible).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)||String(b.id).localeCompare(String(a.id)))
+      const filtered=before?all.filter(e=>locator(e)<before):all
+      const page=filtered.slice(0,limit)
+      letterResult={envelopes:page.map(e=>({id:e.id,title:e.title,author:e.authorName,to:e.to.includes('*')?['全家']:e.to.map(id=>{const m=family.members.find(x=>x.id===id);return m?m.name:'已离开成员'}),toIds:e.to,openAt:e.openAt,createdAt:e.createdAt,due:Date.now()>=e.openAt})),
+        nextBefore:filtered.length>limit?locator(page[page.length-1]):'',hasMore:filtered.length>limit,total:all.length}
+    }
     else if(cmd.op==='letterSave'){
       model.check(who&&who.role!=='viewer','当前为只读成员')
       model.check(typeof cmd.title==='string'&&cmd.title.trim()&&cmd.title.trim().length<=40,'请填写信封标题（40 字以内）')
       model.check(typeof cmd.text==='string'&&cmd.text.trim()&&cmd.text.trim().length<=2000,'请填写信件内容（2000 字以内）')
       model.check(typeof cmd.openAt==='number'&&Number.isFinite(cmd.openAt)&&cmd.openAt>Date.now(),'开信日需晚于现在')
       const to=Array.isArray(cmd.to)&&cmd.to.length?[...new Set(cmd.to)]:['*']
+      model.check(to.length<=20,'可见成员过多')
       model.check(to.every(id=>id==='*'||family.members.some(m=>m.id===id)),'可见成员无效')
+      if(cmd.audio){
+        model.check(cmd.audio.type==='audio'&&Number.isSafeInteger(cmd.audio.size)&&cmd.audio.size>0&&cmd.audio.size<=20971520,'音频无效')
+      }
       const id='lt-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)
-      data.letters[id]={id,title:cmd.title.trim(),text:cmd.text.trim(),audio:cmd.audio?{type:'audio',size:cmd.audio.size,ref:cmd.audio.ref}:null,author:data.id,authorName:who.name,to,openAt:cmd.openAt,createdAt:Date.now()}
+      data.letters[id]={id,child:current.id,title:cmd.title.trim(),text:cmd.text.trim(),audio:cmd.audio?{type:'audio',size:cmd.audio.size,ref:cmd.audio.ref}:null,author:data.id,authorName:who.name,to,openAt:cmd.openAt,createdAt:Date.now()}
       letterResult={saved:id}
     }else{
       model.check(typeof cmd.id==='string'&&data.letters[cmd.id],'没有找到这封信')
       const l=data.letters[cmd.id]
+      model.check(l.child===current.id,'请先切换到写信时的宝宝再打开')
       model.check(l.to.includes('*')||l.to.includes(data.id)||l.author===data.id,'这封信不在你的可见成员里')
       model.check(Date.now()>=l.openAt,'还没到开信日，不能提前查看')
-      letterResult={letter:{...l,audioUrl:l.audio&&l.audio.ref?l.audio.ref:''}}
+      letterResult={letter:{...l,audioUrl:l.audio&&l.audio.ref?l.audio.ref:'',audio:l.audio||null}}
     }
   }else if(cmd.op==='switch'){
     model.member(family,cmd.target)
@@ -126,7 +154,9 @@ async function local(cmd) {
       const at=recordsLib.atOf(cmd.at,now,c.baby)
       const k=space.namespace(family,data.id,model.day(at))
       if(!data.days[k])data.days[k]=[]
-      recordsLib.add(family,c.baby,data.days[k],data.id,who,cmd,now,at)
+      const res=recordsLib.add(family,c.baby,data.days[k],data.id,who,cmd,now,at)
+      if(res.similar)similarOut=res.similar
+      else savedOut={id:res.record.id,group:res.group||res.record.group||res.record.id,date:model.day(at),merged:!!res.merged,idempotent:!!res.idempotent}
     }else if(cmd.op==='edit'){
       model.check(typeof cmd.date==='string'&&DATE.test(cmd.date),'请刷新后重试')
       const at=cmd.at===undefined?undefined:recordsLib.atOf(cmd.at,now,c.baby)
@@ -147,9 +177,10 @@ async function local(cmd) {
     }
   }else if(cmd.op==='migrate'){
     const who=family.members.find(m=>m.id===data.id)
-    model.check(who&&who.role==='admin','仅管理员可校验或迁移归档索引')
+    model.check(who,'请重新加入家庭')
+    if(cmd.apply)model.check(who.role==='admin','仅管理员可迁移归档索引')
     const dates=Object.keys(data.days).filter(k=>DATE.test(k.slice(-10)))
-    migration={dryRun:!cmd.apply,dates:dates.length,missing:0,applied:0,note:'演示模式明细保存在本机，无需迁移'}
+    migration={dryRun:!cmd.apply,dates:dates.length,missing:0,stale:0,changed:0,plan:[],applied:0,note:'演示模式明细保存在本机，无需迁移'}
   }else if(cmd.op!=='read'&&cmd.op!=='history'){
     model.check(cmd.op!=='manage','演示模式请直接切换身份')
     const c=space.child(family,data.id)
@@ -165,7 +196,9 @@ async function local(cmd) {
     .reduce((a,k)=>a.concat(data.days[k].filter(r=>!r.hidden).map(r=>({...r,day:k.slice(-10)}))),[])
   if(cmd.op==='history')result.archive=archive(data,cmd)
   if(migration)result.migration=migration
-  if(cmd.op==='letters')result.letters=letterResult.envelopes
+  if(similarOut)result.similar=similarOut
+  if(savedOut)result.saved=savedOut
+  if(cmd.op==='letters'){result.letters=letterResult.envelopes;result.lettersNext=letterResult.nextBefore;result.lettersHasMore=letterResult.hasMore;result.lettersTotal=letterResult.total}
   else if(cmd.op==='letterSave')result.letterSaved=letterResult.saved
   else if(cmd.op==='letterOpen')result.letter=letterResult.letter
   const wantSlip=!!cmd.slip||cmd.op==='handoff'
@@ -201,12 +234,20 @@ async function request(data){
 }
 let queue=Promise.resolve()
 let syncedAt=0
+// 待同步队列作用域与成员的「本机暂存」开关同步；仅在状态就绪且已有成员/宝宝标识时配置。
+function syncOutboxScope(){
+  try{
+    if(!state||state.status!=='ready'||!state.me||!state.child)return
+    require('./outbox').configure({uid:state.me,child:state.child,persist:require('./ui').pendingPref(state.me)})
+  }catch(e){}
+}
 function send(op='read',data={}){
   const cmd={version:state.version,child:state.child,...data,op}
   const work=async()=>{
     if(demo){
       state=await local(cmd)
       syncedAt=Date.now()
+      syncOutboxScope()
       return state
     }
     try{
@@ -214,6 +255,7 @@ function send(op='read',data={}){
       if(typeof next.status!=='string')throw retryable('家庭服务返回异常，请稍后重试')
       state=next
       syncedAt=Date.now()
+      syncOutboxScope()
       return state
     }catch(e){
       // 断网等可重试失败保留上次已同步的页面快照；业务拒绝（如只读、无权限）仍进入错误态。

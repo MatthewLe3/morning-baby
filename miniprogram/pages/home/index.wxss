@@ -68,3 +68,5 @@
 
 .mini-player{margin-top:20rpx;padding:18rpx 26rpx}
 .mini-player .grow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:12rpx}
+
+.sync-error{margin-top:20rpx;border-color:#f0c9a8;background:#fff6ec}

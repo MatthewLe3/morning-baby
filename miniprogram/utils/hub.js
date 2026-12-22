@@ -69,7 +69,7 @@ function hub(io){
       const scopeLabel=label||((types.find(t=>t.id===kind)||{label:'记录'}).label+'记录')
       const res=await syncHelp.record(io,store.send,{uid:h.s.me,child:h.s.child,label:scopeLabel},'add',data)
       if(res.state)h.s=res.state
-      if(res.ok){if(done)io.toast(done);return {ok:true,state:res.state}}
+      if(res.ok){if(done)io.toast(done);return {ok:true,state:res.state,saved:res.saved}}
       io.toast(res.message)
       return {ok:false,cancel:!!res.cancel,queued:!!res.queued}
     },
@@ -86,8 +86,8 @@ function hub(io){
           if(res.error)io.toast(res.error)
         }),
         ...items.filter(x=>x.status==='conflict'&&x.similar).slice(0,1).flatMap(x=>[
-          button('补充同一次',async()=>{const r=await syncHelp.resolve(x.key,'same',store.send);if(r.state){h.s=r.state}else io.toast(r.message)}),
-          button('这是另一次',async()=>{const r=await syncHelp.resolve(x.key,'separate',store.send);if(r.state){h.s=r.state}else io.toast(r.message)})
+          button('补充同一次',async()=>{const r=await syncHelp.resolve(x.key,'same',store.send,io);if(r.state){h.s=r.state}else io.toast(r.message)}),
+          button('这是另一次',async()=>{const r=await syncHelp.resolve(x.key,'separate',store.send,io);if(r.state){h.s=r.state}else io.toast(r.message)})
         ])
       ])
     }})

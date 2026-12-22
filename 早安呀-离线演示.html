@@ -98,6 +98,8 @@ page{background:#fff9ef;color:#48342a;font-size:calc(var(--unit) * 30);line-heig
 .mini-player{margin-top:calc(var(--unit) * 20);padding:calc(var(--unit) * 18) calc(var(--unit) * 26)}
 .mini-player .grow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:calc(var(--unit) * 12)}
 
+.sync-error{margin-top:calc(var(--unit) * 20);border-color:#f0c9a8;background:#fff6ec}
+
 *{box-sizing:border-box}
 :root{--unit:min(.133333vw,.57px)}
 body{margin:0;background:#f3ebde;color:#48342a;font:16px/1.55 system-ui,'Microsoft YaHei',sans-serif}
@@ -670,6 +672,19 @@ function change(f,id,cmd,date){
     check(v&&typeof v==='object','无效资料')
     safe(v)
     if(cmd.key==='prefs')check(who.role==='admin','仅管理员可修改家庭设置')
+    if(cmd.key==='food'){
+      // 关键进食设置仍仅管理员可改；照护成员可排餐、记餐、登记新限制与扣库存，但不能解除已有疑似过敏/禁用或改进食准备与质地。
+      const old=c.space.food||{}
+      if(who.role!=='admin'){
+        check((v.ready===true)===(old.ready===true),'仅管理员可修改进食准备确认')
+        check((v.texture||0)===(old.texture||0),'仅管理员可修改可接受质地')
+        check(String(v.avoid||'')===String(old.avoid||''),'仅管理员可修改额外禁用食材')
+        const oldTried=old.tried||{},newTried=v.tried||{}
+        for(const name of Object.keys(oldTried)){
+          if(['疑似过敏','禁用'].includes(oldTried[name])&&newTried[name]!==oldTried[name])check(false,'仅管理员可解除疑似过敏或禁用食材')
+        }
+      }
+    }
     validateSpaceValue(cmd.key,v,c,f)
     c.space[cmd.key]=v
     check(JSON.stringify(f.children).length<235000,'资料较多，请先导出备份并整理')
@@ -737,17 +752,29 @@ function archive(data,cmd){
   const c=space.child(data.family,data.id)
   const prefix=c.id==='first'?'':c.id+'-'
   const before=typeof cmd.before==='string'&&DATE.test(cmd.before)?cmd.before:'9999-12-31'
-  const exact=typeof cmd.date==='string'&&DATE.test(cmd.date)?cmd.date:null
+  let exact=null
+  if(cmd.date!==undefined){
+    model.check(typeof cmd.date==='string'&&DATE.test(cmd.date)&&new Date(cmd.date+'T00:00:00Z').toISOString().slice(0,10)===cmd.date,'日期无效')
+    if(c.baby&&c.baby.birthday)model.check(cmd.date>=c.baby.birthday,'日期早于宝宝出生日期')
+    model.check(cmd.date<=model.day(),'日期不能晚于今天')
+    exact=cmd.date
+  }
   const limit=Math.min(14,Math.max(1,Number.isInteger(cmd.limit)?cmd.limit:7))
-  const dates=(exact?[exact]:Object.keys(data.days).filter(k=>k.startsWith(prefix)&&DATE.test(k.slice(-10))&&k.slice(-10)<before)
-    .map(k=>k.slice(-10)).sort().reverse()).filter(d=>Array.isArray(data.days[prefix+d]))
-  const page=exact?dates.slice(0,limit):dates.slice(0,limit)
+  const dates=exact?[exact]:Object.keys(data.days).filter(k=>k.startsWith(prefix)&&DATE.test(k.slice(-10))&&k.slice(-10)<before)
+    .map(k=>k.slice(-10)).sort().reverse()
+  const page=dates.slice(0,limit)
   const who=data.family.members.find(m=>m.id===data.id)
   const admin=who&&who.role==='admin'
+  const days=[]
+  for(const d of page){
+    const records=(data.days[prefix+d]||[]).filter(r=>!r.hidden).map(r=>({...r,stamp:model.clock(r.time),canUndo:admin||r.author===data.id,canEdit:admin||r.author===data.id}))
+      .sort((a,b)=>(b.time||0)-(a.time||0))
+    if(exact&&!records.length)continue
+    days.push({date:d,records})
+  }
   return {
-    days:page.map(d=>({date:d,records:(data.days[prefix+d]||[]).filter(r=>!r.hidden).map(r=>({...r,stamp:model.clock(r.time),canUndo:admin||r.author===data.id,canEdit:admin||r.author===data.id}))
-      .sort((a,b)=>(b.time||0)-(a.time||0))})),
-    nextBefore:dates.length>limit?page[page.length-1]:'',hasMore:dates.length>limit,total:dates.length,exact:exact||''
+    days,
+    nextBefore:dates.length>limit?page[page.length-1]:'',hasMore:dates.length>limit,total:exact?days.length:dates.length,exact:exact||''
   }
 }
 async function local(cmd) {
@@ -769,28 +796,44 @@ async function local(cmd) {
   const records=data.days[group()]
   let migration=null
   let letterResult=null
+  let similarOut=null
+  let savedOut=null
   if(['letters','letterSave','letterOpen'].includes(cmd.op)){
     const who=family.members.find(m=>m.id===data.id)
     data.letters=data.letters||{}
     const list=Object.values(data.letters)
-    const visible=e=>e.to.includes('*')||e.to.includes(data.id)||e.author===data.id
-    if(cmd.op==='letters')letterResult={envelopes:list.filter(visible).map(e=>({id:e.id,title:e.title,author:e.authorName,to:e.to.includes('*')?['全家']:e.to.map(id=>{const m=family.members.find(x=>x.id===id);return m?m.name:''}).filter(Boolean),openAt:e.openAt,createdAt:e.createdAt,due:Date.now()>=e.openAt})).sort((a,b)=>b.createdAt-a.createdAt)}
+    const visible=e=>e&&e.child===current.id&&(e.to.includes('*')||e.to.includes(data.id)||e.author===data.id)
+    if(cmd.op==='letters'){
+      const locator=e=>(e.createdAt||0)+'|'+e.id
+      const before=typeof cmd.before==='string'?cmd.before:''
+      const limit=Math.min(50,Math.max(1,Number.isInteger(cmd.limit)?cmd.limit:20))
+      const all=list.filter(visible).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)||String(b.id).localeCompare(String(a.id)))
+      const filtered=before?all.filter(e=>locator(e)<before):all
+      const page=filtered.slice(0,limit)
+      letterResult={envelopes:page.map(e=>({id:e.id,title:e.title,author:e.authorName,to:e.to.includes('*')?['全家']:e.to.map(id=>{const m=family.members.find(x=>x.id===id);return m?m.name:'已离开成员'}),toIds:e.to,openAt:e.openAt,createdAt:e.createdAt,due:Date.now()>=e.openAt})),
+        nextBefore:filtered.length>limit?locator(page[page.length-1]):'',hasMore:filtered.length>limit,total:all.length}
+    }
     else if(cmd.op==='letterSave'){
       model.check(who&&who.role!=='viewer','当前为只读成员')
       model.check(typeof cmd.title==='string'&&cmd.title.trim()&&cmd.title.trim().length<=40,'请填写信封标题（40 字以内）')
       model.check(typeof cmd.text==='string'&&cmd.text.trim()&&cmd.text.trim().length<=2000,'请填写信件内容（2000 字以内）')
       model.check(typeof cmd.openAt==='number'&&Number.isFinite(cmd.openAt)&&cmd.openAt>Date.now(),'开信日需晚于现在')
       const to=Array.isArray(cmd.to)&&cmd.to.length?[...new Set(cmd.to)]:['*']
+      model.check(to.length<=20,'可见成员过多')
       model.check(to.every(id=>id==='*'||family.members.some(m=>m.id===id)),'可见成员无效')
+      if(cmd.audio){
+        model.check(cmd.audio.type==='audio'&&Number.isSafeInteger(cmd.audio.size)&&cmd.audio.size>0&&cmd.audio.size<=20971520,'音频无效')
+      }
       const id='lt-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)
-      data.letters[id]={id,title:cmd.title.trim(),text:cmd.text.trim(),audio:cmd.audio?{type:'audio',size:cmd.audio.size,ref:cmd.audio.ref}:null,author:data.id,authorName:who.name,to,openAt:cmd.openAt,createdAt:Date.now()}
+      data.letters[id]={id,child:current.id,title:cmd.title.trim(),text:cmd.text.trim(),audio:cmd.audio?{type:'audio',size:cmd.audio.size,ref:cmd.audio.ref}:null,author:data.id,authorName:who.name,to,openAt:cmd.openAt,createdAt:Date.now()}
       letterResult={saved:id}
     }else{
       model.check(typeof cmd.id==='string'&&data.letters[cmd.id],'没有找到这封信')
       const l=data.letters[cmd.id]
+      model.check(l.child===current.id,'请先切换到写信时的宝宝再打开')
       model.check(l.to.includes('*')||l.to.includes(data.id)||l.author===data.id,'这封信不在你的可见成员里')
       model.check(Date.now()>=l.openAt,'还没到开信日，不能提前查看')
-      letterResult={letter:{...l,audioUrl:l.audio&&l.audio.ref?l.audio.ref:''}}
+      letterResult={letter:{...l,audioUrl:l.audio&&l.audio.ref?l.audio.ref:'',audio:l.audio||null}}
     }
   }else if(cmd.op==='switch'){
     model.member(family,cmd.target)
@@ -808,7 +851,9 @@ async function local(cmd) {
       const at=recordsLib.atOf(cmd.at,now,c.baby)
       const k=space.namespace(family,data.id,model.day(at))
       if(!data.days[k])data.days[k]=[]
-      recordsLib.add(family,c.baby,data.days[k],data.id,who,cmd,now,at)
+      const res=recordsLib.add(family,c.baby,data.days[k],data.id,who,cmd,now,at)
+      if(res.similar)similarOut=res.similar
+      else savedOut={id:res.record.id,group:res.group||res.record.group||res.record.id,date:model.day(at),merged:!!res.merged,idempotent:!!res.idempotent}
     }else if(cmd.op==='edit'){
       model.check(typeof cmd.date==='string'&&DATE.test(cmd.date),'请刷新后重试')
       const at=cmd.at===undefined?undefined:recordsLib.atOf(cmd.at,now,c.baby)
@@ -829,9 +874,10 @@ async function local(cmd) {
     }
   }else if(cmd.op==='migrate'){
     const who=family.members.find(m=>m.id===data.id)
-    model.check(who&&who.role==='admin','仅管理员可校验或迁移归档索引')
+    model.check(who,'请重新加入家庭')
+    if(cmd.apply)model.check(who.role==='admin','仅管理员可迁移归档索引')
     const dates=Object.keys(data.days).filter(k=>DATE.test(k.slice(-10)))
-    migration={dryRun:!cmd.apply,dates:dates.length,missing:0,applied:0,note:'演示模式明细保存在本机，无需迁移'}
+    migration={dryRun:!cmd.apply,dates:dates.length,missing:0,stale:0,changed:0,plan:[],applied:0,note:'演示模式明细保存在本机，无需迁移'}
   }else if(cmd.op!=='read'&&cmd.op!=='history'){
     model.check(cmd.op!=='manage','演示模式请直接切换身份')
     const c=space.child(family,data.id)
@@ -847,7 +893,9 @@ async function local(cmd) {
     .reduce((a,k)=>a.concat(data.days[k].filter(r=>!r.hidden).map(r=>({...r,day:k.slice(-10)}))),[])
   if(cmd.op==='history')result.archive=archive(data,cmd)
   if(migration)result.migration=migration
-  if(cmd.op==='letters')result.letters=letterResult.envelopes
+  if(similarOut)result.similar=similarOut
+  if(savedOut)result.saved=savedOut
+  if(cmd.op==='letters'){result.letters=letterResult.envelopes;result.lettersNext=letterResult.nextBefore;result.lettersHasMore=letterResult.hasMore;result.lettersTotal=letterResult.total}
   else if(cmd.op==='letterSave')result.letterSaved=letterResult.saved
   else if(cmd.op==='letterOpen')result.letter=letterResult.letter
   const wantSlip=!!cmd.slip||cmd.op==='handoff'
@@ -883,12 +931,20 @@ async function request(data){
 }
 let queue=Promise.resolve()
 let syncedAt=0
+// 待同步队列作用域与成员的「本机暂存」开关同步；仅在状态就绪且已有成员/宝宝标识时配置。
+function syncOutboxScope(){
+  try{
+    if(!state||state.status!=='ready'||!state.me||!state.child)return
+    require('./outbox').configure({uid:state.me,child:state.child,persist:require('./ui').pendingPref(state.me)})
+  }catch(e){}
+}
 function send(op='read',data={}){
   const cmd={version:state.version,child:state.child,...data,op}
   const work=async()=>{
     if(demo){
       state=await local(cmd)
       syncedAt=Date.now()
+      syncOutboxScope()
       return state
     }
     try{
@@ -896,6 +952,7 @@ function send(op='read',data={}){
       if(typeof next.status!=='string')throw retryable('家庭服务返回异常，请稍后重试')
       state=next
       syncedAt=Date.now()
+      syncOutboxScope()
       return state
     }catch(e){
       // 断网等可重试失败保留上次已同步的页面快照；业务拒绝（如只读、无权限）仍进入错误态。
@@ -1095,6 +1152,13 @@ function cookable(f,s,only){
   return {can,lack,expired,usable}
 }
 // 吃完扣减：同一扣减号重复提交不重复扣；撤回时把当时扣掉的克数加回当前库存（若已重新登记则累加）。
+// 扣减标识由实际用餐事件的组号稳定推导：同一餐重复点击或换人确认只扣一次，真正第二顿（另一次/新记录）才有新标识。
+function deductKey(groupId){
+  const text=String(groupId||'')
+  let h1=5381,h2=52711
+  for(let i=0;i<text.length;i++){h1=((h1*33)^text.charCodeAt(i))>>>0;h2=((h2*31)+text.charCodeAt(i)*7)>>>0}
+  return 'dd-'+h1.toString(16).padStart(8,'0')+h2.toString(16).padStart(8,'0')
+}
 function deduct(f,s,cmd,who){
   check(who&&who.role!=='viewer','当前为只读成员')
   check(typeof cmd.id==='string'&&/^[a-z0-9-]{8,60}$/.test(cmd.id),'请重试')
@@ -1168,7 +1232,7 @@ function diagnose(f,s){
   if(ok.length&&!inTime.length)why.push('合格菜谱都超过当前最长制作时间 '+f.limit+' 分钟')
   return {why,total,eligible:ok.length}
 }
-module.exports={foods,slots,statuses,textures,detail,stockNow,cookable,deduct,undoDeduct,conflicts,copyNext,diagnose,months,offset,monday,list,blank,split,reason,catalog,generate,shopping,allergies,nextMeal,SLOT_TIMES}
+module.exports={foods,slots,statuses,textures,detail,stockNow,cookable,deductKey,deduct,undoDeduct,conflicts,copyNext,diagnose,months,offset,monday,list,blank,split,reason,catalog,generate,shopping,allergies,nextMeal,SLOT_TIMES}
 
 return module.exports})();
 modules['./books']=(()=>{const module={};
@@ -1410,17 +1474,28 @@ module.exports=h=>{
        plan:key?{key,date:key.slice(0,10),slot:Number(key.slice(-1))||0,recipeId:r.id,title:r.title}:undefined})
    })
  }
- // 吃完由家人确认扣减库存：同一扣减号重复提交不会多扣；撤回可恢复。
+ // 吃完由家人确认扣减库存：先记一条统一用餐记录（可合并相似餐次），再按该餐的组号推导扣减号。
+ // 同一餐重复点击或换人确认只扣一次；真正吃了第二顿（另一次/新记录）仍能扣；撤回只恢复一次。
  function deductFor(r,key){
    return h.write&&b('吃完扣库存',async()=>{
-     const plan='按配方从库存扣减：'+r.parts.map((p,i)=>p+' '+r.grams[i]+' g').join('、')+'。过期或不足的食材不会扣成负数。'
-     if(!await io.confirm('确认「'+r.title+'」已经吃完？\n'+plan+'\n撤回可恢复库存。'))return
-     const id='dd-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6)
-     let res
-     try{res=F.deduct(f,s,{id,recipeId:r.id,date:key?key.slice(0,10):s.date},who())}
+     if(!await io.confirm('确认「'+r.title+'」已经吃完？先记录这一餐，再按配方扣减库存。\n同一餐重复点击或换人确认只扣一次；撤回可恢复已扣数量。'))return
+     const now=Date.now()
+     const a=await io.ask('记录这餐并扣库存',[['value','实吃量、喜好与反应','吃完了',''],['date','发生日期',key?key.slice(0,10):s.date,'date'],['clock','发生时间',clock(now),'time']])
+     if(!a)return
+     const at=records.timeOf(a.date,a.clock)
+     check(Number.isFinite(at)&&a.value&&a.value.trim(),'请核对日期、时间和内容')
+     const mealId='rc-'+now.toString(36)+'-'+Math.random().toString(36).slice(2,6)
+     const plan=key?{key,date:key.slice(0,10),slot:Number(key.slice(-1))||0,recipeId:r.id,title:r.title}:{date:a.date,slot:0,recipeId:r.id,title:r.title}
+     const res=await h.addRecord('meal',a.value,{id:mealId,at,label:'辅食记录',plan})
+     if(!res.ok)return
+     const saved=res.saved||{id:mealId,group:mealId,date:a.date}
+     const dk=F.deductKey(saved.group||saved.id)
+     let dd
+     try{dd=F.deduct(f,s,{id:dk,recipeId:r.id,date:saved.date||a.date},who())}
      catch(e){io.toast(e.message||'无法扣减库存');return}
+     if(dd.duplicate){io.toast('这一餐已扣过库存，未重复扣减');return}
      await commit()
-     io.toast(res.duplicate?'已记录过这次扣减':res.deduction.items.length?'已扣减 '+res.deduction.items.length+' 项库存':'已记录（没有可扣减的可用库存）')
+     io.toast(dd.deduction.items.length?'已记录这一餐并扣减 '+dd.deduction.items.length+' 项库存':'已记录这一餐（没有可扣减的可用库存）')
    })
  }
  function undoDeduct(d){
@@ -1506,7 +1581,8 @@ module.exports=h=>{
      const hist=f.history.filter(x=>x.name===name)
      row(name+' · '+status,hist.length?'最近 '+hist[0].date+' · '+hist.length+' 条'+(prev.accept?' · 接受：'+prev.accept:'')+(prev.reaction&&prev.reaction!=='无明显反应'?' · 反应：'+prev.reaction:'')+(prev.follow?'\n随访：'+prev.follow:'')+'\n'+hist.slice(0,3).map(x=>x.date+' '+x.status+(x.accept?' '+x.accept:'')+(x.reaction?' '+x.reaction:'')).join('\n'):'',[
        edit('更新状态',async()=>{
-        const a=await io.ask(name,[['status','状态',status,F.statuses],['accept','实际接受情况',prev.accept||'未记录',['未记录','很爱吃','愿意吃','勉强吃','拒绝']],['reaction','反应',prev.reaction||'无明显反应',['无明显反应','疑似皮疹','疑似呕吐','疑似腹泻','疑似咳嗽','其他']],['follow','随访备注',prev.follow||'','textarea']])
+        const statusOptions=(['疑似过敏','禁用'].includes(status)&&!h.admin)?[status]:F.statuses
+        const a=await io.ask(name,[['status','状态'+(['疑似过敏','禁用'].includes(status)&&!h.admin?'（解除限制仅管理员可改）':''),status,statusOptions],['accept','实际接受情况',prev.accept||'未记录',['未记录','很爱吃','愿意吃','勉强吃','拒绝']],['reaction','反应',prev.reaction||'无明显反应',['无明显反应','疑似皮疹','疑似呕吐','疑似腹泻','疑似咳嗽','其他']],['follow','随访备注',prev.follow||'','textarea']])
         if(!a)return
         if(['疑似过敏','禁用'].includes(status)&&!['疑似过敏','禁用'].includes(a.status)&&!await io.confirm('解除限制前请确认已获专业指导或随访意见。继续吗？'))return
         let nextStatus=a.status
@@ -1590,7 +1666,7 @@ module.exports=h=>{
    return
  }
  row('辅食设置',warn+'\n'+(f.ready?'家长已确认':'尚未确认')+' · '+F.textures[f.texture]+' · 每日 '+f.count+' 餐\n'+['自动','自定','混合'][f.mode]+'模式 · 最长 '+f.limit+' 分钟\n优先 '+(f.prefer||'不限')+'　避免 '+(f.avoid||'无额外设置'),[
-   edit('修改设置',async()=>{
+   h.admin&&b('修改设置',async()=>{
      const modes=['自动','完全自定','混合'],confirm=['暂不安排','已确认可开始']
      const d=await io.ask('家长确认',[['ready','已结合医生建议和进食能力确认',confirm[+f.ready],confirm],['texture','可接受质地',F.textures[f.texture],F.textures],['mode','排餐模式',modes[f.mode],modes],['count','每天餐次',String(f.count),['1','2','3','4','5']],['limit','最长制作时间（分钟）',f.limit,'number'],['prefer','偏好，用空格分开',f.prefer],['avoid','额外禁用，用空格分开',f.avoid]])
      if(!d)return
@@ -1978,6 +2054,8 @@ const sleepLib=require('./sleep')
 const calendar=require('./calendar')
 const trends=require('./trends')
 const wishes=require('./wishes')
+const stats=require('./stats')
+const fullbackup=require('./fullbackup')
 const records=require('./records')
 const sleep=require('./sleep')
 const categories=['身高 cm','体重 kg','头围 cm','饮水 ml','户外 分钟','睡眠 分钟','体温 ℃','换尿布','洗澡','出牙','纪念日','观察']
@@ -1987,19 +2065,14 @@ function summary(s,from,to){
  const {logs=[],care={},tasks=[],media=[],firsts=[]}=s.space
  const actual=[...s.records,...(s.history||[])].filter(x=>month(day(x.time)))
  const count=kind=>actual.filter(x=>x.kind===kind).length
- const amount=actual.filter(x=>x.kind==='milk').reduce((a,x)=>a+(parseFloat(x.value)||0),0)
- // 统一记录：同一餐（group 相同）只计一次；旧版「用餐」日志仅在该日没有统一辅食记录时计入，避免重复也不丢历史。
- const mealRecords=actual.filter(x=>x.kind==='meal')
- const mealGroups=new Set(mealRecords.map(x=>x.group||x.id))
+ const amount=stats.milkTotal(actual)
+ // 统一记录口径：同一餐/活动按 group 只计一次，旧版「用餐」日志只在其对应统一记录不存在时计入（同天有其他新餐次也不整日忽略）。
  const selected=logs.filter(x=>month(x.day))
- const legacyMeals=selected.filter(x=>x.kind==='用餐'&&!mealRecords.some(r=>day(r.time)===x.day))
- const mealCount=mealGroups.size+legacyMeals.length
+ const allLogs=logs||[]
+ const mealCount=stats.mealCount(actual,allLogs,from,to)
  const done=(care.done||[]).filter(x=>month(x.date))
  const tally=k=>done.filter(x=>x.type===k).length
- const playRecords=actual.filter(x=>x.kind==='play')
- const playGroups=new Set(playRecords.map(x=>x.group||x.id))
- const legacyPlay=done.filter(x=>['game','toy'].includes(x.type)&&!playRecords.some(r=>day(r.time)===x.date&&String(r.value).includes(x.title)))
- const playCount=playGroups.size+legacyPlay.length
+ const playCount=stats.playCount(actual,care.done||[],from,to)
  const sum=k=>selected.filter(x=>x.kind===k).reduce((a,x)=>a+(parseFloat(x.text)||0),0)
  const top=type=>{
    const histogram=new Map()
@@ -2214,20 +2287,42 @@ function growth(h){
    const used=albums.filter(x=>x.type==='video').reduce((n,x)=>n+x.size,0)
    const cap=h.prefs.cap||500
    const size=JSON.stringify(space).length
-   row('家庭数据导出','导出家庭档案、当前宝宝资料与设置、最近记录、最近 32 天摘要与最近 14 个记录日明细。文件含家庭资料，请妥善保管；恢复时导入前请先备份。',[
-     b('导出家庭数据',async()=>{
+   row('局部数据导出（当前宝宝最近记录）','只导出当前宝宝的资料、最近 32 天摘要与最近 14 个记录日；这不是完整备份。需要覆盖所有宝宝全部可访问历史与恢复校验时，请使用下方「完整备份」。',[
+     b('导出局部数据',async()=>{
        let full
        try{full=await store.send('read',{history:true});const page=await store.send('history',{limit:14});h.s=page}
        catch(e){io.toast(e.message||'导出失败');return}
-       const data={app:'morning-baby',version:2,exportedAt:new Date().toISOString(),scope:'family',
-         note:'仅含数据与媒体引用清单，不含照片、视频、音频原件；不保证云端永久保管，请自行备份。',
+       const data={app:'morning-baby',version:2,exportedAt:new Date().toISOString(),scope:'partial-current-child',
+         note:'局部导出：仅当前宝宝最近 14 个记录日与摘要，不含全部历史、不含媒体原件；不是完整备份。',
          family:{name:full.name,baby:full.baby,children:full.children,members:full.members,enabled:full.enabled,prefs:full.space&&full.space.prefs},
          space:full.space,records:full.records,history:full.history||[],archive:(h.s&&h.s.archive)||{days:[]},care:full.care||null}
-       await io.exportFile('morning-family-'+s.date+'.json',JSON.stringify(data))
+       await io.exportFile('morning-partial-'+s.date+'.json',JSON.stringify(data))
      })
    ])
-   row('原件备份（与数据导出分开）','家庭数据导出只带媒体引用，不含原件字节。请另行保存手机相册照片、视频与录音原件；换设备时先备份原件，再恢复引用。',
-     '当前索引：纪念册 '+albums.length+' 个 · 音频 '+tracks.length+' 首。视频已用 '+(used/1048576).toFixed(1)+' / '+cap+' MB。',[
+   row('完整备份（所有宝宝 · 全部可访问历史）','逐一切换每位宝宝并分页读取全部可访问日期明细（不受最近 14 天或摘要 32 天限制），附原件引用清单与校验和；读取失败会自动重试，数量不一致不会生成成功结果。备份不含照片/视频/音频原件，也不含未来信件正文与录音。',[
+     b('导出完整备份',async()=>{
+       try{
+         const data=await fullbackup.buildFullBackup(store.send)
+         const check=fullbackup.validateBackup(data)
+         if(!check.ok){io.toast('备份校验未通过：'+check.issues[0]);return}
+         data.validation={ok:true,children:check.children,days:check.days,records:check.records}
+         h.s=await store.send('read',{history:true})
+         await io.exportFile('morning-full-backup-'+s.date+'.json',JSON.stringify(data))
+         io.toast('完整备份已生成：'+check.children+' 位宝宝 / '+check.days+' 天 / '+check.records+' 条记录')
+       }catch(e){io.toast(e.message||'完整备份失败，请重试；未成功前请勿当作已备份')}
+     }),
+     b('恢复演练（只读校验）',async()=>{
+       const file=await io.pick('backup')
+       if(!file)return
+       let data
+       try{data=JSON.parse(String(await io.readText(file.path)))}catch(e){io.toast('备份文件无法解析');return}
+       const v=fullbackup.validateBackup(data)
+       if(!v.ok){io.toast('校验未通过：'+v.issues[0]);return}
+       if(!await io.confirm('恢复演练校验通过：'+v.children+' 位宝宝、'+v.days+' 天、'+v.records+' 条记录。\n本次只读校验，不会覆盖现有家庭数据；实际恢复需管理员在维护窗口按云端备份流程执行。'))return
+       io.toast('恢复演练通过，未写入或覆盖任何数据')
+     })
+   ])
+   row('原件备份（与数据导出分开）','数据导出与完整备份均只带媒体引用，不含原件字节。单独保存原件的途径：1）在拍摄设备或手机相册保存原始照片、视频与录音；2）云端原件位于家庭私有存储桶，由管理员按维护流程另行导出存储桶备份；3）应用内短时签名链接仅用于查看。\n当前索引：纪念册 '+albums.length+' 个 · 音频 '+tracks.length+' 首。视频已用 '+(used/1048576).toFixed(1)+' / '+cap+' MB。',[
      b('导出原件引用清单',async()=>{
        const manifest={app:'morning-baby',kind:'media-manifest',exportedAt:new Date().toISOString(),
          note:'仅媒体引用清单，不含原件；请与原件一起另行备份',
@@ -2237,9 +2332,9 @@ function growth(h){
    ])
    const daysLeft=Math.max(0,Math.round((Date.parse(config.envExpiry+'T00:00:00+08:00')-Date.parse(s.date+'T00:00:00+08:00'))/86400000))
    row('数据与用量','当前宝宝资料约 '+(size/1024).toFixed(1)+' KB（家庭文档上限约 235 KB，单项超限会提示先导出整理）\n当天记录 '+s.records.length+' / 300 条 · 最近同步 '+(store.getSyncedAt()?require('./model').clock(store.getSyncedAt()):'—')+'\n体验版云环境有效期至 '+config.envExpiry+'（按家庭日期约剩 '+daysLeft+' 天），到期前请导出备份；此处为配置提示，不会实时查询云端余量。')
-   row('归档索引校验（只读优先）','摘要只保留最近 32 天且不超过 100KB。先只读核对摘要覆盖的日期，确认已导出家庭数据备份后再补齐归档索引；原始每日明细不会被修改或删除。',[
+   row('归档索引校验（只读优先）','归档索引以真实日明细为准、不再截断；摘要仍只保留最近 32 天且不超过 100KB。先只读核对，确认已导出完整备份后再补齐或清理归档索引；原始每日明细不会被修改或删除。',[
      b('只读校验',async()=>{
-       try{const r=await store.send('migrate',{dryRun:true});if(r.migration){h.s=r;io.toast('核对：摘要 '+r.migration.dates+' 天，未入索引 '+r.migration.missing+' 天')}}
+       try{const r=await store.send('migrate',{dryRun:true});if(r.migration){h.s=r;io.toast('只读核对 '+r.migration.dates+' 天：缺失 '+r.migration.missing+'，不一致 '+r.migration.changed+'（未写入）')}}
        catch(e){io.toast(e.message||'校验失败')}
      }),
      admin&&b('迁移索引',async()=>{
@@ -2248,15 +2343,24 @@ function growth(h){
        catch(e){io.toast(e.message||'迁移失败')}
      })
    ])
-   row('写给未来的早安','写文字或录音，设定开信日与可见成员。提前只显示信封标题、收信人与开信日；正文与录音由服务端在到期且你属于可见成员时返回，未到期内容不进入普通家庭快照、缓存或导出。未到期信件仅保存在云端，请勿把它当作永久保管，换设备需使用同一微信身份并由管理员定期备份云端数据。',[
-     b('写一封信',async()=>{
-       const recipients=[{label:'全家（当前及以后的家庭成员）',value:'*'}].concat(s.members.filter(m=>m.id!==s.me).map(m=>({label:m.name+'（仅这位成员）',value:m.id})))
+   if(q.letterChild!==s.child){q.letterChild=s.child;q.letterItems=undefined;q.lettersNext=undefined;q.lettersHasMore=undefined;q.letter=undefined}
+   const letterList=Array.isArray(q.letterItems)?q.letterItems:(s.letters||[])
+   const lettersHasMore=q.lettersHasMore!==undefined?q.lettersHasMore:!!s.lettersHasMore
+   const lettersNext=q.lettersNext!==undefined?q.lettersNext:(s.lettersNext||'')
+   row('写给未来的早安','写文字或录音，按当前宝宝保存，设定开信日与可见成员。提前只显示信封标题、收信人与开信日；正文与录音由服务端在到期且你属于可见成员时返回，未到期内容不进入普通家庭快照、缓存或导出。未到期信件仅保存在云端，请勿当作永久保管；换设备需使用同一微信身份，并由管理员定期备份云端数据。',[
+     write&&b('写一封信',async()=>{
+       const recipients=[{label:'全家（当前及以后的家庭成员）',value:'*'}].concat(s.members.filter(m=>m.id!==s.me).map(m=>{
+         const roleLabel=m.role==='admin'?'管理员':m.role==='carer'?'照护成员':'只读成员'
+         return {label:m.name+'（'+roleLabel+' · 成员 '+m.id+'）',value:m.id}
+       }))
        const labels=recipients.map(r=>r.label)
-       const a=await io.ask('写给未来的早安',[['title','信封标题（不剧透内容，40 字内）',''],['to','可见成员',labels[0],labels],['date','开信日期',offset(s.date,30),'date'],['clock','开信时间','09:00','time'],['text','信件正文（到期后才能查看，2000 字内）','','textarea'],['rec','附带录音',['否','是'][0],['否','是']]])
+       const a=await io.ask('写给未来的早安',[['title','信封标题（不剧透内容，40 字内）',''],['to','可见成员（按成员 ID 区分同名家人）',labels[0],labels],['date','开信日期',offset(s.date,30),'date'],['clock','开信时间','09:00','time'],['text','信件正文（到期后才能查看，2000 字内）','','textarea'],['rec','附带录音',['否','是'][0],['否','是']]])
        if(!a)return
        check(a.title&&a.text&&a.date&&a.clock,'请填写信封标题、正文和开信时间')
        const openAt=records.timeOf(a.date,a.clock)
        check(Number.isFinite(openAt)&&openAt>Date.now(),'开信时间需晚于现在（以服务器时间为准）')
+       const rec=recipients[labels.indexOf(a.to)]
+       check(rec,'请选择可见成员')
        let audio=null
        if(a.rec==='是'){
          const file=await io.pick('audio')
@@ -2264,28 +2368,40 @@ function growth(h){
          check(file.size>0&&file.size<=20971520,'请选择 20 MB 以内的音频')
          audio=await io.persist(file)
        }
-       const to=[recipients[labels.indexOf(a.to)].value]
-       try{const res=await store.send('letterSave',{title:a.title.trim(),text:a.text.trim(),to,openAt,audio});h.s=res;io.toast('信已封存，等待开信日')}
+       const whoLabel=rec.value==='*'?'全家（当前及以后的家庭成员）':rec.label
+       if(!await io.confirm('确认信封信息：\n标题：'+a.title.trim()+'\n可见成员：'+whoLabel+'\n开信时间：'+a.date+' '+a.clock+'\n到期前仅显示信封信息，正文与录音由服务端校验后返回。'))return
+       try{const res=await store.send('letterSave',{title:a.title.trim(),text:a.text.trim(),to:[rec.value],openAt,audio});h.s=res;q.letterItems=res.letters||[];q.lettersNext=res.lettersNext||'';q.lettersHasMore=!!res.lettersHasMore;io.toast('信已封存，等待开信日')}
        catch(e){io.toast(e.message||'未能保存信件')}
      }),
-     b(s.letters?'刷新信封':'查看我的信封',async()=>{
-       try{const res=await store.send('letters');h.s=res;io.toast((res.letters||[]).length?'共 '+(res.letters||[]).length+' 封可见信封':'还没有可见的信封')}
+     b(letterList.length?'刷新信封':'查看我的信封',async()=>{
+       try{const res=await store.send('letters');h.s=res;q.letterItems=res.letters||[];q.lettersNext=res.lettersNext||'';q.lettersHasMore=!!res.lettersHasMore;io.toast((res.lettersTotal||(res.letters||[]).length)?'共 '+(res.lettersTotal||(res.letters||[]).length)+' 封可见信封':'还没有可见的信封')}
        catch(e){io.toast(e.message||'读取信封失败')}
      })
-   ])
-   for(const e of (s.letters||[])){
-     row('信封 · '+e.title,e.author+' 写于 '+day(e.createdAt)+' · 开信 '+e.openAt?day(e.openAt)+' '+clock(e.openAt)+' · 可见：'+e.to.join('、')+(e.due?' · 已到开信日':' · 未到期，仅显示信封信息'):'',
-       [b(e.due?'打开信封':'查看信封',async()=>{
-         try{const res=await store.send('letterOpen',{id:e.id});h.s=res;if(res.letter){q.letter=res.letter;io.toast('已打开信封')}}
+   ].filter(Boolean))
+   for(const e of letterList){
+     const created=Number(e.createdAt)||0
+     const envInfo=' 写于 '+day(created)+' '+clock(created)+' · 开信 '+day(e.openAt)+' '+clock(e.openAt)+' · 可见：'+e.to.join('、')+(e.due?' · 已到开信日':' · 未到期，仅显示信封信息')
+     row('信封 · '+e.title,e.author+envInfo,[
+       b(e.due?'打开信封':'查看信封',async()=>{
+         try{const res=await store.send('letterOpen',{id:e.id});h.s=res;if(res.letter){q.letter=res.letter;io.toast('已打开信封')}else io.toast('尚未到开信日，仅显示信封信息')}
          catch(err){io.toast(err.message||'暂时不能打开')}
-       })])
+       })
+     ])
    }
+   if(lettersHasMore)row('更多信封','已加载 '+letterList.length+' 封，还有更早的信封可回查。',[
+     b('加载更多信封',async()=>{
+       try{const res=await store.send('letters',{before:lettersNext});h.s=res;q.letterItems=letterList.concat(res.letters||[]);q.lettersNext=res.lettersNext||'';q.lettersHasMore=!!res.lettersHasMore}
+       catch(e){io.toast(e.message||'读取失败')}
+     })
+   ])
    if(q.letter){
      const l=q.letter
-     row('信件 · '+l.title,l.authorName+' 写于 '+day(l.createdAt)+' · 开信于 '+day(l.openedAt||Date.now())+'\n\n'+l.text,[l.audio?b('播放信内录音',async()=>{
-       if(!l.audioUrl){io.toast('录音暂不可播放');return}
-       try{const a=io.audio();a.load(l.audioUrl,0);await a.play()}catch(e){io.toast('录音播放失败，请核对网络')}
-     }):null].filter(Boolean))
+     row('信件 · '+l.title,l.authorName+' 写于 '+day(l.createdAt)+' '+clock(l.createdAt)+' · 开信于 '+day(l.openedAt||Date.now())+' '+clock(l.openedAt||Date.now())+'\n\n'+l.text,[
+       l.audio?b('播放信内录音',async()=>{
+         if(!l.audioUrl){io.toast(l.audioUnavailable?'录音暂不可用':'录音暂不可播放，请重试');return}
+         try{const a=io.audio();a.load(l.audioUrl,0);await a.play()}catch(e){io.toast('录音播放失败，请核对网络')}
+       }):null
+     ].filter(Boolean))
    }
    if(h.demo)row('本机演示数据备份（不含媒体原件）','导出所有演示档案与记录，只包含媒体引用，不包含照片、视频、音频原件。备份含虚拟资料，请妥善保管；恢复只适用于本机演示。',[
      b('导出本机数据（不含原件）',io.backup),b('恢复本机备份',async()=>{if(await io.confirm('将用选中的演示备份替换本机记录，继续吗？')){await io.restore();io.player().reset();h.s=await store.send('read',{history:true})}})])
@@ -2653,7 +2769,7 @@ function hub(io){
       const scopeLabel=label||((types.find(t=>t.id===kind)||{label:'记录'}).label+'记录')
       const res=await syncHelp.record(io,store.send,{uid:h.s.me,child:h.s.child,label:scopeLabel},'add',data)
       if(res.state)h.s=res.state
-      if(res.ok){if(done)io.toast(done);return {ok:true,state:res.state}}
+      if(res.ok){if(done)io.toast(done);return {ok:true,state:res.state,saved:res.saved}}
       io.toast(res.message)
       return {ok:false,cancel:!!res.cancel,queued:!!res.queued}
     },
@@ -2670,8 +2786,8 @@ function hub(io){
           if(res.error)io.toast(res.error)
         }),
         ...items.filter(x=>x.status==='conflict'&&x.similar).slice(0,1).flatMap(x=>[
-          button('补充同一次',async()=>{const r=await syncHelp.resolve(x.key,'same',store.send);if(r.state){h.s=r.state}else io.toast(r.message)}),
-          button('这是另一次',async()=>{const r=await syncHelp.resolve(x.key,'separate',store.send);if(r.state){h.s=r.state}else io.toast(r.message)})
+          button('补充同一次',async()=>{const r=await syncHelp.resolve(x.key,'same',store.send,io);if(r.state){h.s=r.state}else io.toast(r.message)}),
+          button('这是另一次',async()=>{const r=await syncHelp.resolve(x.key,'separate',store.send,io);if(r.state){h.s=r.state}else io.toast(r.message)})
         ])
       ])
     }})

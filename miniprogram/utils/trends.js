@@ -1,6 +1,7 @@
 const sleepLib=require('./sleep')
 const {day,clock}=require('./model')
 const {offset}=require('./food')
+const stats=require('./stats')
 function dates(end,n){return Array.from({length:n},(_,i)=>offset(end,-(n-1-i)))}
 // 合并当天记录与最近摘要，按 作者|请求号 去重；摘要只作加速，不当作全部历史。
 function allRecords(s){
@@ -25,15 +26,17 @@ function milkRows(s,end,n){
   const recs=allRecords(s)
   return dates(end,n).map(d=>{
     const rs=recs.filter(r=>r.kind==='milk'&&day(r.time)===d)
-    return {date:d,value:rs.length?Math.round(rs.reduce((a,r)=>a+(parseFloat(r.value)||0),0)):null,count:rs.length}
+    // 同一餐合并后按代表值只计一份；数量不同由家人选择的代表值为准。
+    return {date:d,value:rs.length?Math.round(stats.milkTotal(rs)):null,count:rs.length}
   })
 }
 function mealRows(s,end,n){
   const recs=allRecords(s)
+  const logs=(s.space&&s.space.logs)||s.logs||[]
   return dates(end,n).map(d=>{
-    const rs=recs.filter(r=>r.kind==='meal'&&day(r.time)===d)
-    const groups=new Set(rs.map(r=>r.group||r.id))
-    return {date:d,value:rs.length?groups.size:null,count:rs.length}
+    const rs=recs.filter(r=>day(r.time)===d)
+    const n2=stats.mealCount(rs,logs,d,d)
+    return {date:d,value:n2>0?n2:null,count:rs.filter(r=>r.kind==='meal').length}
   })
 }
 function numberLogs(space,kind){
@@ -55,12 +58,10 @@ function readingRows(s,space,end,n){
   })
 }
 function activityRows(s,space,end,n){
-  const recs=allRecords(s).filter(r=>r.kind==='play')
-  const done=doneItems(space).filter(x=>['game','toy'].includes(x.type))
+  const recs=allRecords(s)
   return dates(end,n).map(d=>{
-    const groups=new Set(recs.filter(r=>day(r.time)===d).map(r=>r.group||r.id))
-    const legacy=done.filter(x=>x.date===d&&!recs.some(r=>day(r.time)===d&&String(r.value).includes(x.title)))
-    const n2=groups.size+legacy.length
+    const dayRecs=recs.filter(r=>day(r.time)===d)
+    const n2=stats.playCount(dayRecs,space&&space.care&&space.care.done,d,d)
     return {date:d,value:n2>0?n2:null}
   })
 }

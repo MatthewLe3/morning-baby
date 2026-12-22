@@ -10,7 +10,7 @@ function storage(){
   try{return typeof wx!=='undefined'&&wx.getStorageSync?wx:null}catch(e){return null}
 }
 function sanitize(v){
-  const out={order:ORDER.slice(),large:null,memories:{off:false,hidden:[]}}
+  const out={order:ORDER.slice(),large:null,memories:{off:false,hidden:[]},pendingSave:false}
   if(v&&typeof v==='object'){
     if(Array.isArray(v.order)){
       const seen=new Set()
@@ -19,6 +19,7 @@ function sanitize(v){
       out.order=order
     }
     if(typeof v.large==='boolean')out.large=v.large
+    if(typeof v.pendingSave==='boolean')out.pendingSave=v.pendingSave
     if(v.memories&&typeof v.memories==='object'){
       out.memories.off=!!v.memories.off
       if(Array.isArray(v.memories.hidden))out.memories.hidden=v.memories.hidden.filter(x=>typeof x==='string'&&x.length<=80).slice(-300)
@@ -45,6 +46,8 @@ function largeFor(me,familyPrefs){
   const p=get(me)
   return typeof p.large==='boolean'?p.large:!!(familyPrefs&&familyPrefs.large)
 }
+function pendingPref(me){return get(me).pendingSave}
+function setPending(me,on){return save(me,{pendingSave:!!on}).pendingSave}
 function memoryPrefs(me){return get(me).memories}
 function hideMemory(me,key){
   const cur=get(me).memories
@@ -59,4 +62,4 @@ function move(order,key,dir){
   list[i]=list[j];list[j]=key
   return list
 }
-module.exports={HOME_MODULES,ORDER,get,save,largeFor,move,sanitize,memoryPrefs,hideMemory,setMemories}
+module.exports={HOME_MODULES,ORDER,get,save,largeFor,move,sanitize,memoryPrefs,hideMemory,setMemories,pendingPref,setPending}

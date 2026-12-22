@@ -223,7 +223,9 @@ test('第10期 撤回与补记后趋势和明细保持一致',async()=>{
   assert.equal(hist.history.find(r=>r.id==='req-p10-milk-02').value,'150 ml')
   // 同一日再补记另一顿：趋势为当日合计，辅食分组计数与明细分组一致
   v=await db.request('openid-A',{op:'add',kind:'meal',value:'南瓜泥',id:'req-p10-meal-01',at:day3-2*DAY},day3)
-  await db.request('openid-A',{op:'add',kind:'meal',value:'南瓜泥 半碗',id:'req-p10-meal-02',at:day3-2*DAY+600000,duplicate:'same'},day3)
+  const ask=await db.request('openid-A',{op:'add',kind:'meal',value:'南瓜泥 半碗',id:'req-p10-meal-02',at:day3-2*DAY+600000},day3)
+  assert.equal(ask.similar.code,'RECORD_SIMILAR')
+  await db.request('openid-A',{op:'add',kind:'meal',value:'南瓜泥 半碗',id:'req-p10-meal-02',at:day3-2*DAY+600000,duplicate:'same',matchId:ask.similar.matchId},day3)
   const h2=await db.request('openid-A',{op:'read',history:true},day3)
   const mm=trends.mealRows(h2,d3,7)
   assert.equal(mm[4].value,1)

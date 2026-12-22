@@ -186,6 +186,19 @@ function change(f,id,cmd,date){
     check(v&&typeof v==='object','无效资料')
     safe(v)
     if(cmd.key==='prefs')check(who.role==='admin','仅管理员可修改家庭设置')
+    if(cmd.key==='food'){
+      // 关键进食设置仍仅管理员可改；照护成员可排餐、记餐、登记新限制与扣库存，但不能解除已有疑似过敏/禁用或改进食准备与质地。
+      const old=c.space.food||{}
+      if(who.role!=='admin'){
+        check((v.ready===true)===(old.ready===true),'仅管理员可修改进食准备确认')
+        check((v.texture||0)===(old.texture||0),'仅管理员可修改可接受质地')
+        check(String(v.avoid||'')===String(old.avoid||''),'仅管理员可修改额外禁用食材')
+        const oldTried=old.tried||{},newTried=v.tried||{}
+        for(const name of Object.keys(oldTried)){
+          if(['疑似过敏','禁用'].includes(oldTried[name])&&newTried[name]!==oldTried[name])check(false,'仅管理员可解除疑似过敏或禁用食材')
+        }
+      }
+    }
     validateSpaceValue(cmd.key,v,c,f)
     c.space[cmd.key]=v
     check(JSON.stringify(f.children).length<235000,'资料较多，请先导出备份并整理')

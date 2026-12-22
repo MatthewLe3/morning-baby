@@ -79,8 +79,11 @@ test('跨家庭隔离、角色越权与参数校验',async()=>{
   await assert.rejects(d.request('b',{op:'toggle',kind:'milk',on:false,version:added.version}),/仅管理员/)
 
   const admin=await d.request('a',{op:'read'})
-  // 同一时段两位成员记录相同奶量：先提醒，由家人判定为另一次后再写入。
-  await assert.rejects(d.request('a',add('req-00000005')),/相似提醒/)
+  // 同一时段两位成员记录相同奶量：返回结构化相似结果（不抛未标记异常），由家人判定为另一次后再写入。
+  const near=await d.request('a',add('req-00000005'))
+  assert.equal(near.similar.code,'RECORD_SIMILAR')
+  assert.ok(near.similar.matchId)
+  assert.equal(near.records.length,1,'提醒时不新增记录')
   const own=await d.request('a',{...add('req-00000005'),duplicate:'separate'})
   await assert.rejects(d.request('b',{op:'undo',id:'req-00000005',author:own.me}),/只能撤回自己/)
 

@@ -28,17 +28,28 @@ module.exports=h=>{
        plan:key?{key,date:key.slice(0,10),slot:Number(key.slice(-1))||0,recipeId:r.id,title:r.title}:undefined})
    })
  }
- // 吃完由家人确认扣减库存：同一扣减号重复提交不会多扣；撤回可恢复。
+ // 吃完由家人确认扣减库存：先记一条统一用餐记录（可合并相似餐次），再按该餐的组号推导扣减号。
+ // 同一餐重复点击或换人确认只扣一次；真正吃了第二顿（另一次/新记录）仍能扣；撤回只恢复一次。
  function deductFor(r,key){
    return h.write&&b('吃完扣库存',async()=>{
-     const plan='按配方从库存扣减：'+r.parts.map((p,i)=>p+' '+r.grams[i]+' g').join('、')+'。过期或不足的食材不会扣成负数。'
-     if(!await io.confirm('确认「'+r.title+'」已经吃完？\n'+plan+'\n撤回可恢复库存。'))return
-     const id='dd-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6)
-     let res
-     try{res=F.deduct(f,s,{id,recipeId:r.id,date:key?key.slice(0,10):s.date},who())}
+     if(!await io.confirm('确认「'+r.title+'」已经吃完？先记录这一餐，再按配方扣减库存。\n同一餐重复点击或换人确认只扣一次；撤回可恢复已扣数量。'))return
+     const now=Date.now()
+     const a=await io.ask('记录这餐并扣库存',[['value','实吃量、喜好与反应','吃完了',''],['date','发生日期',key?key.slice(0,10):s.date,'date'],['clock','发生时间',clock(now),'time']])
+     if(!a)return
+     const at=records.timeOf(a.date,a.clock)
+     check(Number.isFinite(at)&&a.value&&a.value.trim(),'请核对日期、时间和内容')
+     const mealId='rc-'+now.toString(36)+'-'+Math.random().toString(36).slice(2,6)
+     const plan=key?{key,date:key.slice(0,10),slot:Number(key.slice(-1))||0,recipeId:r.id,title:r.title}:{date:a.date,slot:0,recipeId:r.id,title:r.title}
+     const res=await h.addRecord('meal',a.value,{id:mealId,at,label:'辅食记录',plan})
+     if(!res.ok)return
+     const saved=res.saved||{id:mealId,group:mealId,date:a.date}
+     const dk=F.deductKey(saved.group||saved.id)
+     let dd
+     try{dd=F.deduct(f,s,{id:dk,recipeId:r.id,date:saved.date||a.date},who())}
      catch(e){io.toast(e.message||'无法扣减库存');return}
+     if(dd.duplicate){io.toast('这一餐已扣过库存，未重复扣减');return}
      await commit()
-     io.toast(res.duplicate?'已记录过这次扣减':res.deduction.items.length?'已扣减 '+res.deduction.items.length+' 项库存':'已记录（没有可扣减的可用库存）')
+     io.toast(dd.deduction.items.length?'已记录这一餐并扣减 '+dd.deduction.items.length+' 项库存':'已记录这一餐（没有可扣减的可用库存）')
    })
  }
  function undoDeduct(d){
@@ -124,7 +135,8 @@ module.exports=h=>{
      const hist=f.history.filter(x=>x.name===name)
      row(name+' · '+status,hist.length?'最近 '+hist[0].date+' · '+hist.length+' 条'+(prev.accept?' · 接受：'+prev.accept:'')+(prev.reaction&&prev.reaction!=='无明显反应'?' · 反应：'+prev.reaction:'')+(prev.follow?'\n随访：'+prev.follow:'')+'\n'+hist.slice(0,3).map(x=>x.date+' '+x.status+(x.accept?' '+x.accept:'')+(x.reaction?' '+x.reaction:'')).join('\n'):'',[
        edit('更新状态',async()=>{
-        const a=await io.ask(name,[['status','状态',status,F.statuses],['accept','实际接受情况',prev.accept||'未记录',['未记录','很爱吃','愿意吃','勉强吃','拒绝']],['reaction','反应',prev.reaction||'无明显反应',['无明显反应','疑似皮疹','疑似呕吐','疑似腹泻','疑似咳嗽','其他']],['follow','随访备注',prev.follow||'','textarea']])
+        const statusOptions=(['疑似过敏','禁用'].includes(status)&&!h.admin)?[status]:F.statuses
+        const a=await io.ask(name,[['status','状态'+(['疑似过敏','禁用'].includes(status)&&!h.admin?'（解除限制仅管理员可改）':''),status,statusOptions],['accept','实际接受情况',prev.accept||'未记录',['未记录','很爱吃','愿意吃','勉强吃','拒绝']],['reaction','反应',prev.reaction||'无明显反应',['无明显反应','疑似皮疹','疑似呕吐','疑似腹泻','疑似咳嗽','其他']],['follow','随访备注',prev.follow||'','textarea']])
         if(!a)return
         if(['疑似过敏','禁用'].includes(status)&&!['疑似过敏','禁用'].includes(a.status)&&!await io.confirm('解除限制前请确认已获专业指导或随访意见。继续吗？'))return
         let nextStatus=a.status
@@ -208,7 +220,7 @@ module.exports=h=>{
    return
  }
  row('辅食设置',warn+'\n'+(f.ready?'家长已确认':'尚未确认')+' · '+F.textures[f.texture]+' · 每日 '+f.count+' 餐\n'+['自动','自定','混合'][f.mode]+'模式 · 最长 '+f.limit+' 分钟\n优先 '+(f.prefer||'不限')+'　避免 '+(f.avoid||'无额外设置'),[
-   edit('修改设置',async()=>{
+   h.admin&&b('修改设置',async()=>{
      const modes=['自动','完全自定','混合'],confirm=['暂不安排','已确认可开始']
      const d=await io.ask('家长确认',[['ready','已结合医生建议和进食能力确认',confirm[+f.ready],confirm],['texture','可接受质地',F.textures[f.texture],F.textures],['mode','排餐模式',modes[f.mode],modes],['count','每天餐次',String(f.count),['1','2','3','4','5']],['limit','最长制作时间（分钟）',f.limit,'number'],['prefer','偏好，用空格分开',f.prefer],['avoid','额外禁用，用空格分开',f.avoid]])
      if(!d)return
