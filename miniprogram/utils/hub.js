@@ -1,4 +1,5 @@
 const store=require('./store')
+const ui=require('./ui')
 const syncHelp=require('./sync')
 const outbox=require('./outbox')
 const {day,check,types}=require('./model')
@@ -102,7 +103,7 @@ function hub(io){
       ;({eat:kitchen,play,growth,music})[h.section](h)
       h.syncUi()
     }
-    io.display(h.lines,!!(h.prefs&&h.prefs.large))
+    io.display(h.lines,ui.largeFor(s.me,h.prefs))
   }
   async function open(section,reset=true){
     if(reset||section!==h.section){h.q={};h.section=section}

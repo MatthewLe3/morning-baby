@@ -1,5 +1,5 @@
 const {ages}=require('./age')
-const {check}=require('./model')
+const {check,clock}=require('./model')
 const grains=['大米','小米','燕麦片','土豆']
 const veg=['南瓜','西兰花','胡萝卜','番茄','冬瓜','山药','西葫芦','菜花','小白菜','红薯']
 const meat=['鸡肉','牛肉','猪瘦肉','鸭肉','三文鱼','豆腐']
@@ -107,4 +107,21 @@ function shopping(f,s,start){
     return [name,Math.max(0,n-use)]
   }).filter(x=>x[1]>0)
 }
-module.exports={foods,slots,statuses,textures,months,offset,monday,list,blank,split,reason,catalog,generate,shopping,allergies}
+const SLOT_TIMES=['07:30','12:00','18:30','10:00','15:30']
+const SLOTS_BY_TIME=[0,3,1,4,2]
+// 下一餐：按当前时刻找今天尚未到点的已安排餐次，否则找明天的第一餐；未就绪或没有有效安排时返回 null。
+function nextMeal(s,f,now=Date.now()){
+  if(!f||!f.ready||!s.date)return null
+  const lib=catalog(f),nowClock=clock(now)
+  for(const d of [s.date,offset(s.date,1)]){
+    for(const j of SLOTS_BY_TIME){
+      if(j>=f.count)continue
+      const k=d+'_'+j,r=lib.find(x=>x.id===f.plan[k])
+      if(!r||reason(r,f,s))continue
+      if(d===s.date&&SLOT_TIMES[j]<nowClock)continue
+      return {key:k,date:d,slot:j,time:SLOT_TIMES[j],label:slots[j],title:r.title,today:d===s.date}
+    }
+  }
+  return null
+}
+module.exports={foods,slots,statuses,textures,months,offset,monday,list,blank,split,reason,catalog,generate,shopping,allergies,nextMeal,SLOT_TIMES}

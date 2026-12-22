@@ -37,6 +37,8 @@ function mediaRefs(space){
   if(notes&&typeof notes==='object'){
     for(const note of Object.values(notes))if(note&&note.photo)out.push(note.photo)
   }
+  // 第一次与写给未来的早安等资料中的媒体同样纳入家庭媒体引用与撤权检查。
+  if(Array.isArray(space&&space.firsts))for(const f of space.firsts)if(f&&f.media)out.push(f.media)
   return out
 }
 function validateAsset(asset,family){
@@ -261,7 +263,7 @@ async function run(io,uid,cmd,now=Date.now()){
     }
     migration={dryRun:!cmd.apply,dates:dates.length,missing:missing.length,applied:cmd.apply?missing.length:0}
   }else if(['newChild','selectChild','saveSpace'].includes(action)){
-    const before=action==='saveSpace'&&['media','music','care'].includes(cmd.key)?mediaRefs({[cmd.key]:current.space[cmd.key]}):null
+    const before=action==='saveSpace'&&['media','music','care','firsts'].includes(cmd.key)?mediaRefs({[cmd.key]:current.space[cmd.key]}):null
     space.change(f,u.id,cmd,today)
     care.ensure(f)
     let removed=[]

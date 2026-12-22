@@ -4,17 +4,31 @@ const store=require('../../utils/store')
 const outbox=require('../../utils/outbox')
 const sync=require('../../utils/sync')
 const records=require('../../utils/records')
+const sleepLib=require('../../utils/sleep')
+const ui=require('../../utils/ui')
+const {ioFor}=require('../../utils/wechat')
 const {types,day,clock}=require('../../utils/model')
 function toast(title){wx.showToast({title,icon:'none',duration:2600})}
+const clone=v=>JSON.parse(JSON.stringify(v))
 Page({
   ...base,
   data:{...base.data,editor:null,value:'',whenDate:'',whenTime:'',editingId:'',editingAuthor:'',editingDay:'',draftId:'',
-    sheet:'',handoffTo:'',handoffNote:'',membersPick:[],syncItems:[],lastSync:''},
+    sheet:'',handoffTo:'',handoffNote:'',membersPick:[],syncItems:[],lastSync:'',
+    sleepTickText:'',sleepFix:null,first:null,mediaBusy:false},
+  onLoad(){this.io=ioFor(this)},
   async onShow(){
     this.syncTab()
     this.refreshSync()
     await this.reload()
     this.refreshSync()
+    this.startTick()
+  },
+  onHide(){this.stopTick()},
+  onUnload(){this.stopTick()},
+  who(){const s=this.data.s;return {id:s.me,name:s.name,role:s.role}},
+  rawSpace(key,def){
+    const st=store.getState()
+    return st&&st.space&&st.space[key]!==undefined?clone(st.space[key]):clone(def)
   },
   refreshSync(){
     const items=outbox.list()
@@ -27,6 +41,7 @@ Page({
         success:r=>resolve(['same','separate',''][r.tapIndex]||''),fail:()=>resolve('')})
     })
   },
+  // —— 快速记录（含补记、修改、相似提醒与待同步）——
   start(e){
     if(this.data.s.role==='viewer')return
     const editor=types.find(t=>t.id===e.currentTarget.dataset.kind)
@@ -106,6 +121,103 @@ Page({
       if(!res.ok)toast(res.message||'处理失败')
     }finally{this.setData({busy:false});this.refreshSync()}
   },
+  // —— 一键入睡 / 醒来 / 夜醒 / 修正时间（不同照护人可接力）——
+  startTick(){this.stopTick();if(!this.data.sleepActive)return;this.syncTick();this.timer=setInterval(()=>this.syncTick(),1000)},
+  stopTick(){if(this.timer){clearInterval(this.timer);this.timer=null}},
+  syncTick(){
+    const a=this.data.sleepActive
+    if(!a)return
+    const mins=Math.floor(Math.max(0,Date.now()-a.start)/60000)
+    if(this.data.sleepTickText!==sleepLib.fmt(mins))this.setData({sleepTickText:sleepLib.fmt(mins)})
+  },
+  async toggleSleep(){
+    if(this.data.busy||this.data.s.role==='viewer')return
+    const v=sleepLib.ensure(this.rawSpace('sleep',sleepLib.fresh()))
+    const who=this.who()
+    try{
+      if(!v.active){sleepLib.start(v,who,Date.now());await this.saveSleep(v,'已开始记录睡眠')}
+      else{sleepLib.wake(v,who,Date.now());await this.saveSleep(v,'已记录醒来')}
+    }catch(e){toast(e.message||'未保存，请重试')}
+  },
+  async saveSleep(value,msg){
+    const ok=await this.action('saveSpace',{key:'sleep',value})
+    if(ok){toast(msg);this.startTick()}
+  },
+  async addWake(){
+    if(this.data.busy||this.data.s.role==='viewer')return
+    const v=sleepLib.ensure(this.rawSpace('sleep',sleepLib.fresh()))
+    try{sleepLib.addWake(v,this.who(),Date.now(),'');await this.saveSleep(v,'已记录夜醒')}
+    catch(e){toast(e.message||'未保存，请重试')}
+  },
+  openSleepFix(e){
+    if(this.data.s.role==='viewer')return
+    const id=e.currentTarget.dataset.id
+    const v=sleepLib.ensure(this.rawSpace('sleep',sleepLib.fresh()))
+    const target=v.active&&v.active.id===id?v.active:v.sessions.find(x=>x.id===id)
+    if(!target)return
+    const active=!target.end
+    const end=active?Date.now():target.end
+    this.setData({sheet:'sleep',sleepFix:{id,active,startDate:day(target.start),startTime:clock(target.start),endDate:day(end),endTime:clock(end),edits:(target.edits||[]).length}})
+  },
+  fixDate(e){const k=e.currentTarget.dataset.k;this.setData({['sleepFix.'+k]:e.detail.value})},
+  async saveSleepFix(){
+    const {sleepFix,busy}=this.data
+    if(busy||!sleepFix)return
+    const start=records.timeOf(sleepFix.startDate,sleepFix.startTime)
+    const end=sleepFix.active?undefined:records.timeOf(sleepFix.endDate,sleepFix.endTime)
+    if(!Number.isFinite(start)||(!sleepFix.active&&!Number.isFinite(end))){toast('请选择起止日期和时间');return}
+    const v=sleepLib.ensure(this.rawSpace('sleep',sleepLib.fresh()))
+    try{
+      sleepLib.correct(v,this.who(),{id:sleepFix.id,start,end},Date.now())
+      const ok=await this.action('saveSpace',{key:'sleep',value:v})
+      if(ok){toast('已修正睡眠时间');this.setData({sheet:'',sleepFix:null});this.startTick()}
+    }catch(e){toast(e.message||'无法修正，请检查时间')}
+  },
+  // —— 第一次（成长树、纪念册与周报共用同一份数据）——
+  openFirst(){
+    if(this.data.s.role==='viewer')return
+    this.setData({sheet:'first',first:{title:'',date:this.data.s.date,note:'',media:null}})
+  },
+  firstField(e){const k=e.currentTarget.dataset.k;this.setData({['first.'+k]:e.detail.value})},
+  async firstMedia(e){
+    if(this.data.busy||this.data.mediaBusy||!this.data.first)return
+    const type=e.currentTarget.dataset.type
+    const file=await this.io.pick(type)
+    if(!file)return
+    if(file.size>20971520){toast('单个文件上限 20 MB');return}
+    this.setData({mediaBusy:true})
+    try{
+      const asset=await this.io.persist(file)
+      this.setData({'first.media':asset})
+    }catch(err){toast(err.message||'媒体上传失败，请重试')}
+    finally{this.setData({mediaBusy:false})}
+  },
+  clearFirstMedia(){this.setData({'first.media':null})},
+  async saveFirst(){
+    const {first,busy}=this.data
+    if(busy||!first)return
+    if(!first.title.trim()||!first.date){toast('请填写第一次的内容和日期');return}
+    if(first.date>this.data.s.date){toast('日期不能晚于今天');return}
+    const list=this.rawSpace('firsts',[])
+    const now=Date.now()
+    list.unshift({id:'ft-'+now.toString(36)+'-'+Math.random().toString(36).slice(2,6),title:first.title.trim().slice(0,40),date:first.date,note:String(first.note||'').trim().slice(0,200),media:first.media||undefined,by:this.data.s.name,createdAt:now})
+    const ok=await this.action('saveSpace',{key:'firsts',value:list})
+    if(ok){toast('已记下第一次');this.setData({sheet:'',first:null})}
+  },
+  // —— 每位成员自己的首页模块顺序与长辈模式 ——
+  openSort(){this.setData({sheet:'sort'})},
+  moveModule(e){
+    const {key,dir}=e.currentTarget.dataset
+    const order=ui.move(this.data.order,key,Number(dir))
+    ui.save(this.data.s.me,{order})
+    this.setData({order})
+  },
+  toggleLarge(){
+    const large=!this.data.large
+    ui.save(this.data.s.me,{large})
+    this.setData({large})
+    this.syncTab()
+  },
   // —— 今天谁陪我：照护人、交接与交接单 ——
   async claimCare(){if(!this.data.busy)await this.action('handoff',{action:'claim'})},
   async acceptHandoff(){if(!this.data.busy)await this.action('handoff',{action:'accept'})},
@@ -125,7 +237,7 @@ Page({
     this.setData({handoffTo:this.data.handoffTo===id?'':id})
   },
   note(e){this.setData({handoffNote:e.detail.value})},
-  closeSheet(){if(!this.data.busy)this.setData({sheet:'',handoffTo:'',handoffNote:''})},
+  closeSheet(){if(!this.data.busy&&!this.data.mediaBusy)this.setData({sheet:'',handoffTo:'',handoffNote:'',sleepFix:null,first:null})},
   async startHandoff(){
     if(this.data.busy||!this.data.care||!this.data.care.canStart)return
     const id='ho-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6)

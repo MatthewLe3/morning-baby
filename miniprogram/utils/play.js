@@ -100,6 +100,8 @@ function play(h){
    return
  }
  if(tab===4){
+   const firsts=h.read('firsts',[])
+   if(firsts.length)row('今天学会了 · 第一次',firsts.slice(0,6).map(f=>f.title+' · '+f.date+' · '+f.by+(f.media?' · 附媒体':'')).join('\n')+'\n与纪念册、周报共用同一份记录。')
    row('小宝的第一次','按家庭观察记录，年龄仅供参考，不打分、不诊断。已记录 '+Object.keys(c.skills).length+' 项。')
    const i=tabs('area',areas)
    for(const x of skills.filter(x=>x.area===areas[i])){

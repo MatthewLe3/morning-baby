@@ -210,4 +210,4 @@ function makePage(section){
    cancel(){if(this.complete)this.complete(null);this.complete=null;this.setData({fields:[]})}
  }
 }
-module.exports={makePage,closePlayer}
+module.exports={makePage,closePlayer,ioFor}

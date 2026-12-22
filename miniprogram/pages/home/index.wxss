@@ -41,3 +41,27 @@
 .slip-block{padding:14rpx 0;border-bottom:1rpx solid #f4e9dd}
 .slip-block:last-child{border-bottom:0}
 .slip-block .muted{margin-top:4rpx;line-height:1.6}
+.row-actions{display:flex;align-items:center;gap:8rpx;flex:none}
+.sleep-row{display:flex;align-items:center;gap:16rpx;margin-top:20rpx;padding-top:18rpx;border-top:1rpx solid #f3e6d8}
+.sleep-row.sleeping{background:#fff3e0;border-top:0;border-radius:24rpx;padding:18rpx 20rpx;margin-left:-8rpx;margin-right:-8rpx}
+.sleep-ops{display:flex;flex-direction:column;align-items:flex-end;gap:4rpx;flex:none}
+.mini{background:#faead7;color:#7b401f;border-radius:24rpx;font-size:27rpx;line-height:1.5;padding:10rpx 24rpx;margin:0}
+.mini.solid{background:#ad4822;color:white;font-weight:650}
+.sleep-ops .link{padding:8rpx 0 8rpx 16rpx;font-size:26rpx}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14rpx;margin-top:22rpx}
+.stat{background:#fffefd;border:2rpx solid #f5eadb;border-radius:28rpx;padding:22rpx 10rpx;text-align:center}
+.stat-num{font-size:34rpx;font-weight:700;color:#49332a;line-height:1.35}
+.first-add{margin-top:18rpx;background:#ffe8c8;color:#8c3d18;border-radius:28rpx;padding:24rpx;text-align:center;font-weight:650;font-size:30rpx}
+.upcoming{align-items:flex-start}
+.upcoming .stamp{min-width:150rpx}
+/* 长辈大字：仅本机本成员生效，覆盖首页卡片、统计、记录与弹窗 */
+.big .title{font-size:50rpx}
+.big .number{font-size:48rpx}
+.big .panel,.big .stat,.big .note{font-size:35rpx}
+.big .em,.big .stat-num{font-size:38rpx}
+.big .muted,.big .link,.big .copy,.big .chip,.big .tag{font-size:31rpx}
+.big .mini{font-size:32rpx;padding:14rpx 28rpx}
+.big .first-add{font-size:36rpx}
+.big .sheet .title{font-size:48rpx}
+.big .sheet .box,.big .sheet textarea{font-size:36rpx}
+.big .sheet .link{font-size:32rpx}

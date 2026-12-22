@@ -16,3 +16,6 @@ page{background:#fff9ef;color:#48342a;font-size:30rpx;line-height:1.55}
 .wrap .box,.sheet .box{background:#fff8ed;border-radius:18rpx;padding:22rpx;margin:20rpx 0;width:100%;box-sizing:border-box;height:92rpx}
 .wrap .primary,.sheet .primary{background:#b64a21;color:white;border-radius:50rpx;font-size:32rpx;width:100%;margin:24rpx auto}
 .sheet .primary[disabled],.wrap .primary[disabled]{background:#f4dfce;color:#936955}
+
+/* 成员自己的长辈大字：覆盖我家、表单与弹窗文字 */
+.big .title{font-size:50rpx}.big .section{font-size:42rpx}.big .panel,.big .intro{font-size:35rpx}.big .em{font-size:37rpx}.big .muted,.big .link,.big .chip{font-size:31rpx}.big .box{font-size:35rpx;height:108rpx}.big .primary{font-size:37rpx;padding:8rpx 0}

@@ -95,7 +95,21 @@ function validateFood(v){
   check(typeof v.limit==='number'&&v.limit>0&&v.limit<=300&&typeof v.prefer==='string'&&typeof v.avoid==='string','无效资料')
 }
 // 单项资料上限：家庭文档本身限制 235000 字符，这里提前给出可读提示，避免写到一半失败。
-const CAPS={food:150000,care:90000,music:120000,tasks:60000,logs:60000,prefs:8000,media:60000,events:60000,recycle:60000}
+const CAPS={food:150000,care:90000,music:120000,tasks:60000,logs:60000,prefs:8000,media:60000,events:60000,recycle:60000,sleep:120000,firsts:60000}
+function validateSleep(v){
+  check(isObj(v),'无效资料')
+  const ok=s=>isObj(s)&&typeof s.id==='string'&&s.id.length<=80&&Number.isFinite(s.start)&&(s.end===undefined||(Number.isFinite(s.end)&&s.end>=s.start))
+  if(v.active!==null&&v.active!==undefined)check(ok(v.active)&&v.active.end===undefined&&(v.active.wakes===undefined||Array.isArray(v.active.wakes)),'无效资料')
+  check(Array.isArray(v.sessions)&&v.sessions.length<=500&&v.sessions.every(ok),'无效资料')
+}
+function validateFirsts(v){
+  check(Array.isArray(v)&&v.length<=100,'无效资料')
+  for(const x of v){
+    check(isObj(x)&&typeof x.id==='string'&&x.id.length<=60&&typeof x.title==='string'&&x.title.trim()&&x.title.length<=40&&typeof x.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date),'无效资料')
+    if(x.note!==undefined)check(typeof x.note==='string'&&x.note.length<=200,'无效资料')
+    if(x.media!==undefined)check(isObj(x.media)&&['image','video'].includes(x.media.type)&&isAsset(x.media,x.media.type),'无效资料')
+  }
+}
 function validateSpaceValue(key,v,c,f){
   check(JSON.stringify(v).length<=(CAPS[key]||60000),'该项资料较多，请先导出备份并整理')
   if(key==='media'){
@@ -109,6 +123,8 @@ function validateSpaceValue(key,v,c,f){
   else if(key==='logs')validateLogs(v)
   else if(key==='prefs')validatePrefs(v)
   else if(key==='food')validateFood(v)
+  else if(key==='sleep')validateSleep(v)
+  else if(key==='firsts')validateFirsts(v)
 }
 function change(f,id,cmd,date){
   const who=f.members.find(m=>m.id===id)
@@ -127,7 +143,7 @@ function change(f,id,cmd,date){
     f.selected[id]=next
   }else{
     check(who.role!=='viewer','仅供查看')
-    const keys=['food','care','music','events','tasks','media','logs','prefs','recycle']
+    const keys=['food','care','music','events','tasks','media','logs','prefs','recycle','sleep','firsts']
     check(keys.includes(cmd.key),'未知资料')
     const v=cmd.value
     check(v&&typeof v==='object','无效资料')

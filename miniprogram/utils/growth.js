@@ -1,12 +1,15 @@
-const {check,day,types}=require('./model')
+const {check,day,types,clock}=require('./model')
 const {offset}=require('./food')
 const store=require('./store')
 const config=require('./config')
+const sleepLib=require('./sleep')
+const records=require('./records')
+const sleep=require('./sleep')
 const categories=['身高 cm','体重 kg','头围 cm','饮水 ml','户外 分钟','睡眠 分钟','体温 ℃','换尿布','洗澡','出牙','纪念日','观察']
 const labelOf=kind=>(types.find(x=>x.id===kind)||{label:kind}).label
 function summary(s,from,to){
  const month=d=>d>=from&&d<=to
- const {logs=[],care={},tasks=[],media=[]}=s.space
+ const {logs=[],care={},tasks=[],media=[],firsts=[]}=s.space
  const actual=[...s.records,...(s.history||[])].filter(x=>month(day(x.time)))
  const count=kind=>actual.filter(x=>x.kind===kind).length
  const amount=actual.filter(x=>x.kind==='milk').reduce((a,x)=>a+(parseFloat(x.value)||0),0)
@@ -29,11 +32,17 @@ function summary(s,from,to){
    return [...histogram].sort((a,b)=>b[1]-a[1])[0]?.[0]
  }
  const first=Object.entries(care.skills||{}).filter(([,v])=>month(v.date)).map(([k])=>k)
+ const tracked=sleepLib.minutesBetween(s.space.sleep||sleepLib.fresh(),from,to)
+ const sleepLine=tracked.total>0
+   ?'睡眠 '+sleepLib.fmt(tracked.total)+(tracked.night?'（夜间 '+sleepLib.fmt(tracked.night)+'）':'')+(tracked.recordedDays<3?' · 记录不足 3 天，不做预测':'')
+   :'睡眠 '+(sum('睡眠 分钟')?sum('睡眠 分钟')+' 分钟':count('sleep')?count('sleep')+' 笔，未统计时长（仅文字备注不折算）':'未记录')
+ const rangeFirsts=firsts.filter(x=>x&&month(x.date))
  return ['喝奶 '+(amount?amount+' ml':'未记录')+' · 辅食 '+(mealCount?mealCount+' 次':'未记录'),
-  '睡眠 '+(sum('睡眠 分钟')?sum('睡眠 分钟')+' 分钟':count('sleep')?count('sleep')+' 笔，未统计时长':'未记录')+' · 户外 '+(sum('户外 分钟')?sum('户外 分钟')+' 分钟':'未记录'),
+  sleepLine+' · 户外 '+(sum('户外 分钟')?sum('户外 分钟')+' 分钟':'未记录'),
   '绘本 '+(tally('book')||'未记录')+' · 亲子活动 '+(playCount||'未记录')+' · 玩具 '+(tally('toy')||'未记录'),
   top('book')?'常读的书 · '+top('book'):'',top('toy')?'常玩 · '+top('toy'):'',
   first.length?'学会了 '+first.join('、'):'',
+  rangeFirsts.length?'第一次 '+rangeFirsts.length+' 次 · '+rangeFirsts.slice(0,3).map(x=>x.title).join('、'):'',
   '照片及视频 '+(media.filter(x=>month(x.day)).length||'未记录')+' · 完成任务 '+(tasks.filter(t=>t.done&&month(t.done)).length||'未记录')].filter(Boolean).join('\n')
 }
 function growth(h){
@@ -52,6 +61,53 @@ function growth(h){
      logs.unshift({kind,text:d.value+(d.note?' · '+d.note:''),by:s.name,day:d.date,time:Date.now()})
      await save('logs',logs)
    })))
+   const firsts=read('firsts',[])
+   row('今天学会了 · 第一次','成长树、纪念册和周报共用同一份记录；改日期或撤销后各处一致，附带媒体受家庭媒体权限保护。',[edit('记第一次',async()=>{
+     const n=await io.ask('记下第一次',[['title','学会了什么',''],['date','发生日期',s.date,'date'],['note','观察或想说的话','','textarea']])
+     if(!n)return
+     check(n.title&&n.date&&n.date<=s.date&&n.date>=s.baby.birthday,'请填写内容并核对日期')
+     firsts.unshift({id:'ft-'+uid(),title:n.title.trim().slice(0,40),date:n.date,note:(n.note||'').trim().slice(0,200),by:s.name,createdAt:Date.now()})
+     await save('firsts',firsts)
+   },true)])
+   for(const f of firsts.slice(0,8)){
+     row(f.title,f.date+' · '+f.by+(f.note?'\n'+f.note:'')+(f.media?'\n已附'+(f.media.type==='video'?'视频':'照片')+'，可在纪念册查看':''),[
+       edit('改日期',async()=>{
+         const d=await io.ask('修改第一次的日期',[['date','发生日期',f.date,'date']])
+         if(!d)return
+         check(d.date&&d.date<=s.date&&d.date>=s.baby.birthday,'请核对日期')
+         f.date=d.date;await save('firsts',firsts)
+       }),
+       edit('修改内容',async()=>{
+         const d=await io.ask('修改第一次',[['title','学会了什么',f.title],['note','观察或想说的话',f.note||'','textarea']])
+         if(!d)return
+         check(d.title&&d.title.trim(),'请填写内容')
+         f.title=d.title.trim().slice(0,40);f.note=(d.note||'').trim().slice(0,200);await save('firsts',firsts)
+       }),
+       edit('撤销',async()=>{
+         if(await io.confirm('撤销这条第一次？附带的媒体会从纪念册移出引用，原件不会被删除。'))await save('firsts',firsts.filter(x=>x!==f))
+       })
+     ])
+   }
+   const sl=sleep.ensure(JSON.parse(JSON.stringify(read('sleep',sleep.fresh()))))
+   if(sl.active)row('睡眠中 · '+sleep.fmt(sleep.elapsed(sl.active,Date.now())),sleep.clock(sl.active.start)+' 入睡 · '+sl.active.byName+'\n可在首页「醒来了」结束，或由另一位照护人接手结束。')
+   for(const se of sl.sessions.slice(0,5)){
+     row('睡眠 '+sleep.fmt(Math.round(Math.max(0,se.end-se.start)/60000)),day(se.start)+' '+clock(se.start)+' → '+day(se.end)+' '+clock(se.end)+' · '+se.byName+(se.endedByName?' → '+se.endedByName:'')+(Array.isArray(se.edits)&&se.edits.length?' · 已修正 '+se.edits.length+' 次':''),[
+       edit('修正时间',async()=>{
+         const a=await io.ask('修正睡眠时间',[['sd','入睡日期',day(se.start),'date'],['st','入睡时间',clock(se.start),'time'],['ed','醒来日期',day(se.end),'date'],['et','醒来时间',clock(se.end),'time']])
+         if(!a||!a.sd||!a.st||!a.ed||!a.et)return
+         const startAt=records.timeOf(a.sd,a.st),endAt=records.timeOf(a.ed,a.et)
+         check(Number.isFinite(startAt)&&Number.isFinite(endAt),'请检查日期和时间')
+         sleep.correct(sl,{id:s.me,name:s.name,role:s.role},{id:se.id,start:startAt,end:endAt},Date.now())
+         await save('sleep',sl)
+       })
+     ])
+   }
+   {
+     const today=s.date
+     const dates=Array.from({length:7},(_,i)=>offset(today,i-6))
+     const tr=sleep.trend(sl,dates,Date.now())
+     row('近 7 天睡眠趋势',tr.rows.map(r=>r.date.slice(5)+' '+ (r.total>0?sleep.fmt(r.total)+(r.night?'（夜 '+r.night+' 分）':''):'未记录')).join('\n')+'\n'+(tr.insufficient?'有记录的天数不足 3 天，暂不计算平均或预测；未记录不代表没有睡。':'有记录 '+tr.recordedDays+' 天，日均 '+sleep.fmt(tr.avg)+'。仅统计已按起止时刻记录或修正的睡眠。'))
+   }
    const word=h.search()
    const fromRecord=r=>{
      const tag=[r.group?'同一次':'',r.suspected?'疑似重复·仅标记':'',r.editCount?'已修改 '+r.editCount+' 次':''].filter(Boolean).join(' · ')
@@ -119,6 +175,9 @@ function growth(h){
      await save('media',media)
    }
    row('成长纪念册','视频已用 '+(used/1048576).toFixed(1)+' / '+cap+' MB · 单个文件上限 20 MB。演示空间还受设备限制。',[edit('添加照片',upload('image'),true),edit('添加视频',upload('video'))])
+   for(const f of read('firsts',[]).filter(x=>x&&x.media).slice(0,6)){
+     row('第一次 · '+f.title,f.date+' · '+f.by+(f.note?'\n'+f.note:''),[b(f.media.type==='video'?'播放视频':'查看照片',()=>io.show(f.media))],'card',f.media)
+   }
    for(const m of h.pages(media.slice().sort((a,b)=>b.day.localeCompare(a.day)),5)){
      row(m.title,m.day+' · '+m.by+'\n'+m.note,[b(m.type==='image'?'查看照片':'播放视频',()=>io.show(m)),admin&&b('移出相册',async()=>{
        if(await io.confirm('从相册移出？已保存的原文件不会被覆盖。'))await save('media',media.filter(x=>x.id!==m.id))
@@ -136,13 +195,13 @@ function growth(h){
      await store.send('selectChild',{target:x.id,history:true});h.s=await store.send('read',{history:true,slip:true});q.tab=0;h.archive=null
    },x.id===s.child)))
    if(admin){
-     row('家庭设置','大字模式适用于吃饭、陪伴、音乐和成长页面。默认实际年龄满两岁后按实际月龄筛选，可按随访建议继续使用矫正月龄。',[
+     row('家庭设置','家庭默认大字适用于吃饭、陪伴、音乐和成长页面；每位成员可在首页「排序与大字」里只为自己开关大字。默认实际年龄满两岁后按实际月龄筛选，可按随访建议继续使用矫正月龄。',[
        b('新增宝宝',async()=>{
          const a=await io.ask('新增宝宝',[['name','昵称',''],['birthday','出生日期',s.date,'date'],['earlyDays','提前天数','0','number']])
          if(!a)return
          io.player().reset()
          h.s=await store.send('newChild',{baby:{...a,earlyDays:+a.earlyDays},history:true});q.tab=0;h.archive=null
-       }),b('长辈大字',()=>save('prefs',{...h.prefs,large:!h.prefs.large}),h.prefs.large),
+       }),b('家庭默认大字',()=>save('prefs',{...h.prefs,large:!h.prefs.large}),h.prefs.large),
        b('满两岁继续矫正',()=>save('prefs',{...h.prefs,keepCorrected:!h.prefs.keepCorrected}),h.prefs.keepCorrected),
        b('视频总额度',async()=>{
          const a=await io.ask('视频空间',[['n','1 至 500 MB',h.prefs.cap||500,'number']])

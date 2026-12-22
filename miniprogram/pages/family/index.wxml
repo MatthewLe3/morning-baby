@@ -1,4 +1,4 @@
-<view class="wrap">
+<view class="wrap {{large?'big':''}}">
  <view wx:if="{{loading}}" class="muted">正在读取家庭…</view>
  <view wx:elif="{{error}}" class="panel">{{error}}<button class="primary" bindtap="reload">重试</button></view>
  <view wx:elif="{{s.status==='pending'}}" class="panel">
