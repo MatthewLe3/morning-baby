@@ -125,7 +125,10 @@ function ioFor(page){
    },
    display(lines,large){
      const version=++page.revision
+     const inLibrary=rows=>rows.some(r=>r.style==='recipe-tools')
+     const changed=inLibrary(page.data.lines||[])!==inLibrary(lines)
      page.setData({lines,large,failed:''})
+     if(changed)wx.pageScrollTo({scrollTop:0,duration:0})
      lines.forEach((r,i)=>{
        if(r.media&&r.media.type==='image')io.url(r.media).then(src=>{
          if(version===page.revision)page.setData({['lines['+i+'].img']:src})

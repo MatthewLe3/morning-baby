@@ -225,8 +225,8 @@
         <textarea wx:else class="record-field" maxlength="140" value="{{value}}" placeholder="{{editor.hint}}" focus fixed="{{true}}" adjust-position="{{false}}" hold-keyboard="{{true}}" show-confirm-bar="{{false}}" confirm-type="done" bindinput="input" bindfocus="panelKeyboard" bindkeyboardheightchange="panelKeyboard" bindblur="panelBlur" bindconfirm="confirmRecord"></textarea>
         <view wx:if="{{recordError}}" class="record-error">{{recordError}}</view>
         <view class="record-when">
-          <picker mode="date" value="{{whenDate}}" end="{{s.date}}" bindchange="whenDate"><view class="record-pick">{{whenDate===s.date?'今天':whenDate}} ﹀</view></picker>
-          <picker mode="time" value="{{whenTime}}" bindchange="whenTime"><view class="record-pick">{{whenTime}} ﹀</view></picker>
+          <picker mode="date" value="{{whenDate}}" end="{{s.date}}" bindchange="whenDate"><view class="record-pick picker-line"><text class="picker-value">{{whenDate===s.date?'今天':whenDate}}</text><view class="picker-arrow"></view></view></picker>
+          <picker mode="time" value="{{whenTime}}" bindchange="whenTime"><view class="record-pick picker-line"><text class="picker-value">{{whenTime}}</text><view class="picker-arrow"></view></view></picker>
           <text class="record-note">{{editingId?'保留修改历史':'可补记近 62 天'}}</text>
         </view>
       </scroll-view>
@@ -296,12 +296,12 @@
       <scroll-view class="panel-body panel-scroll" style="{{panelHeight?'height:'+panelHeight+'px':''}}" scroll-y enhanced bounces="{{false}}" scroll-into-view="{{panelTarget}}">
         <view class="muted">补记一段已经结束的睡眠；与现有睡眠（含进行中）重叠时会被拒绝，避免重复统计。</view>
         <view class="when-row">
-          <picker mode="date" value="{{sleepAdd.startDate}}" end="{{s.date}}" data-k="startDate" bindchange="sleepAddField"><view class="pick-pill">入睡日期 {{sleepAdd.startDate}}</view></picker>
-          <picker mode="time" value="{{sleepAdd.startTime}}" data-k="startTime" bindchange="sleepAddField"><view class="pick-pill">入睡 {{sleepAdd.startTime}}</view></picker>
+          <picker mode="date" value="{{sleepAdd.startDate}}" end="{{s.date}}" data-k="startDate" bindchange="sleepAddField"><view class="pick-pill picker-line"><text class="picker-value">入睡日期 {{sleepAdd.startDate}}</text><view class="picker-arrow"></view></view></picker>
+          <picker mode="time" value="{{sleepAdd.startTime}}" data-k="startTime" bindchange="sleepAddField"><view class="pick-pill picker-line"><text class="picker-value">入睡 {{sleepAdd.startTime}}</text><view class="picker-arrow"></view></view></picker>
         </view>
         <view class="when-row">
-          <picker mode="date" value="{{sleepAdd.endDate}}" end="{{s.date}}" data-k="endDate" bindchange="sleepAddField"><view class="pick-pill">醒来日期 {{sleepAdd.endDate}}</view></picker>
-          <picker mode="time" value="{{sleepAdd.endTime}}" data-k="endTime" bindchange="sleepAddField"><view class="pick-pill">醒来 {{sleepAdd.endTime}}</view></picker>
+          <picker mode="date" value="{{sleepAdd.endDate}}" end="{{s.date}}" data-k="endDate" bindchange="sleepAddField"><view class="pick-pill picker-line"><text class="picker-value">醒来日期 {{sleepAdd.endDate}}</text><view class="picker-arrow"></view></view></picker>
+          <picker mode="time" value="{{sleepAdd.endTime}}" data-k="endTime" bindchange="sleepAddField"><view class="pick-pill picker-line"><text class="picker-value">醒来 {{sleepAdd.endTime}}</text><view class="picker-arrow"></view></view></picker>
         </view>
       </scroll-view>
     </view>
@@ -371,12 +371,12 @@
       <scroll-view class="panel-body panel-scroll" style="{{panelHeight?'height:'+panelHeight+'px':''}}" scroll-y enhanced bounces="{{false}}" scroll-into-view="{{panelTarget}}">
         <view class="muted">{{sleepFix.active?'正在进行的睡眠只能修正入睡时刻；醒来后可再补醒来时间。':'按新的起止时刻重新统计，跨天自动按天拆分。'}}</view>
         <view class="when-row">
-          <picker mode="date" value="{{sleepFix.startDate}}" data-k="startDate" bindchange="fixDate"><view class="pick-pill">入睡日期 {{sleepFix.startDate}}</view></picker>
-          <picker mode="time" value="{{sleepFix.startTime}}" data-k="startTime" bindchange="fixDate"><view class="pick-pill">入睡 {{sleepFix.startTime}}</view></picker>
+          <picker mode="date" value="{{sleepFix.startDate}}" data-k="startDate" bindchange="fixDate"><view class="pick-pill picker-line"><text class="picker-value">入睡日期 {{sleepFix.startDate}}</text><view class="picker-arrow"></view></view></picker>
+          <picker mode="time" value="{{sleepFix.startTime}}" data-k="startTime" bindchange="fixDate"><view class="pick-pill picker-line"><text class="picker-value">入睡 {{sleepFix.startTime}}</text><view class="picker-arrow"></view></view></picker>
         </view>
         <view wx:if="{{!sleepFix.active}}" class="when-row">
-          <picker mode="date" value="{{sleepFix.endDate}}" data-k="endDate" bindchange="fixDate"><view class="pick-pill">醒来日期 {{sleepFix.endDate}}</view></picker>
-          <picker mode="time" value="{{sleepFix.endTime}}" data-k="endTime" bindchange="fixDate"><view class="pick-pill">醒来 {{sleepFix.endTime}}</view></picker>
+          <picker mode="date" value="{{sleepFix.endDate}}" data-k="endDate" bindchange="fixDate"><view class="pick-pill picker-line"><text class="picker-value">醒来日期 {{sleepFix.endDate}}</text><view class="picker-arrow"></view></view></picker>
+          <picker mode="time" value="{{sleepFix.endTime}}" data-k="endTime" bindchange="fixDate"><view class="pick-pill picker-line"><text class="picker-value">醒来 {{sleepFix.endTime}}</text><view class="picker-arrow"></view></view></picker>
         </view>
         <view class="muted" wx:if="{{sleepFix.edits}}">此前已修正 {{sleepFix.edits}} 次，保留修改历史。</view>
       </scroll-view>
@@ -393,7 +393,7 @@
     <view class="scroll-clip">
       <scroll-view class="panel-body panel-scroll" style="{{panelHeight?'height:'+panelHeight+'px':''}}" scroll-y enhanced bounces="{{false}}" scroll-into-view="{{panelTarget}}">
         <view id="first-title"><input adjust-position="{{false}}" hold-keyboard="{{true}}" bindfocus="panelKeyboard" bindkeyboardheightchange="panelKeyboard" bindblur="panelBlur" data-target="first-title" class="box" placeholder="例如：第一次叫妈妈" maxlength="40" value="{{first.title}}" data-k="title" bindinput="firstField"/></view>
-        <view class="when-row"><picker mode="date" value="{{first.date}}" end="{{s.date}}" data-k="date" bindchange="firstField"><view class="pick-pill">发生日期 {{first.date}}</view></picker></view>
+        <view class="when-row"><picker mode="date" value="{{first.date}}" end="{{s.date}}" data-k="date" bindchange="firstField"><view class="pick-pill picker-line"><text class="picker-value">发生日期 {{first.date}}</text><view class="picker-arrow"></view></view></picker></view>
         <view id="first-note"><textarea adjust-position="{{false}}" hold-keyboard="{{true}}" bindfocus="panelKeyboard" bindkeyboardheightchange="panelKeyboard" bindblur="panelBlur" fixed="{{true}}" data-target="first-note" class="box memo" placeholder="当时的观察或想说的话（可选）" maxlength="200" value="{{first.note}}" data-k="note" bindinput="firstField"></textarea></view>
         <view class="when-row">
           <text class="pick-pill" data-type="image" bindtap="firstMedia">{{mediaBusy?'上传中…':'＋ 照片'}}</text>

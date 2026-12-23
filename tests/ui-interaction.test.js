@@ -189,7 +189,7 @@ test('验收1/5：吃饭各页签可用；照护成员看不到管理员设置�
   const H=freshHarness()
   try{
     await H.open('eat')
-    for(const t of ['菜谱','冰箱','更多','食材','采购','偏好','尝试日历','一周食谱']){
+    for(const t of ['菜谱库','冰箱','更多','食材','采购','偏好','尝试日历','一周食谱']){
       await H.click(t)
       assert.ok(!H.log.toasts.some(x=>/is not a function|无法刷新|actions\.filter/.test(x)),t+' 渲染失败：'+H.log.toasts.join('；'))
     }

@@ -52,12 +52,91 @@ function featureHarness(playerState){
 }
 function cleanup(){delete global.wx}
 
+test('008 新家庭全部 240 道内置菜谱均可浏览、搜索和收藏，未确认食材不允许排餐',async()=>{
+  const H=featureHarness(),F=require('../miniprogram/utils/food')
+  try{
+    await H.store.send()
+    await H.store.send('saveSpace',{key:'food',value:F.blank(false)})
+    await H.open('eat')
+    await H.click('选菜')
+    assert.ok(H.hasText('内置 240 道'))
+    const titles=[]
+    for(let page=0;page<24;page++){
+      const rows=H.log.lines.filter(x=>x.style==='recipe')
+      assert.equal(rows.length,10)
+      assert.ok(rows.every(x=>!x.add))
+      titles.push(...rows.map(x=>x.title))
+      if(page<23)await H.click('下一页')
+    }
+    assert.deepEqual(titles.sort(),F.list.map(r=>r.title).sort())
+    await H.click('菜谱库')
+    H.answer({word:'南瓜 鸡肉',staple:'小米'})
+    await H.click('搜索')
+    assert.equal(H.block('recipe').title,'南瓜鸡肉小米粥')
+    await H.click('收藏')
+    await H.click('已收藏')
+    await H.click('查看做法')
+    assert.ok(H.hasText('备料参考')&&H.hasText('出餐前核对'))
+    assert.ok(!H.find('加入餐单')&&!H.find('放入该餐'))
+    await H.click('返回菜谱')
+    await H.click('可安排')
+    assert.ok(!H.block('recipe'))
+    await H.click('重置筛选')
+    await H.click('已收藏')
+    assert.equal(H.block('recipe').title,'南瓜鸡肉小米粥')
+    assert.deepEqual(H.store.getState().space.food.plan,{})
+  }finally{cleanup()}
+})
+
+test('008 从库排到下周、取消覆盖、指定空餐选菜、锁定与只读权限',async()=>{
+  const H=featureHarness(),F=require('../miniprogram/utils/food')
+  try{
+    const s=await H.store.send(),date=F.offset(s.date,9)
+    const f=F.blank(true)
+    f.mode=1
+    f.tried['牛肉']='疑似过敏'
+    await H.store.send('saveSpace',{key:'food',value:f})
+    await H.open('eat')
+    await H.click('菜谱库')
+    H.answer({word:'牛肉',staple:'不限'})
+    await H.click('搜索')
+    assert.ok(H.block('recipe')&&!H.find('加入餐单'))
+    await H.click('重置筛选')
+    const recipe=F.list.find(x=>x.title===H.block('recipe').title)
+    H.answer({date,slot:'午餐'})
+    await H.click('加入餐单')
+    const plan=()=>H.store.getState().space.food.plan
+    assert.equal(plan()[date+'_1'],recipe.id)
+    assert.equal(H.block('weekbar').days.find(x=>x.active).date,date)
+    await H.click('从菜谱库选')
+    H.log.confirm=false
+    await H.h.hit(H.log.lines.filter(x=>x.style==='recipe'&&x.add)[1].add.id)
+    assert.match(H.log.confirmText,/替换/)
+    assert.equal(plan()[date+'_1'],recipe.id)
+    await H.click('取消选菜')
+    await H.click('锁定')
+    await H.click('菜谱库')
+    H.answer({date,slot:'午餐'})
+    await H.click('加入餐单')
+    assert.match(H.log.toasts.at(-1),/锁定/)
+    await H.click('一周食谱')
+    await H.click('选菜')
+    await H.click('查看做法')
+    await H.click('放入该餐')
+    assert.equal(plan()[date+'_0'],recipe.id)
+    await H.store.send('switch',{target:'c'})
+    await H.open('eat')
+    await H.click('菜谱库')
+    assert.ok(H.find('查看做法')&&!H.find('收藏')&&!H.find('加入餐单')&&!H.find('自建菜谱'))
+  }finally{cleanup()}
+})
+
 test('任务005-UI：吃饭四页签与更多分组、周日期条选日只显示当天、下一餐做法/记用餐与冲突警告',async()=>{
   const H=featureHarness()
   try{
     await H.store.send()
     await H.open('eat')
-    assert.deepEqual(H.block('tabs').actions.map(a=>a.label),['一周食谱','菜谱','冰箱','更多'])
+    assert.deepEqual(H.block('tabs').actions.map(a=>a.label),['一周食谱','菜谱库','冰箱','更多'])
     await H.click('更多')
     assert.ok(H.find('食材')&&H.find('采购')&&H.find('偏好')&&H.find('尝试日历'),'更多内含食材/采购/偏好/尝试日历')
     await H.click('一周食谱')
@@ -98,7 +177,7 @@ test('任务005-UI：吃饭四页签与更多分组、周日期条选日只显�
     assert.ok(H.log.lines.some(r=>r.style==='meal'&&r.warn),'暂停餐次有警示标记')
     // 查看做法 → 菜谱详情 → 返回菜谱
     if(H.find('查看做法'))await H.click('查看做法')
-    else{await H.click('菜谱');await H.click('查看做法')}
+    else{await H.click('菜谱库');await H.click('查看做法')}
     assert.ok(H.find('返回菜谱'),'可进入菜谱详情')
     await H.click('返回菜谱')
     assert.ok(H.find('查看做法'),'可从菜谱详情返回菜谱列表')

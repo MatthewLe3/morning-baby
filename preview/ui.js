@@ -37,6 +37,15 @@ function renderLines(lines,large){
  return lines.map((r,i)=>{
    const style=r.style||r.type||'card'
    if(style==='page-head')return `<div class="page-head"><div class="page-title">${esc(r.title)}</div></div>`
+   if(style==='recipe-tools')return `<div class="cook-tools">
+    <div class="cook-line"><span class="cook-count">${esc(r.title)}</span>${r.create?'<button class="cook-new" data-hub="'+r.create.id+'">＋ 自建菜谱</button>':''}</div>
+    <div class="cook-search"><button class="cook-search-button" data-hub="${r.find.id}"><span class="cook-glass"></span><span class="grow">${esc(r.body)}</span></button>${r.clear?'<button class="cook-clear" data-hub="'+r.clear.id+'">清除</button>':''}</div>
+    <div class="cook-filters">${r.filters.map(a=>`<button class="cook-filter ${a.active?'on':''}" data-hub="${a.id}">${esc(a.label)}</button>`).join('')}</div></div>`
+   if(style==='recipe')return `<div class="cook-row">
+    <button class="cook-detail" data-hub="${r.view.id}"><div class="cook-name">${esc(r.title)} <span class="cook-next">›</span></div>
+    <div class="cook-meta">${esc(r.minutes)} 分钟 · ${esc(r.body)}</div>${r.why?'<div class="cook-warn">'+esc(r.why)+'</div>':''}</button>
+    ${r.favorite?`<button class="cook-heart" data-hub="${r.favorite.id}" aria-label="${esc(r.favorite.label)}"><img class="heart-icon" alt="" src="${assetSrc(r.star?'heart-on.svg':'heart.svg')}"></button>`:''}
+    <button class="${r.add?'cook-add':'cook-view'}" data-hub="${r.add?r.add.id:r.view.id}">${esc(r.add?r.add.label:r.view.label)}</button></div>`
    if(style==='tabs'||style==='tabs sub')return `<div class="tabs-row ${style==='tabs sub'?'sub':''}"><div class="tabs-inner">${r.actions.map(a=>`<button type="button" class="tab-item ${a.active?'on':''}" data-hub="${a.id}" data-tabs="1">${esc(a.label)}</button>`).join('')}</div></div>`
    if(style==='weekbar')return `<div class="week-card"><div class="week-head"><div class="week-range">${esc(r.title)}</div><div class="week-nav">${r.actions.map(a=>`<button type="button" class="act small ${a.active?'on':''}" data-hub="${a.id}">${esc(a.label)}</button>`).join('')}</div></div>${r.body?`<div class="week-sub">${esc(r.body)}</div>`:''}<div class="week-scroll"><div class="week-days">${r.days.map(d=>`<button type="button" class="week-day ${d.active?'on':''}" data-hub="${d.act.id}" data-tabs="1"><span class="wd">${esc(d.week)}</span><span class="wn">${esc(d.num)}</span>${d.isToday?'<span class="today-dot"></span>':''}</button>`).join('')}</div></div></div>`
    if(style==='nextmeal')return `<div class="nextmeal-card"><div class="nm-text"><div class="nm-badge">${esc(r.badge)}</div><div class="nm-title">${esc(r.title)}</div>${r.locked?'<div class="nm-sub">已锁定</div>':''}<div class="nm-actions">${r.actions.map((a,j)=>`<button type="button" class="act ${j===0?'on':''}" data-hub="${a.id}">${esc(a.label)}</button>`).join('')}</div></div><img class="nm-art" alt="" src="${assetSrc(r.art)}"></div>`
@@ -130,7 +139,7 @@ function openSimpleSheet(html){
 document.addEventListener('click',async e=>{
  const hubEl=e.target.closest('[data-hub]')
  if(hubEl){
-  const top=hubEl.closest('.tabs-row,.week-days')
+  const top=hubEl.closest('.tabs-row,.week-days,.cook-detail,.cook-view')
   await feature.hit(+hubEl.dataset.hub)
   if(top)window.scrollTo(0,0)
   return
@@ -246,8 +255,10 @@ function browserIO(){
   audio:()=>({load(src,t){audio.src=src;audio.currentTime=t},play:()=>audio.play().catch(()=>{}),pause:()=>audio.pause(),seek:t=>audio.currentTime=t,listen(fn){audio.ontimeupdate=()=>fn.time(audio.currentTime,audio.duration);audio.onended=fn.end;audio.onpause=fn.pause;audio.onplay=fn.play;audio.onerror=fn.error}}),
   player(){if(!player){player=require('./player')(io);player.attach(()=>setTimeout(()=>{if(current==='music')feature.refresh()},0))}return player},
   display(lines,large){
+   const wasLibrary=!!app.querySelector('.cook-tools')
    app.className='wrap feat'+(current==='growth'?'':' root-page')+(large?' big':'')
    app.innerHTML=renderLines(lines,large)
+   if(wasLibrary!==!!app.querySelector('.cook-tools'))window.scrollTo(0,0)
    hydrateMedia(lines)
   },
   exportFile:async()=>({ok:true,local:true,saved:true}),

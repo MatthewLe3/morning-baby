@@ -33,6 +33,37 @@
 .act.warn{color:#8A3A1C}
 .press.act,.press{opacity:.72}
 
+/* 菜谱库 */
+.cook-line,.cook-search,.cook-search-button,.cook-filters,.cook-row{display:flex;align-items:center}
+.cook-line{justify-content:space-between;flex-wrap:wrap;min-height:44px}
+.cook-count{font-size:28rpx;color:#76695D}
+.cook-new,.cook-filter,.cook-heart,.cook-add,.cook-view,.cook-clear{display:flex;align-items:center;justify-content:center;min-height:44px;font-size:28rpx;color:#445E50;font-weight:600}
+.cook-search{border:1px solid #EAE4D9;border-radius:24rpx;background:white;margin:6rpx 0 18rpx;padding:0 24rpx}
+.cook-search-button{flex:1;min-height:44px;font-size:28rpx;gap:22rpx;min-width:0;color:#76695D;text-align:left;overflow-wrap:anywhere}
+.cook-glass{width:28rpx;height:28rpx;border:1.6px solid #76695D;border-radius:50%;position:relative}
+.cook-glass::after{content:"";position:absolute;right:-9rpx;bottom:-4rpx;width:13rpx;border-bottom:1.6px solid #76695D;transform:rotate(45deg)}
+.cook-clear{min-width:44px}
+.cook-filters{gap:10rpx}
+.cook-filter{flex:1;border-radius:999rpx;background:#F3EFE6;font-weight:500}
+.cook-filter.on{background:#445E50;color:white;font-weight:600}
+.cook-row{padding:12rpx 0;border-bottom:1px solid #EAE4D9}
+.cook-detail{flex:1;min-width:0;padding:10rpx 0;text-align:left;overflow-wrap:anywhere}
+.cook-name{font-size:32rpx;line-height:1.4;font-weight:600}
+.cook-next{font-weight:400;color:#907C69}
+.cook-meta,.cook-warn{font-size:25rpx;line-height:1.5;color:#76695D;margin-top:6rpx}
+.cook-warn{color:#9E431D}
+.cook-heart{width:44px;flex:none}
+.heart-icon{width:38rpx;height:38rpx}
+.cook-add,.cook-view{font-size:26rpx;flex:none;padding:0 20rpx;border-radius:999rpx}
+.cook-add{background:#E4EADF}
+.cook-view{color:#76695D;font-weight:400}
+.big .cook-filter,.big .cook-add,.big .cook-view,.big .cook-search-button,.big .cook-new,.big .cook-count{font-size:32rpx}
+.big .cook-name{font-size:37rpx}
+.big .cook-meta,.big .cook-warn{font-size:30rpx}
+.big .cook-row{flex-wrap:wrap}
+.big .cook-detail{flex-basis:70%}
+.big .cook-add,.big .cook-view{margin-left:auto}
+
 /* 一周日期条 */
 .week-card{padding:14rpx 0 0}
 .week-head{display:flex;align-items:center;justify-content:space-between;gap:12rpx;min-height:88rpx;padding:0 4rpx}
@@ -161,7 +192,7 @@
 .field{margin-top:22rpx}
 .field-label{font-size:26rpx;color:#76695D;line-height:1.5;margin-bottom:8rpx}
 .input{display:block;width:100%;height:96rpx;box-sizing:border-box;padding:0 24rpx;background:#FFFFFF;border:1rpx solid #EAE4D9;border-radius:22rpx;font-size:30rpx;color:#372F29;margin:0}
-.input.select{line-height:96rpx}
+.input.select{display:flex;align-items:center;justify-content:space-between}
 .input.area{height:196rpx;padding:18rpx 24rpx;line-height:1.6}
 .dialog-actions{display:flex;align-items:center;justify-content:flex-end;gap:16rpx;margin-top:22rpx;flex-wrap:wrap}
 .dialog-actions .act{min-height:88rpx;padding:0 32rpx}

@@ -45,3 +45,8 @@ view,text,input,textarea,button,picker,scroll-view,image{box-sizing:border-box}
 .big .link,.big .chip{min-height:96rpx}
 
 .link,.chip,.primary{min-height:44px}
+
+/* 独立绘制下拉箭头，不受输入法和系统字形基线影响。 */
+.picker-line{display:flex;align-items:center;gap:16rpx}
+.picker-value{min-width:0;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.picker-arrow{flex:none;width:14rpx;height:14rpx;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-24%) rotate(45deg)}

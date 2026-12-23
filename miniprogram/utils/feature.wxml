@@ -51,6 +51,31 @@
       </view>
       <image class="nm-art" src="{{r.art}}" mode="aspectFit"/>
     </view>
+    <view wx:elif="{{r.style==='recipe-tools'}}" class="cook-tools">
+      <view class="cook-line">
+        <text class="cook-count">{{r.title}}</text>
+        <view wx:if="{{r.create}}" class="cook-new" data-id="{{r.create.id}}" bindtap="hit">＋ 自建菜谱</view>
+      </view>
+      <view class="cook-search">
+        <view class="cook-search-button" data-id="{{r.find.id}}" bindtap="hit"><view class="cook-glass"></view><text class="grow">{{r.body}}</text></view>
+        <view class="cook-clear" wx:if="{{r.clear}}" data-id="{{r.clear.id}}" bindtap="hit">清除</view>
+      </view>
+      <view class="cook-filters">
+        <view wx:for="{{r.filters}}" wx:for-item="a" wx:key="id" class="cook-filter {{a.active?'on':''}}" data-id="{{a.id}}" bindtap="hit">{{a.label}}</view>
+      </view>
+    </view>
+    <view wx:elif="{{r.style==='recipe'}}" class="cook-row">
+      <view class="cook-detail" data-id="{{r.view.id}}" data-tabs="{{true}}" bindtap="hit" hover-class="press" aria-label="{{r.title}}，查看做法">
+        <view class="cook-name">{{r.title}} <text class="cook-next">›</text></view>
+        <view class="cook-meta">{{r.minutes}} 分钟 · {{r.body}}</view>
+        <view class="cook-warn" wx:if="{{r.why}}">{{r.why}}</view>
+      </view>
+      <view class="cook-heart" wx:if="{{r.favorite}}" data-id="{{r.favorite.id}}" aria-label="{{r.favorite.label}}" bindtap="hit" hover-class="press">
+        <image class="heart-icon" src="{{r.star?'/assets/heart-on.svg':'/assets/heart.svg'}}"/>
+      </view>
+      <view class="cook-add" wx:if="{{r.add}}" data-id="{{r.add.id}}" bindtap="hit" hover-class="press">{{r.add.label}}</view>
+      <view class="cook-view" wx:else data-id="{{r.view.id}}" data-tabs="{{true}}" bindtap="hit">查看做法</view>
+    </view>
     <!-- 餐次时间轴行 -->
     <view wx:elif="{{r.style==='meal'}}" class="meal-row {{r.warn?'warn':''}} {{r.status==='下一餐'?'current':''}}">
       <view class="meal-time">{{r.time}}</view>
@@ -210,8 +235,8 @@
       <scroll-view scroll-y enhanced bounces="{{false}}" class="fields panel-scroll" style="{{panelHeight?'height:'+panelHeight+'px':''}}" scroll-into-view="{{panelTarget}}">
         <view class="field" id="entry-{{index}}" wx:for="{{fields}}" wx:key="name">
           <view class="field-label">{{item.label}}</view>
-          <picker wx:if="{{item.type==='select'}}" range="{{item.options}}" value="{{item.index}}" data-index="{{index}}" bindchange="field"><view class="input select">{{item.value}}　⌄</view></picker>
-          <picker wx:elif="{{item.type==='date'||item.type==='time'}}" mode="{{item.type}}" value="{{item.value}}" data-index="{{index}}" bindchange="field"><view class="input select">{{item.value}}　⌄</view></picker>
+          <picker wx:if="{{item.type==='select'}}" range="{{item.options}}" value="{{item.index}}" data-index="{{index}}" bindchange="field"><view class="input select picker-line"><text class="picker-value">{{item.value}}</text><view class="picker-arrow"></view></view></picker>
+          <picker wx:elif="{{item.type==='date'||item.type==='time'}}" mode="{{item.type}}" value="{{item.value}}" data-index="{{index}}" bindchange="field"><view class="input select picker-line"><text class="picker-value">{{item.value}}</text><view class="picker-arrow"></view></view></picker>
           <textarea fixed="{{true}}" adjust-position="{{false}}" hold-keyboard="{{true}}" bindfocus="panelKeyboard" bindkeyboardheightchange="panelKeyboard" bindblur="panelBlur" data-target="entry-{{index}}" class="input area" wx:elif="{{item.type==='textarea'}}" maxlength="500" value="{{item.value}}" data-index="{{index}}" bindinput="field"/>
           <input adjust-position="{{false}}" hold-keyboard="{{true}}" bindfocus="panelKeyboard" bindkeyboardheightchange="panelKeyboard" bindblur="panelBlur" data-target="entry-{{index}}" confirm-type="done" bindconfirm="confirmField" class="input" wx:else type="{{item.type==='decimal'?'digit':item.type}}" value="{{item.value}}" data-index="{{index}}" maxlength="140" bindinput="field"/>
         </view>
