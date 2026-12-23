@@ -56,6 +56,7 @@
 .heart-icon{width:38rpx;height:38rpx}
 .cook-add,.cook-view{font-size:26rpx;flex:none;padding:0 20rpx;border-radius:999rpx}
 .cook-add{background:#E4EADF}
+.cook-add.review{background:#F7E8D3;color:#70472B}
 .cook-view{color:#76695D;font-weight:400}
 .big .cook-filter,.big .cook-add,.big .cook-view,.big .cook-search-button,.big .cook-new,.big .cook-count{font-size:32rpx}
 .big .cook-name{font-size:37rpx}

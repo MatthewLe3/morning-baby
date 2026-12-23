@@ -25,10 +25,10 @@ module.exports=h=>{
  const start=q.week||F.monday(s.date)
  const warn='仅供家长排餐参考。先确认进食准备和食材，遵循随访医嘱。全程坐直看护，避免硬、圆、黏和带刺食物。'
  const who=()=>({id:s.me,name:s.name,role:s.role})
- function show(id){q.recipe=id;q.tab=1}
+ function show(id,review=false){q.recipe=id;q.review=review;q.tab=1}
  function fail(){q.recipe='';q.slot='';q.page=0}
  function library(slot='',search=''){
-   Object.assign(q,{tab:1,recipe:'',slot,search,page:0,scope:0,staple:''})
+   Object.assign(q,{tab:1,recipe:'',review:false,slot,search,page:0,scope:0,staple:''})
  }
  // 顶部四个入口：一周食谱 / 菜谱库 / 冰箱 / 更多
  const topIndex=()=>q.tab===1?1:q.tab===4?2:([2,3,5,6].includes(q.tab)?3:0)
@@ -87,6 +87,29 @@ module.exports=h=>{
      await commit();io.toast('已恢复库存')
    })
  }
+ async function preferences(){
+     const modes=['自动','完全自定','混合'],confirm=['暂不安排','已确认可开始']
+     const d=await io.ask('家长确认',[['ready','已结合医生建议和进食能力确认',confirm[+f.ready],confirm],['texture','可接受质地',F.textures[f.texture],F.textures],['mode','排餐模式',modes[f.mode],modes],['count','每天餐次',String(f.count),['1','2','3','4','5']],['limit','最长制作时间（分钟）',f.limit,'number'],['prefer','偏好，用空格分开',f.prefer],['avoid','额外禁用，用空格分开',f.avoid]])
+     if(!d)return
+     check(+d.limit>0&&+d.limit<=300,'请检查烹饪时间')
+     Object.assign(f,d,{ready:d.ready===confirm[1],mode:modes.indexOf(d.mode),texture:F.textures.indexOf(d.texture),limit:+d.limit,count:+d.count})
+     await commit()
+ }
+ async function updateFood(name){
+   const status=f.tried[name]||'未尝试'
+   const prev=f.history.find(x=>x.name===name)||{}
+   const statusOptions=(['疑似过敏','禁用'].includes(status)&&!h.admin)?[status]:F.statuses
+   const a=await io.ask(name,[['status','状态'+(['疑似过敏','禁用'].includes(status)&&!h.admin?'（解除限制仅管理员可改）':''),status,statusOptions],['accept','实际接受情况',prev.accept||'未记录',['未记录','很爱吃','愿意吃','勉强吃','拒绝']],['reaction','反应',prev.reaction||'无明显反应',['无明显反应','疑似皮疹','疑似呕吐','疑似腹泻','疑似咳嗽','其他']],['follow','随访备注',prev.follow||'','textarea']])
+   if(!a)return
+   if(['疑似过敏','禁用'].includes(status)&&!['疑似过敏','禁用'].includes(a.status)&&!await io.confirm('解除限制前请确认已获专业指导或随访意见。继续吗？'))return
+   let nextStatus=a.status
+   if(a.reaction&&a.reaction!=='无明显反应'&&!['疑似过敏','禁用'].includes(nextStatus)){
+     if(await io.confirm('记录了「'+a.reaction+'」。是否同时把「'+name+'」标为疑似过敏并暂停推荐？'))nextStatus='疑似过敏'
+   }
+   f.tried[name]=nextStatus
+   f.history.unshift({name,status:nextStatus,date:s.date,accept:a.accept,reaction:a.reaction,follow:a.follow||'',note:a.follow||'',by:s.name,time:Date.now()})
+   await commit()
+ }
  const SLOT_ORDER=[0,3,1,4,2].filter(j=>j<f.count)
  async function schedule(r,slot=''){
    let key=slot
@@ -102,6 +125,7 @@ module.exports=h=>{
    const why=F.reason(r,f,s)
    check(!why,why)
    const old=f.plan[key],label=date+' '+F.slots[j]
+   if(slot&&!old&&!await io.confirm('确认将「'+r.title+'」加入 '+label+'？'))return
    if(old&&old!==r.id&&!await io.confirm(label+' 已有「'+(get(old)?.title||'原菜谱')+'」，替换为「'+r.title+'」吗？'))return
    if(old!==r.id){f.plan[key]=r.id;await commit()}
    fail()
@@ -197,12 +221,28 @@ module.exports=h=>{
  if(tab===0){week();return}
 if(tab===1){
    const selected=get(q.recipe)
-   const assign=r=>edit(q.slot?'放入该餐':'加入餐单',()=>schedule(r,q.slot),true)
+   const assign=r=>edit(q.slot?'确认选菜':'加入餐单',()=>schedule(r,q.slot),true)
    const fav=r=>edit(f.favorites.includes(r.id)?'取消收藏':'收藏',async()=>{f.favorites=toggle(f.favorites,r.id);await commit()})
    if(selected){
      const r=selected,why=F.reason(r,f,s),d=F.detail(r,f)
-     row(r.title,r.parts.join(' · ')+' · '+r.minutes+' 分钟'+(why?'\n'+why:''),[b('返回菜谱',()=>{q.recipe=''}),fav(r),!why&&assign(r),!why&&rate(r),!why&&deductFor(r)])
-     if(why)row('暂不可排餐','确认进食准备及所有食材后再安排。',[b('查看偏好',()=>{q.tab=5}),b('核对食材',()=>{q.tab=2;q.page=0;q.search=''})],'note')
+     const target=q.slot?q.slot.slice(0,10)+' · '+F.slots[Number(q.slot.slice(-1))]:''
+     const goBack=b('返回菜谱',()=>{q.recipe='';q.review=false})
+     row(r.title,[target,r.parts.join(' · '),r.minutes+' 分钟'].filter(Boolean).join(' · '),[
+       !why&&assign(r),fav(r),goBack,!why&&!q.slot&&rate(r),!why&&!q.slot&&deductFor(r)])
+     if(!h.write)row('只读成员','可以查看做法，排餐请联系管理员或照护成员。',[],'note')
+     else if(why){
+       const needReady=!f.ready||F.months(s)<6
+       block('notice',{title:'尚未加入餐单',body:why+(needReady&&!admin?'。请让管理员核对辅食设置。':'。')+'核对完成后可在本页确认选菜。',
+         actions:[admin&&needReady&&b('核对辅食设置',preferences,true)]})
+       row('核对这道菜的食材','按实际情况逐项登记，未尝试的食材请保留原状态。',[],'heading')
+       for(const name of new Set(r.parts)){
+         const status=f.tried[name]||'未尝试'
+         const restricted=['疑似过敏','禁用'].includes(status)
+         const problem=F.reason({parts:[name]},f,s)
+         row(name+' · '+status,restricted?'已暂停，请在食材档案单独核对。':!needReady&&problem&&!problem.startsWith('尚未确认')?problem:'',
+           [!restricted&&edit('更新状态',()=>updateFood(name))],'toolbar')
+       }
+     }else if(q.review)row('已完成核对',target?'点上方「确认选菜」加入这餐。':'点上方「加入餐单」选择日期和餐次。',[],'note')
      row('备料参考 · 非进食定量',d.prep+'\n建议质地：'+d.texture)
      row('替换方式（仅同组且已确认的食材）',r.parts.map(p=>p+' → '+(d.swaps[p]&&d.swaps[p].length?d.swaps[p].join(' / '):'暂无已确认的替换')).join('\n'))
      row('做法',r.steps+'\n'+['按家长确认的质地处理成均匀细泥，检查无硬块。','充分压软并切碎，检查无长纤维或硬块。','只保留可以轻松压烂的小颗粒，按咀嚼能力调整。'][f.texture]+'\n'+warn)
@@ -237,7 +277,8 @@ if(tab===1){
    const filters=['全部','可安排','已收藏','自建'].map((name,i)=>b(name,()=>{q.scope=i;q.page=0},scope===i))
    block('recipe-tools',{title:'内置 '+F.list.length+' 道 · 自建 '+f.custom.length+' 道',body:filter||'搜索菜名、食材或主食',find,create,filters,clear:filter?clear:null,
      actions:[find,create,...filters,filter&&clear]})
-   if(!available)row('可先浏览和收藏',!f.ready||F.months(s)<6?'排餐前请核对辅食准备和纠正月龄。':'当前还没有符合食材设置的搭配。',[b('查看偏好',()=>{q.tab=5}),b('核对食材',()=>{q.tab=2;q.page=0;q.search=''})],'note')
+   if(!h.write)row('当前为只读成员','可查看做法，管理员和照护成员可以排餐。',[],'note')
+   else if(!available)row('排餐前需要核对',q.slot?'点「选这道」核对这道菜的食材，原餐次会保留。':'点「加入餐单」逐项核对，再选日期和餐次。',[],'note')
    const size=10,total=Math.ceil(list.length/size)
    const page=q.page=Math.max(0,Math.min(q.page||0,total-1))
    if(!list.length)block('empty',{title:scope===2&&!filter?'还没有收藏菜谱':scope===3&&!filter?'还没有自建菜谱':'暂无符合条件的菜谱',body:'试试浏览全部搭配。',actions:[clear]})
@@ -247,7 +288,8 @@ if(tab===1){
    }
    for(const {r,why,star} of list.slice(page*size,(page+1)*size)){
      const view=b('查看做法',()=>show(r.id)),favorite=fav(r),add=!why&&assign(r)
-     block('recipe',{title:r.title,body:r.parts.join(' · '),minutes:r.minutes,star,why:f.ready&&F.months(s)>=6?why:'',view,favorite,add,actions:[view,favorite,add]})
+     const review=why&&edit(q.slot?'选这道':'加入餐单',()=>show(r.id,true))
+     block('recipe',{title:r.title,body:r.parts.join(' · '),minutes:r.minutes,star,why:f.ready&&F.months(s)>=6?why:'',view,favorite,add,review,actions:[view,favorite,add,review]})
    }
    if(page+1<total)row('','',[b('下一页',()=>{q.page++})],'tabs sub')
    return
@@ -257,22 +299,9 @@ if(tab===1){
    const word=h.search()
    for(const name of h.pages(F.foods.filter(n=>n.includes(word)&&(!q.flag||f.tried[n])))){
      const status=f.tried[name]||'未尝试'
-     const prev=f.history.find(x=>x.name===name)||{}
      const hist=f.history.filter(x=>x.name===name)
      row(name+' · '+status,hist.length?'最近 '+hist[0].date+' · '+hist.length+' 条'+(prev.accept?' · 接受：'+prev.accept:'')+(prev.reaction&&prev.reaction!=='无明显反应'?' · 反应：'+prev.reaction:'')+(prev.follow?'\n随访：'+prev.follow:'')+'\n'+hist.slice(0,3).map(x=>x.date+' '+x.status+(x.accept?' '+x.accept:'')+(x.reaction?' '+x.reaction:'')).join('\n'):'',[
-       edit('更新状态',async()=>{
-        const statusOptions=(['疑似过敏','禁用'].includes(status)&&!h.admin)?[status]:F.statuses
-        const a=await io.ask(name,[['status','状态'+(['疑似过敏','禁用'].includes(status)&&!h.admin?'（解除限制仅管理员可改）':''),status,statusOptions],['accept','实际接受情况',prev.accept||'未记录',['未记录','很爱吃','愿意吃','勉强吃','拒绝']],['reaction','反应',prev.reaction||'无明显反应',['无明显反应','疑似皮疹','疑似呕吐','疑似腹泻','疑似咳嗽','其他']],['follow','随访备注',prev.follow||'','textarea']])
-        if(!a)return
-        if(['疑似过敏','禁用'].includes(status)&&!['疑似过敏','禁用'].includes(a.status)&&!await io.confirm('解除限制前请确认已获专业指导或随访意见。继续吗？'))return
-        let nextStatus=a.status
-        if(a.reaction&&a.reaction!=='无明显反应'&&!['疑似过敏','禁用'].includes(nextStatus)){
-          if(await io.confirm('记录了「'+a.reaction+'」。是否同时把「'+name+'」标为疑似过敏并暂停推荐？'))nextStatus='疑似过敏'
-        }
-        f.tried[name]=nextStatus
-        f.history.unshift({name,status:nextStatus,date:s.date,accept:a.accept,reaction:a.reaction,follow:a.follow||'',note:a.follow||'',by:s.name,time:Date.now()})
-        await commit()
-       }),edit('禁用',async()=>{f.tried[name]='禁用';f.history.unshift({name,status:'禁用',date:s.date,accept:'',reaction:'',follow:'家长手动禁用',note:'家长手动禁用',by:s.name,time:Date.now()});await commit()})])
+       edit('更新状态',()=>updateFood(name)),edit('禁用',async()=>{f.tried[name]='禁用';f.history.unshift({name,status:'禁用',date:s.date,accept:'',reaction:'',follow:'家长手动禁用',note:'家长手动禁用',by:s.name,time:Date.now()});await commit()})])
    }
    return
  }
@@ -337,13 +366,6 @@ if(tab===1){
    return
  }
  row('辅食设置',warn+'\n'+(f.ready?'家长已确认':'尚未确认')+' · '+F.textures[f.texture]+' · 每日 '+f.count+' 餐\n'+['自动','自定','混合'][f.mode]+'模式 · 最长 '+f.limit+' 分钟\n优先 '+(f.prefer||'不限')+'　避免 '+(f.avoid||'无额外设置'),[
-   h.admin&&b('修改设置',async()=>{
-     const modes=['自动','完全自定','混合'],confirm=['暂不安排','已确认可开始']
-     const d=await io.ask('家长确认',[['ready','已结合医生建议和进食能力确认',confirm[+f.ready],confirm],['texture','可接受质地',F.textures[f.texture],F.textures],['mode','排餐模式',modes[f.mode],modes],['count','每天餐次',String(f.count),['1','2','3','4','5']],['limit','最长制作时间（分钟）',f.limit,'number'],['prefer','偏好，用空格分开',f.prefer],['avoid','额外禁用，用空格分开',f.avoid]])
-     if(!d)return
-     check(+d.limit>0&&+d.limit<=300,'请检查烹饪时间')
-     Object.assign(f,d,{ready:d.ready===confirm[1],mode:modes.indexOf(d.mode),texture:F.textures.indexOf(d.texture),limit:+d.limit,count:+d.count})
-     await commit()
-   },true)])
+   h.admin&&b('修改设置',preferences,true)])
  row('推荐规则','自动模式将在首次打开未安排的本周时生成，混合模式可手动生成并锁定。食材登记需逐项核对，遇到禁用冲突时不自动放宽条件。仅作为备餐灵感，不代替个体营养评估。')
 }

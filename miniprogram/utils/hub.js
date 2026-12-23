@@ -114,9 +114,12 @@ function hub(io){
   }
   async function open(section,reset=true,options){
     if(reset||section!==h.section){h.q={};h.section=section}
-    if(options&&typeof options.group==='string'&&section==='growth')h.q.group=options.group
     let s=await store.send('read',{history:true})
-    if(s.status==='ready'&&s.role==='admin'&&section==='eat'){
+    if(s.status!=='ready'||(h.s&&(h.s.me!==s.me||h.s.child!==s.child)))h.q={}
+    if(options&&typeof options.group==='string'&&section==='growth')h.q.group=options.group
+    const entry=options&&options.entry
+    if(entry&&s.status==='ready'&&entry.me===s.me&&entry.child===s.child)h.q=entry.query
+    if(!entry&&reset&&s.status==='ready'&&s.role==='admin'&&section==='eat'){
       const f=s.space.food||food.blank(false)
       const start=food.monday(s.date)
       const empty=!Object.keys(f.plan).some(k=>k>=start&&k.slice(0,10)<=food.offset(start,6))
@@ -130,8 +133,17 @@ function hub(io){
   async function hit(id){
     if(busy||!callbacks[id])return
     busy=true
-    try{await callbacks[id]();if(h.s.status==='ready')view(h.s)}
+    const before={...h.q}
+    try{
+      await callbacks[id]()
+      if(h.s.status==='ready'&&io.route&&await io.route(h.section,before,h.q,h.s)){
+        h.q=before
+        return
+      }
+      if(h.s.status==='ready')view(h.s)
+    }
     catch(e){
+      h.q=before
       io.toast(e.message||'操作未完成，请重试')
       try{view(await store.send())}catch{io.display([{title:'无法刷新，请重新进入',style:'card',actions:[]}])}
     }finally{busy=false}

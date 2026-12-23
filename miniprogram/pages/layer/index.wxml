@@ -1,0 +1,2 @@
+<include src="../../utils/feature.wxml"/>
+<bottom-tabs wx:if="{{layerSection && layerSection!=='growth' && !fields.length && !recording}}" linked="{{layerSection}}" enlarged="{{large}}"/>

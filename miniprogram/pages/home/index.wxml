@@ -1,4 +1,5 @@
 <page-meta page-style="{{editor||sheet?'overflow:hidden;':''}}"/>
+<page-container show="{{editor||sheet}}" overlay="{{false}}" duration="{{0}}" custom-style="height:0;" bindafterleave="layerBack"/>
 <view style="{{topStyle}}" class="wrap home {{large?'big':''}}">
   <view wx:if="{{loading}}" class="state-loading">正在打开今天的记录…</view>
   <view wx:elif="{{error}}" class="state-error"><view class="em">暂时无法打开</view><view class="muted">{{error}}</view><button class="primary" bindtap="reload">重试</button></view>

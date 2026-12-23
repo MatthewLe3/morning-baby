@@ -1,4 +1,5 @@
 const hub=require('./hub')
+const navigation=require('./navigation')
 const tabbar=require('./tabbar')
 const store=require('./store')
 const player=require('./player')
@@ -69,6 +70,7 @@ function ioFor(page){
  const fs=wx.getFileSystemManager()
  const io={
    audio,
+   route:(...args)=>navigation.route(page,...args),
    recall:k=>wx.getStorageSync(k),remember:(k,v)=>wx.setStorageSync(k,v),
    player(){
      if(!shared)shared=player(io)
@@ -224,25 +226,53 @@ function ioFor(page){
 function makePage(section){
  return {
    ...tabbar.panelEvents,
-   data:{...tabbar.panelState,isRoot:section!=='growth',lines:[],fields:[],current:'',playing:'',position:0,length:1,failed:'',recording:false,large:false},
+   data:{...tabbar.panelState,isRoot:section!=='growth'&&section!=='layer',layerSection:'',lines:[],fields:[],current:'',playing:'',position:0,length:1,failed:'',recording:false,large:false},
    onResize(){
      if(this.data.isRoot&&this.setData)this.setData({topStyle:require('./layout').headerStyle()})
      this.resizePanel()
    },
-   onLoad(options){this.onResize();this.revision=0;this.io=ioFor(this);this.hub=hub(this.io);this.initialGroup=options&&typeof options.group==='string'?options.group:''},
+   onLoad(options){
+     this.section=section
+     this.screenKey='root'
+     if(section==='layer'){
+       const stack=getCurrentPages(),parent=stack[stack.length-2]
+       const entry=parent&&parent.outgoingFeature
+       if(!entry){wx.switchTab({url:'/pages/home/index'});return}
+       parent.outgoingFeature=null
+       this.pendingFeature=entry
+       this.section=entry.section
+       this.setData({layerSection:entry.section})
+     }
+     this.onResize();this.revision=0;this.io=ioFor(this);this.hub=hub(this.io)
+     this.initialGroup=options&&typeof options.group==='string'?options.group:''
+   },
    async onShow(){
+     if(!this.hub)return
      this.visible=true
+     const entry=this.pendingFeature
+     this.pendingFeature=null
+     if(entry){
+       this.screenKey=navigation.screen(this.section,entry.query)
+       if(this.data.layerSection)wx.setNavigationBarTitle({title:navigation.title(this.section,entry.query)})
+     }
      try{
-       if(section!=='growth')tabbar.sync(this,'pages/'+section+'/index',!!this.data.large)
-       await this.hub.open(section,!this.started,{group:this.initialGroup});this.started=true;if(section==='music')progress(this)
-       if(section!=='growth')tabbar.sync(this,'pages/'+section+'/index',!!this.data.large)
+       if(this.data.isRoot)tabbar.sync(this,'pages/'+section+'/index',!!this.data.large)
+       await this.hub.open(this.section,!this.started,{group:this.initialGroup,entry})
+       this.started=true
+       if(this.section==='music')progress(this)
+       if(this.data.isRoot)tabbar.sync(this,'pages/'+section+'/index',!!this.data.large)
      }
      catch(e){this.setData({failed:e.message||'请下拉重试'})}
    },
-   onHide(){this.visible=false;if(this.data.recording&&this.finishRecording)this.finishRecording(true);if(section==='music'&&shared)shared.attach(()=>{})},
+   onHide(){this.visible=false;if(this.data.recording&&this.finishRecording)this.finishRecording(true);if(this.section==='music'&&shared)shared.attach(()=>{})},
    onUnload(){this.onHide();if(this.complete)this.cancel()},
    async onPullDownRefresh(){try{await this.onShow()}finally{wx.stopPullDownRefresh()}},
-   hit(e){const a=e.currentTarget.dataset;if(a.tabs)wx.pageScrollTo({scrollTop:0,duration:0});this.hub.hit(a.id)},
+   hit(e){return this.hub.hit(e.currentTarget.dataset.id)},
+   layerBack(){
+     if(this.afterFormClose){this.afterFormClose();return}
+     if(this.data.recording){if(this.finishRecording)this.finishRecording(true)}
+     else if(this.data.fields.length)this.cancel()
+   },
    noop(){},
    seek(e){this.io.player().seek(e.detail.value)},
    finish(e){if(this.finishRecording)this.finishRecording(e.currentTarget.dataset.cancel)},
@@ -262,7 +292,17 @@ function makePage(section){
      if(!this.complete||!this.data.fields.length)return
      const result={}
      this.data.fields.forEach(f=>result[f.name]=String(f.value).trim())
-     this.complete(result);this.complete=null;tabbar.setOverlay(this,{fields:[]})
+     const done=this.complete;this.complete=null
+     // 先释放 page-container 的返回拦截，再执行可能跨页的提交逻辑。
+     const finish=()=>{
+       if(this.afterFormClose!==finish)return
+       this.afterFormClose=null
+       clearTimeout(timer)
+       done(result)
+     }
+     this.afterFormClose=finish
+     const timer=setTimeout(finish,350)
+     tabbar.setOverlay(this,{fields:[]})
    },
    cancel(){
      if(this.data.recording||!this.complete)return

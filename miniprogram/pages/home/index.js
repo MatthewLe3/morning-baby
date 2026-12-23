@@ -26,6 +26,7 @@ Page({
     sheet:'',handoffTo:'',handoffNote:'',membersPick:[],syncItems:[],lastSync:'',playing:null,memory:null,memoriesOn:true,syncError:'',hasConflict:false,pendingSave:false,storageNote:'',legacyCount:0,legacyStored:false,legacyError:'',
     sleepTickText:'',sleepFix:null,first:null,mediaBusy:false,sleepCompact:false,showAllRecords:false,sleepAdd:null,moreTime:''},
   onLoad(){this.io=ioFor(this)},
+  layerBack(){if(this.data.editor)this.close();else if(this.data.sheet)this.closeSheet()},
   onResize(){base.onResize.call(this);this.resizePanel()},
   async onShow(){
     this.isVisible=true

@@ -1,5 +1,9 @@
 const {TABS,indexOfRoute,hasOverlay}=require('../utils/tabbar')
 Component({
+  properties:{
+    linked:{type:String,value:'',observer(value){if(value)this.setData({selected:TABS.findIndex(t=>t.key===value)})}},
+    enlarged:{type:Boolean,value:false,observer(value){this.setData({large:value})}}
+  },
   data:{covered:false,selected:-1,large:false,tabs:TABS},
   lifetimes:{
     attached(){this.sync()}
@@ -20,7 +24,7 @@ Component({
       const index=Number(e&&e.currentTarget&&e.currentTarget.dataset&&e.currentTarget.dataset.index)
       const tab=TABS[index]
       if(!tab||this.data.covered)return
-      if(index===this.data.selected){
+      if(index===this.data.selected&&!this.data.linked){
         // 重复点击首页只回到顶部，不重置输入、播放或计时。
         if(tab.key==='home'&&typeof wx.pageScrollTo==='function')wx.pageScrollTo({scrollTop:0,duration:0})
         return

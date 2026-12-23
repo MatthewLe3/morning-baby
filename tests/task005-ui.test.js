@@ -52,6 +52,30 @@ function featureHarness(playerState){
 }
 function cleanup(){delete global.wx}
 
+test('009 选菜保留原餐次，逐项核对后才可确认，不跳去整个食材库',async()=>{
+  const H=featureHarness(),F=require('../miniprogram/utils/food')
+  try{
+    const s=await H.store.send(),f=F.blank(false)
+    await H.store.send('saveSpace',{key:'food',value:f})
+    await H.open('eat')
+    await H.click('选菜')
+    const r=F.list.find(x=>x.title===H.block('recipe').title)
+    await H.click('选这道')
+    assert.ok(H.hasText(s.date+' · 早餐'))
+    assert.ok(!H.find('确认选菜'))
+    H.answer({ready:'已确认可开始',texture:F.textures[0],mode:'完全自定',count:'3',limit:'40',prefer:'',avoid:''})
+    await H.click('核对辅食设置')
+    for(const part of r.parts){
+      const row=H.log.lines.find(x=>x.title===part+' · 未尝试')
+      H.answer({status:'已尝试',accept:'未记录',reaction:'无明显反应',follow:''})
+      await H.h.hit(row.actions[0].id)
+      assert.deepEqual(H.store.getState().space.food.plan,{})
+    }
+    await H.click('确认选菜')
+    assert.equal(H.store.getState().space.food.plan[s.date+'_0'],r.id)
+  }finally{cleanup()}
+})
+
 test('008 新家庭全部 240 道内置菜谱均可浏览、搜索和收藏，未确认食材不允许排餐',async()=>{
   const H=featureHarness(),F=require('../miniprogram/utils/food')
   try{
@@ -77,7 +101,7 @@ test('008 新家庭全部 240 道内置菜谱均可浏览、搜索和收藏，�
     await H.click('已收藏')
     await H.click('查看做法')
     assert.ok(H.hasText('备料参考')&&H.hasText('出餐前核对'))
-    assert.ok(!H.find('加入餐单')&&!H.find('放入该餐'))
+    assert.ok(!H.find('加入餐单')&&!H.find('确认选菜'))
     await H.click('返回菜谱')
     await H.click('可安排')
     assert.ok(!H.block('recipe'))
@@ -100,7 +124,10 @@ test('008 从库排到下周、取消覆盖、指定空餐选菜、锁定与只�
     await H.click('菜谱库')
     H.answer({word:'牛肉',staple:'不限'})
     await H.click('搜索')
-    assert.ok(H.block('recipe')&&!H.find('加入餐单'))
+    assert.ok(H.block('recipe').review&&!H.block('recipe').add)
+    await H.click('加入餐单')
+    assert.ok(H.hasText('牛肉 · 疑似过敏')&&!H.find('加入餐单'))
+    await H.click('返回菜谱')
     await H.click('重置筛选')
     const recipe=F.list.find(x=>x.title===H.block('recipe').title)
     H.answer({date,slot:'午餐'})
@@ -122,7 +149,10 @@ test('008 从库排到下周、取消覆盖、指定空餐选菜、锁定与只�
     await H.click('一周食谱')
     await H.click('选菜')
     await H.click('查看做法')
-    await H.click('放入该餐')
+    await H.click('确认选菜')
+    assert.ok(!plan()[date+'_0'],'取消确认不能排餐')
+    H.log.confirm=true
+    await H.click('确认选菜')
     assert.equal(plan()[date+'_0'],recipe.id)
     await H.store.send('switch',{target:'c'})
     await H.open('eat')
