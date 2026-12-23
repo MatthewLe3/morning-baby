@@ -48,7 +48,7 @@ function summary(s,from,to){
   '照片及视频 '+(media.filter(x=>month(x.day)).length||'未记录')+' · 完成任务 '+(tasks.filter(t=>t.done&&month(t.done)).length||'未记录')].filter(Boolean).join('\n')
 }
 function growth(h){
- const {s,q,io,row,button:b,tabs,read,save,write,admin,uid,toggle}=h
+ const {s,q,io,row,button:b,tabs,read,save,write,uid,toggle}=h
  const edit=(label,fn,active)=>write&&b(label,fn,active)
  // 导出结果区分：已另存成功 / 已在本机生成但取消或转发失败 / 未生成；并注明原件与未来信件排除项。
  const exportOut=async(label,promise,extra)=>{
@@ -133,7 +133,7 @@ function growth(h){
      return {kind:labelOf(r.kind),text:r.value+(tag?' · '+tag:''),day:day(r.time),time:r.time,by:r.by}
    }
    const history=logs.concat([...s.records,...(s.history||[])].map(fromRecord)).sort((a,b)=>b.day.localeCompare(a.day)||b.time-a.time)
-   for(const r of h.pages(history.filter(r=>(r.kind+r.text+r.day).toLowerCase().includes(word))))row(r.kind+' · '+r.text,r.day+'　'+r.by,[admin&&logs.includes(r)&&b('撤回',async()=>{if(await io.confirm('撤回此条记录？')){logs.splice(logs.indexOf(r),1);await save('logs',logs)}})])
+   for(const r of h.pages(history.filter(r=>(r.kind+r.text+r.day).toLowerCase().includes(word))))row(r.kind+' · '+r.text,r.day+'　'+r.by,[write&&logs.includes(r)&&b('撤回',async()=>{if(await io.confirm('撤回此条记录？')){logs.splice(logs.indexOf(r),1);await save('logs',logs)}})])
    // 长期明细按宝宝与日期分页读取；摘要只保存最近有限天数，不当作完整历史。
    row('归档明细（按日期分页）','按天读取云端原始日记录，不受摘要 32 天限制。归档索引最多保留约 1000 个有记录日期。',[
      b(h.archive?'重新加载':'加载更早记录',async()=>{
@@ -255,7 +255,7 @@ function growth(h){
    const fup=trends.followup(s,space,s.date,q.exportSel,days)
    row('随访摘要 · 选择要包含的项目','只导出勾选的项目；缺失数据写明「未记录」，仅作就诊沟通参考，不做诊断。',trends.ALL_SECTIONS.map(k=>b((q.exportSel.includes(k)?'✓ ':'')+trends.SECTIONS[k].label,()=>{q.exportSel=toggle(q.exportSel,k)})))
    row('随访摘要预览',fup.text,[b('保存摘要图片',()=>io.report(fup.title,fup.text)),b('导出所选（JSON）',()=>exportOut('随访摘要',io.exportFile('morning-followup-'+s.date+'.json',JSON.stringify({app:'morning-baby',kind:'followup',title:fup.title,from:fup.from,to:fup.to,selected:fup.selected,text:fup.text,data:fup.data,note:'仅含所选项目，缺失为 null 或未记录；不含媒体原件，也不含未来信件正文与录音'})),'不含原件与未来信件'))],'card')
-   row('家长就诊备注',(h.prefs&&h.prefs.followNote)||'未填写',[admin&&b('编辑备注',async()=>{
+   row('家长就诊备注',(h.prefs&&h.prefs.followNote)||'未填写',[b('编辑备注',async()=>{
      const d=await io.ask('就诊备注',[['note','想和医生沟通的问题或观察（300 字内）',(h.prefs&&h.prefs.followNote)||'','textarea']])
      if(d)await save('prefs',{...h.prefs,followNote:String(d.note||'').trim().slice(0,300)})
    })])
@@ -319,12 +319,12 @@ function growth(h){
      media.unshift({...asset,id:uid(),title:a.title,day:a.date,note:a.note,type,by:s.name})
      await save('media',media)
    }
-   row('成长纪念册','视频已用 '+(used/1048576).toFixed(1)+' / '+cap+' MB · 单个文件上限 20 MB。演示空间还受设备限制。',[edit('添加照片',upload('image'),true),edit('添加视频',upload('video'))])
+   row('成长纪念册','视频已用 '+(used/1048576).toFixed(1)+' / '+cap+' MB · 单个文件上限 20 MB。演示空间还受设备限制。',[b('添加照片',upload('image'),true),b('添加视频',upload('video'))])
    for(const f of read('firsts',[]).filter(x=>x&&x.media).slice(0,6)){
      row('第一次 · '+f.title,f.date+' · '+f.by+(f.note?'\n'+f.note:''),[b(f.media.type==='video'?'播放视频':'查看照片',()=>io.show(f.media))],'card',f.media)
    }
    for(const m of h.pages(media.slice().sort((a,b)=>b.day.localeCompare(a.day)),5)){
-     row(m.title,m.day+' · '+m.by+'\n'+m.note,[b(m.type==='image'?'查看照片':'播放视频',()=>io.show(m)),admin&&b('移出相册',async()=>{
+     row(m.title,m.day+' · '+m.by+'\n'+m.note,[b(m.type==='image'?'查看照片':'播放视频',()=>io.show(m)),b('移出相册',async()=>{
        if(await io.confirm('从相册移出？已保存的原文件不会被覆盖。'))await save('media',media.filter(x=>x.id!==m.id))
      })],'card',m)
    }
@@ -456,16 +456,16 @@ function growth(h){
      b('我的大字：'+(myLarge?'已开启':'关闭'),()=>{ui.save(s.me,{large:!myLarge})},myLarge)
    ])
    row('首页模块排序','只影响自己的首页，顶部宝宝、当前状态、今日汇总、后续安排与快捷记录保持固定。',order.map(k=>b((k==='activities'?'活动':k==='nextMeal'?'下一餐':k==='messages'?'置顶留言':'时间轴')+' ↑',()=>ui.save(s.me,{order:ui.move(order,k,-1)}))).concat(order.map(k=>b((k==='activities'?'活动':k==='nextMeal'?'下一餐':k==='messages'?'置顶留言':'时间轴')+' ↓',()=>ui.save(s.me,{order:ui.move(order,k,1)})))))
-   if(admin)row('记录开关','高亮表示开启；关闭只隐藏入口，不删除历史。',types.map(t=>b(t.label,async()=>{
+   row('记录开关','高亮表示开启；关闭只隐藏入口，不删除历史。',types.map(t=>b(t.label,async()=>{
      try{const next=await store.send('toggle',{kind:t.id,on:!s.enabled.includes(t.id)});h.s=next}catch(e){io.toast(e.message||'未能保存')}
    },s.enabled.includes(t.id))))
-   if(admin){
+   {
 
    row('切换宝宝','每位宝宝有独立的档案、日程、记录和歌单。',s.children.map(x=>b(x.name,async()=>{
      io.player().reset()
      await store.send('selectChild',{target:x.id,history:true});h.s=await store.send('read',{history:true,slip:true});q.group='records';q.sub=0;h.archive=null
    },x.id===s.child)))
-   if(admin){
+   {
      row('家庭设置','家庭默认大字适用于吃饭、陪伴、音乐和成长页面；每位成员可在首页「排序与大字」里只为自己开关大字。默认实际年龄满两岁后按实际月龄筛选，可按随访建议继续使用纠正月龄。',[
        b('新增宝宝',async()=>{
          const a=await io.ask('新增宝宝',[['name','昵称',''],['birthday','出生日期',s.date,'date'],['earlyDays','提前天数','0','number']])
@@ -576,7 +576,7 @@ function growth(h){
        try{const r=await store.send('migrate',{dryRun:true});if(r.migration){h.s=r;io.toast('只读核对 '+r.migration.dates+' 天：缺失 '+r.migration.missing+'，不一致 '+r.migration.changed+'（未写入）')}}
        catch(e){io.toast(e.message||'校验失败')}
      }),
-     admin&&b('迁移索引',async()=>{
+     write&&b('迁移索引',async()=>{
        if(!await io.confirm('迁移前请确认已导出家庭数据备份。仅补齐归档索引并另存旧索引副本，不改动原始记录。继续吗？'))return
        try{const r=await store.send('migrate',{apply:true});if(r.migration){h.s=r;io.toast(r.migration.applied?'已迁移 '+r.migration.applied+' 天':'索引已是最新')}}
        catch(e){io.toast(e.message||'迁移失败')}

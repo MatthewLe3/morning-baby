@@ -255,7 +255,7 @@ test('第5期 归档分页（按宝宝日期）、只读校验与可恢复索引
   assert.equal(dry.migration.dryRun,true)
   assert.equal(db.docs.has(indexKey),false,'只读校验不写入索引')
   assert.ok([...db.docs.keys()].length>=before-0)
-  await assert.rejects(db.request('openid-C',{op:'migrate',apply:true}),/仅管理员/)
+  await assert.rejects(db.request('openid-C',{op:'migrate',apply:true}),/记录只读/)
   const applied=await db.request('openid-A',{op:'migrate',apply:true})
   assert.equal(applied.migration.applied,9)
   assert.ok(db.docs.has(indexKey))

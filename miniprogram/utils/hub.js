@@ -50,7 +50,7 @@ function hub(io){
     return (h.q.search||'').toLowerCase()
   }
   const save=async(key,value)=>{
-    check(h.write,'当前身份仅可查看')
+    check(h.write||['food','care','media','music','prefs'].includes(key),'当前身份仅可查看')
     const s=await store.send('saveSpace',{child:h.s.child,version:h.s.version,key,value:clone(value),history:h.section==='growth'})
     h.s=s
     return s
@@ -119,7 +119,7 @@ function hub(io){
     if(options&&typeof options.group==='string'&&section==='growth')h.q.group=options.group
     const entry=options&&options.entry
     if(entry&&s.status==='ready'&&entry.me===s.me&&entry.child===s.child)h.q=entry.query
-    if(!entry&&reset&&s.status==='ready'&&s.role==='admin'&&section==='eat'){
+    if(!entry&&reset&&s.status==='ready'&&section==='eat'){
       const f=s.space.food||food.blank(false)
       const start=food.monday(s.date)
       const empty=!Object.keys(f.plan).some(k=>k>=start&&k.slice(0,10)<=food.offset(start,6))

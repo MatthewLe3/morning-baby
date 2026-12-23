@@ -67,12 +67,12 @@ test('请求去重，关入口保留历史，撤回不允许越权，零点换�
   assert.equal((await r('one',{op:'read'},start+1800000)).records.length,0)
   assert.equal((await r('one',undo)).records.length,0)
 })
-test('过期版本不能覆盖新档案，照护者无法更新档案',async()=>{
+test('过期版本不能覆盖新档案，照护者可以更新档案',async()=>{
   const {request:r,manage}=await family()
   const f=await manage('carer')
   const change={op:'baby',version:f.version,baby:{name:'小熊',birthday:'2025-12-01',earlyDays:7,note:''}}
-  await assert.rejects(r('two',change))
-  await r('one',change)
+  await r('two',change)
+
   await assert.rejects(r('one',change),/刷新/)
   assert.equal((await r('two',{op:'read'})).baby.name,'小熊')
 })

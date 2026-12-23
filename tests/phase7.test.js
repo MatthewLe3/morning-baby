@@ -158,7 +158,7 @@ test('第7期 菜谱细节、替换与缺组合说明：同组且已确认才替
   assert.throws(()=>F.generate(slow,s,s.date),e=>/最长制作时间/.test(e.message)&&/不放宽/.test(e.message))
 })
 
-test('第7期 食材、偏好、库存与用餐共用同一食材标识，照护成员可排餐与扣减、只读仍被拒绝',async()=>{
+test('第7期 食材、偏好、库存与用餐共用同一食材标识，照护成员可排餐与扣减、所有成员可改设置',async()=>{
   const docs=new Map();let now=start;let tail=Promise.resolve()
   const request=(uid,cmd,at=now)=>{const io={get:(c,id)=>{const k=c+id;return docs.has(k)?structuredClone(docs.get(k)):undefined},put:(c,id,v)=>docs.set(c+id,structuredClone(v))};const next=tail.then(()=>run(io,uid,cmd,at));tail=next.catch(()=>{});return next}
   await request('openid-A',{op:'create',name:'妈妈'})
@@ -187,10 +187,10 @@ test('第7期 食材、偏好、库存与用餐共用同一食材标识，照护
   const bad=JSON.parse(JSON.stringify(saved.space.food));bad.custom=[{id:'c1',title:'奇怪菜',parts:['南瓜','鸡肉'],grams:[10],minutes:10,steps:'x'}]
   const v2=await request('openid-A',{op:'read'})
   await assert.rejects(request('openid-A',{op:'saveSpace',key:'food',version:v2.version,child:'first',value:bad}),/无效资料|食材/)
-  // 只读成员不能改餐桌；家庭偏好仍仅管理员
+  // 记录只读成员也可改餐桌设置
   const cView=await request('openid-C',{op:'read'})
-  await assert.rejects(request('openid-C',{op:'saveSpace',key:'food',version:cView.version,child:'first',value:f}),/仅供查看/)
+  await request('openid-C',{op:'saveSpace',key:'food',version:cView.version,child:'first',value:{...cView.space.food,avoid:'牛奶'}})
   const aView=await request('openid-A',{op:'read'})
-  await assert.rejects(request('openid-B',{op:'saveSpace',key:'prefs',version:aView.version,child:'first',value:{}}),/仅管理员/)
+  await request('openid-B',{op:'saveSpace',key:'prefs',version:aView.version,child:'first',value:{}})
   assert.ok(F.foods.includes('南瓜')&&F.slots.length===5&&F.list.every(r=>r.parts.every(p=>F.foods.includes(p))),'菜谱配料与食材库使用同一标识')
 })

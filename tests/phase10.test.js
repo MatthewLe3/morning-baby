@@ -129,10 +129,10 @@ test('第10期 我们的 100 件小事：100 条可选愿望、认领/共同完�
   assert.deepEqual(saved.space.wishes[0].doneBy,[bId,'A'])
   const c=await db.request('openid-C',{op:'read'})
   await assert.rejects(db.request('openid-C',{op:'saveSpace',key:'wishes',version:c.version,child:'first',value:[]}),/仅供查看/)
-  // 照护成员不能移出已保存的照片（仅管理员可移出媒体引用）
+  // 照护成员可移出照片
   const b2=await db.request('openid-B',{op:'read'})
-  await assert.rejects(db.request('openid-B',{op:'saveSpace',key:'wishes',version:b2.version,child:'first',value:[{...saved.space.wishes[0],photo:undefined,story:''}]}),/仅管理员可移出媒体/)
-  // 管理员移出后可恢复，但伪造引用被拒绝
+  await db.request('openid-B',{op:'saveSpace',key:'wishes',version:b2.version,child:'first',value:[{...saved.space.wishes[0],photo:undefined,story:''}]})
+  // 仍拒绝伪造引用
   const a=await db.request('openid-A',{op:'read'})
   const fake='cloud://env.morning-media/morning/'+'a'.repeat(24)+'/'+'c'.repeat(24)+'.png'
   await assert.rejects(db.request('openid-A',{op:'saveSpace',key:'wishes',version:a.version,child:'first',value:[{id:'wish-0001',title:'一起看一次日出',photo:{type:'image',size:55,ref:fake}}]}),/媒体无有效上传许可|文件不属于当前家庭/)

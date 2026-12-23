@@ -9,10 +9,17 @@ const call=(fn,opts={})=>new Promise((resolve,reject)=>fn({...opts,success:resol
 let shared=null
 function audio(){
  const a=wx.createInnerAudioContext()
- a.obeyMuteSwitch=true
+ a.obeyMuteSwitch=false
+ // 只在用户点播放时配置媒体输出；不改变设备音量。
+ async function play(){
+   if(typeof wx.setInnerAudioOption==='function'){
+     await new Promise(resolve=>wx.setInnerAudioOption({obeyMuteSwitch:false,speakerOn:true,mixWithOther:true,complete:resolve}))
+   }
+   return a.play()
+ }
  return {
    load(src,start){a.stop();a.src=src;a.startTime=start},
-   play:()=>a.play(),pause:()=>a.pause(),seek:n=>a.seek(n),
+   play,pause:()=>a.pause(),seek:n=>a.seek(n),
    listen(fn){
      a.onTimeUpdate(()=>fn.time(a.currentTime,a.duration));a.onEnded(fn.end)
      a.onPause(fn.pause);a.onPlay(fn.play);a.onError(fn.error)

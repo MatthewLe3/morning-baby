@@ -180,7 +180,7 @@ test('008 从库排到下周、取消覆盖、指定空餐选菜、锁定与只�
     await H.store.send('switch',{target:'c'})
     await H.open('eat')
     await H.click('菜谱库')
-    assert.ok(H.find('查看做法')&&!H.find('收藏')&&!H.find('加入餐单')&&!H.find('自建菜谱'))
+    assert.ok(H.find('查看做法')&&H.find('收藏')&&H.find('加入餐单')&&H.find('自建菜谱'))
   }finally{cleanup()}
 })
 
@@ -327,7 +327,7 @@ test('任务005-UI：听听三页签、播放器控件/模式/定时菜单、队
     assert.ok(empty.find('导入音频')&&empty.find('录音'),'空库提供导入/录音入口')
     await empty.store.send('switch',{target:'c'})
     await empty.open('music')
-    assert.ok(!empty.find('导入音频')&&!empty.find('录音'),'只读成员不显示上传/录音')
+    assert.ok(empty.find('导入音频')&&empty.find('录音'),'成员可见上传/录音')
   }finally{cleanup()}
 })
 
@@ -362,10 +362,10 @@ test('任务005-UI：成长数据管理显示暂无日记录与受限核实提�
     const ui=require('../miniprogram/utils/ui');const st=H.store.getState()
     assert.notDeepEqual(ui.get(st.me).order,ui.ORDER,'模块排序保存到成员本机偏好')
     assert.ok(H.hasText('记录开关'))
-    // 只读成员看不到记录开关与迁移
+  // 所有成员可改记录开关
     await H.store.send('switch',{target:'c'})
     await H.open('growth',{group:'display'})
-    assert.ok(!H.hasText('记录开关'),'只读成员不能改记录开关')
+    assert.ok(H.hasText('记录开关'),'只读成员能改记录开关')
     await H.open('growth',{group:'data'})
     assert.ok(!H.find('迁移索引'),'只读成员无迁移入口')
   }finally{fb.buildFullBackup=origBuild;fb.validateBackup=origValidate;cleanup()}
@@ -494,4 +494,28 @@ test('任务005-UI：家庭页分组跳转与家庭成员页邀请/分享/无权
     // 切回演示管理员
     await store.send('switch',{target:'a'})
   }finally{delete global.wx}
+})
+
+test('011 记录只读家人可修改食材，已有历史时能再次打开档案及陪伴设置',async()=>{
+ const H=featureHarness()
+ try{
+   await H.store.send();await H.store.send('switch',{target:'c'})
+   await H.open('eat');await H.click('更多');await H.click('食材')
+   H.answer({status:'已尝试',accept:'很爱吃',reaction:'无明显反应',follow:'复查备注'})
+   await H.click('更新状态')
+   assert.ok(H.hasText('复查备注'))
+   await H.open('eat');await H.click('更多');await H.click('食材')
+   assert.ok(H.hasText('很爱吃'))
+   await H.open('play');await H.click('更多');assert.ok(H.find('每日设置'))
+ }finally{cleanup()}
+})
+test('011 主动播放先设置音频输出再启动',async()=>{
+ const log=[],ctx={play(){log.push('play')}}
+ global.wx={createInnerAudioContext:()=>ctx,getFileSystemManager:()=>({}),setInnerAudioOption:o=>{log.push(o.obeyMuteSwitch,o.speakerOn);o.complete()}}
+ try{
+   const audio=require('../miniprogram/utils/wechat').ioFor({}).audio()
+   await audio.play()
+   assert.equal(ctx.obeyMuteSwitch,false)
+   assert.deepEqual(log,[false,true,'play'])
+ }finally{cleanup()}
 })

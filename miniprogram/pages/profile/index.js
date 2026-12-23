@@ -14,11 +14,11 @@ const ROLE_META = {
   },
   carer: {
     label: '照护者',
-    hint: '当前为照护者身份，仅可查看档案，无法修改。',
+    hint: '家庭成员可以共同更新档案。',
   },
   viewer: {
     label: '仅查看',
-    hint: '当前为仅查看身份，档案内容不可修改。',
+    hint: '家庭成员可以共同更新档案。',
   },
 };
 
@@ -147,7 +147,7 @@ Page({
     role: 'viewer',
     roleLabel: ROLE_META.viewer.label,
     roleHint: ROLE_META.viewer.hint,
-    isAdmin: false,
+    canEdit: false,
     today: '',
     todayLabel: '',
     form: {
@@ -192,7 +192,7 @@ Page({
           role,
           roleLabel: ROLE_META[role].label,
           roleHint: ROLE_META[role].hint,
-          isAdmin: role === 'admin',
+          canEdit: state.status === 'ready' && !!ROLE_META[state.role],
           today,
           todayLabel: formatToday(today),
           form,
@@ -214,18 +214,18 @@ Page({
   },
 
   onNameInput(event) {
-    if (!this.data.isAdmin) return;
+    if (!this.data.canEdit) return;
     this.applyFormPatch({ name: toText(event.detail.value) });
   },
 
   onBirthdayChange(event) {
-    if (!this.data.isAdmin) return;
+    if (!this.data.canEdit) return;
     this.applyFormPatch({ birthday: toText(event.detail.value) });
     this.setData({ focusField: '' });
   },
 
   onEarlyDaysInput(event) {
-    if (!this.data.isAdmin) return;
+    if (!this.data.canEdit) return;
     const value = toText(event.detail.value)
       .replace(/[^\d]/g, '')
       .slice(0, 3);
@@ -233,7 +233,7 @@ Page({
   },
 
   onEarlyDaysBlur() {
-    if (!this.data.isAdmin) return;
+    if (!this.data.canEdit) return;
     const raw = this.data.form.earlyDays;
     const normalized = parseEarlyDays(raw) === null ? raw : String(Number(raw));
     this.applyFormPatch({ earlyDays: normalized });
@@ -241,7 +241,7 @@ Page({
   },
 
   onStepEarlyDays(event) {
-    if (!this.data.isAdmin || this.data.saving) return;
+    if (!this.data.canEdit || this.data.saving) return;
     const step = Number(event.currentTarget.dataset.step);
     if (step !== -1 && step !== 1) return;
 
@@ -251,13 +251,13 @@ Page({
   },
 
   onNoteInput(event) {
-    if (!this.data.isAdmin) return;
+    if (!this.data.canEdit) return;
     const note = toText(event.detail.value).slice(0, MAX_NOTE_LENGTH);
     this.applyFormPatch({ note });
   },
 
   onFieldFocus(event) {
-    if (!this.data.isAdmin) return;
+    if (!this.data.canEdit) return;
     const field = toText(event.currentTarget.dataset.field);
     if (field && this.data.focusField !== field) {
       this.setData({ focusField: field });
@@ -298,7 +298,7 @@ Page({
   },
 
   async onSave() {
-    if (!this.data.isAdmin || this.data.saving) return;
+    if (!this.data.canEdit || this.data.saving) return;
 
     const result = this.validateForm();
     if (result.error) {

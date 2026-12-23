@@ -42,7 +42,8 @@
       <text class="link" data-id="{{item.id}}" data-pending="{{true}}" bindtap="change">审核</text>
      </view>
     </view>
-    <view class="muted note">同意后对方刷新即可进入同一家庭；拒绝后需重新生成邀请码再邀请。</view>
+    <view class="muted note">每位家人都能编辑宝宝档案、设置辅食和陪伴活动、上传或移出家庭媒体。只读成员也有这些权限，但不能写照护记录或接手照护。</view>
+  <view class="muted note">同意后对方刷新即可进入同一家庭；拒绝后需重新生成邀请码再邀请。</view>
    </block>
   </block>
   <view class="group-title">家庭成员（{{members.length}}）</view>

@@ -37,7 +37,7 @@ function member(f,id) {
 function update(f,records,uid,cmd,now=Date.now()) {
   const who=member(f,uid)
   const admin=who.role==='admin'
-  check(admin||who.role==='carer','当前为只读成员')
+  check(admin||who.role==='carer'||['baby','toggle'].includes(cmd.op),'当前为只读成员')
   if (cmd.op==='add') {
     check(typeof cmd.id==='string'&&/^[a-z0-9-]{8,60}$/.test(cmd.id),'请重试')
     if(records.some(r=>r.id===cmd.id&&r.author===uid))return
@@ -58,7 +58,7 @@ function update(f,records,uid,cmd,now=Date.now()) {
     r.hidden=true
     return
   }
-  check(admin,'仅管理员可操作')
+  check(admin||['baby','toggle'].includes(cmd.op),'仅管理员可操作')
   check(cmd.version===f.version,'家庭信息有更新，请刷新后再试')
   if(cmd.op==='baby'){
     check(cmd.baby&&typeof cmd.baby==='object'&&!Array.isArray(cmd.baby),'请检查填写内容和长度')

@@ -21,14 +21,14 @@
   <view class="form-card">
     <view class="field">
       <view class="field-label">宝宝昵称</view>
-      <block wx:if="{{isAdmin}}">
+      <block wx:if="{{canEdit}}">
         <input class="box {{focusField==='name'?'focus':''}}" type="text" value="{{form.name}}" maxlength="20" placeholder="比如：小汤圆" placeholder-class="ph" confirm-type="done" cursor-spacing="140" data-field="name" bindinput="onNameInput" bindfocus="onFieldFocus" bindblur="onFieldBlur"/>
       </block>
       <view wx:else class="readonly">{{form.name||'还没有填写昵称'}}</view>
     </view>
     <view class="field">
       <view class="field-label">出生日期</view>
-      <block wx:if="{{isAdmin}}">
+      <block wx:if="{{canEdit}}">
         <picker mode="date" value="{{form.birthday||today}}" start="1900-01-01" end="{{today}}" bindchange="onBirthdayChange">
           <view class="box picker-box {{focusField==='birthday'?'focus':''}}"><text>{{form.birthday||'选择宝宝的出生日期'}}</text><text class="link">{{form.birthday?'修改':'选择'}} ›</text></view>
         </picker>
@@ -37,7 +37,7 @@
     </view>
     <view class="field">
       <view class="field-label">提前出生天数</view>
-      <block wx:if="{{isAdmin}}">
+      <block wx:if="{{canEdit}}">
         <view class="stepper {{focusField==='earlyDays'?'focus':''}}">
           <view class="step-btn {{canDecrease?'':'disabled'}}" bindtap="onStepEarlyDays" data-step="-1" aria-role="button" aria-label="提前天数减一">−</view>
           <view class="step-input"><input type="number" value="{{form.earlyDays}}" maxlength="3" placeholder="0" confirm-type="done" cursor-spacing="140" data-field="earlyDays" bindinput="onEarlyDaysInput" bindfocus="onFieldFocus" bindblur="onEarlyDaysBlur"/><text class="step-unit">天</text></view>
@@ -51,17 +51,17 @@
 
   <view class="section-head"><text class="sec-title">照护备忘</text><text class="muted">过敏、喂养或安抚时想提醒的小事</text></view>
   <view class="form-card">
-    <block wx:if="{{isAdmin}}">
+    <block wx:if="{{canEdit}}">
       <textarea class="box memo {{focusField==='note'?'focus':''}}" value="{{form.note}}" maxlength="300" auto-height placeholder="写下过敏食材或想提醒家人的事" placeholder-class="ph" show-confirm-bar="{{false}}" cursor-spacing="180" data-field="note" bindinput="onNoteInput" bindfocus="onFieldFocus" bindblur="onFieldBlur"></textarea>
       <view class="field-foot"><text class="muted">选填，留给照护者的小提醒</text><text class="muted">{{noteLength}} / 300</text></view>
     </block>
     <view wx:else class="readonly multi">{{form.note||'还没有填写过敏及照护备注'}}</view>
   </view>
 
-  <block wx:if="{{!isAdmin}}"><view class="viewer-note muted">{{roleHint}}</view></block>
-  <view class="save-space" wx:if="{{isAdmin}}"></view>
-  <view class="save-dock" wx:if="{{isAdmin}}">
-    <view class="save-copy"><text class="em">保存后，月龄会继续自动更新</text><view class="muted">仅管理员可以修改档案</view></view>
+  <block wx:if="{{!canEdit}}"><view class="viewer-note muted">{{roleHint}}</view></block>
+  <view class="save-space" wx:if="{{canEdit}}"></view>
+  <view class="save-dock" wx:if="{{canEdit}}">
+    <view class="save-copy"><text class="em">保存后，月龄会继续自动更新</text><view class="muted">家庭成员共享宝宝档案</view></view>
     <button class="save-btn" disabled="{{saving}}" loading="{{saving}}" bindtap="onSave">{{saving?'保存中':'保存档案'}}</button>
   </view>
 </view>

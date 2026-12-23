@@ -78,7 +78,7 @@ test('回归1：家庭成员/分组数据管理与纪念册按角色可达',asyn
     assert.ok(H.find('导出原件引用清单'),'照护成员可用原件清单')
     assert.ok(H.find('只读校验'),'照护成员可做只读归档校验')
     assert.ok(H.find('导出完整备份'),'照护成员可导出完整备份')
-    assert.ok(!H.find('迁移索引'),'照护成员不能迁移索引')
+    assert.ok(H.find('迁移索引'),'照护成员能迁移索引')
     await H.open('growth',{group:'album'})
     await H.click('未来信件')
     assert.ok(H.find('写一封信'),'照护成员可写信')
@@ -182,7 +182,7 @@ test('验收1/4：成长「更多」写信按成员ID区分同名家人、确认
   }finally{cleanup()}
 })
 
-test('验收1/5：吃饭各页签可用；照护成员看不到管理员设置；吃完扣库存按用餐事件去重、另一次可再扣、撤回只恢复一次',async t=>{
+test('验收1/5：吃饭各页签可用；照护成员可修改设置；吃完扣库存按用餐事件去重、另一次可再扣、撤回只恢复一次',async t=>{
   // 测试餐次在 12:00 至 12:30，上午执行时也应是已发生的用餐。
   const afternoon=Date.parse(require('../miniprogram/utils/model').day()+'T14:00:00+08:00')
   t.mock.method(Date,'now',()=>afternoon)
@@ -201,7 +201,7 @@ test('验收1/5：吃饭各页签可用；照护成员看不到管理员设置�
     await H.open('eat')
     await H.click('更多')
     await H.click('偏好')
-    assert.ok(!H.find('修改设置'),'照护成员不显示「修改设置」')
+    assert.ok(H.find('修改设置'),'照护成员显示「修改设置」')
     await H.click('一周食谱')
     // 写入库存（模拟管理员已备货），再按照护成员页面路径扣减
     const key='morning.demo.v1'

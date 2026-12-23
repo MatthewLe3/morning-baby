@@ -171,7 +171,7 @@ function change(f,id,cmd,date){
     check(f.children.some(x=>x.id===cmd.target),'未找到宝宝')
     f.selected[id]=cmd.target
   }else if(cmd.op==='newChild'){
-    check(who.role==='admin'&&f.children.length<8,'仅管理员可新增，最多八位宝宝')
+    check(f.children.length<8,'最多八位宝宝')
     check(cmd.baby&&isObj(cmd.baby),'请检查填写内容和长度')
     const {birthday,earlyDays,name}=cmd.baby
     ages(birthday,earlyDays,date)
@@ -179,25 +179,16 @@ function change(f,id,cmd,date){
     f.children.push({id:next,baby:{birthday,earlyDays,name:clean(name,20),note:clean(cmd.baby.note,300,true)},space:{}})
     f.selected[id]=next
   }else{
-    check(who.role!=='viewer','仅供查看')
+    check(who.role!=='viewer'||['food','care','media','music','prefs'].includes(cmd.key),'仅供查看')
     const keys=['food','care','music','events','tasks','media','logs','prefs','recycle','sleep','firsts','calendar','wishes']
     check(keys.includes(cmd.key),'未知资料')
     const v=cmd.value
     check(v&&typeof v==='object','无效资料')
     safe(v)
-    if(cmd.key==='prefs')check(who.role==='admin','仅管理员可修改家庭设置')
-    if(cmd.key==='food'){
-      // 关键进食设置仍仅管理员可改；照护成员可排餐、记餐、登记新限制与扣库存，但不能解除已有疑似过敏/禁用或改进食准备与质地。
-      const old=c.space.food||{}
-      if(who.role!=='admin'){
-        check((v.ready===true)===(old.ready===true),'仅管理员可修改进食准备确认')
-        check((v.texture||0)===(old.texture||0),'仅管理员可修改可接受质地')
-        check(String(v.avoid||'')===String(old.avoid||''),'仅管理员可修改额外禁用食材')
-        const oldTried=old.tried||{},newTried=v.tried||{}
-        for(const name of Object.keys(oldTried)){
-          if(['疑似过敏','禁用'].includes(oldTried[name])&&newTried[name]!==oldTried[name])check(false,'仅管理员可解除疑似过敏或禁用食材')
-        }
-      }
+    if(who.role==='viewer'&&(cmd.key==='food'||cmd.key==='care')){
+      const field=cmd.key==='food'?'deductions':'done'
+      const old=c.space[cmd.key]||{}
+      check(JSON.stringify(v[field]||[])===JSON.stringify(old[field]||[]),'不能修改照护记录')
     }
     validateSpaceValue(cmd.key,v,c,f)
     c.space[cmd.key]=v

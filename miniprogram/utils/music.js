@@ -3,7 +3,7 @@ const publicAudio=require('./publicAudio')
 const modes=['顺序播放','单曲循环','列表循环','随机播放']
 const scenes=['全部','喜欢','起床','儿歌','游戏','午睡','晚安','故事','英语启蒙','家人录音']
 function music(h){
- const {s,io,q,button:b,row,block,read,save,tabs,write,uid,toggle}=h
+ const {s,io,q,button:b,row,block,read,save,tabs,uid,toggle}=h
  const p=io.player()
  const state=p.status()
  const m=read('music',{items:h.demo?require('./melody').tracks:[],lists:[],fav:[]})
@@ -11,7 +11,7 @@ function music(h){
  if(!Array.isArray(m.lists))m.lists=[]
  if(!Array.isArray(m.fav))m.fav=[]
  const commit=async()=>{await save('music',m)}
- const edit=(label,fn,on)=>write&&b(label,fn,on)
+ const edit=(label,fn,on)=>b(label,fn,on)
  const active=state.active
  const key=s.child+'-'+s.me
  const queueItems=typeof p.queue==='function'?p.queue():m.items
@@ -82,9 +82,8 @@ function music(h){
      if(resume&&resumeList.some(x=>x.id===resume.id))idleActions.push(b('继续上次',()=>p.play(resumeList,0,key,true),true))
      idleActions.push(b('公共库',()=>{q.mtab=2;q.library=1;q.page=0}))
      if(m.items.length)idleActions.push(b('播放歌单',()=>p.play(m.items,0,key)))
-     if(write){idleActions.push(b('导入音频',importAudio));idleActions.push(b('录音',recordAudio))}
+     idleActions.push(b('导入音频',importAudio),b('录音',recordAudio))
      if(idleActions.length)block('idle',{actions:idleActions,body:m.items.length?'':'仅导入有权分享的声音'})
-     else if(!write)row('还没有音频','等待家人导入声音后即可播放。')
    }
    const up=active?queueItems.slice(activeIndex+1,activeIndex+3):m.items.slice(0,2)
    if(up.length){
@@ -114,7 +113,7 @@ function music(h){
        count&&b('播放',()=>p.play(m.items.filter(pl.filter),0,key))
      ])
    }
-   if(!listTracks.length)row('这个歌单还没有歌曲',write?'可在音频库导入或记录声音，并给歌曲设置歌单/标签。':'等待家人添加声音。')
+   if(!listTracks.length)row('这个歌单还没有歌曲','可在音频库导入或记录声音，并给歌曲设置歌单/标签。')
    for(const a of h.pages(listTracks,10)){
      const ix=listTracks.indexOf(a)
      row(a.title,(a.lang==='en'?'英文':'中文')+' · '+(a.tags||[]).join(' / ')+(a.book?' · 绘本：'+a.book:'')+(a.bedtime?' · 睡前歌单':''),[
@@ -148,7 +147,7 @@ function music(h){
  row('家庭音频库 · '+arr.length+' 首',h.demo?'音频仅保存在当前设备，进度随本机身份保存。':'家人共用歌单，播放互不影响；仅导入有分享权的音频或家庭录音。',[
    edit('导入音频',importAudio,true),edit('录音',recordAudio),edit('新建歌单',createList)
  ].filter(Boolean),'toolbar')
- if(!arr.length)row('还没有符合条件的音频',write?'可导入有分享权的音频、录一段家人的声音，或切换语言/场景筛选。':'等待家人导入声音后即可播放。')
+ if(!arr.length)row('还没有符合条件的音频','可导入有分享权的音频、录一段家人的声音，或切换语言/场景筛选。')
  for(const a of h.pages(arr,12)){
    const ix=arr.indexOf(a)
    function move(dir){
@@ -162,7 +161,7 @@ function music(h){
      edit(m.fav.includes(a.id)?'已喜欢':'喜欢',async()=>{m.fav=toggle(m.fav,a.id);await commit()},m.fav.includes(a.id)),
      edit('编辑',()=>info(a)),ix>0&&edit('上移',()=>move(-1)),ix<arr.length-1&&edit('下移',()=>move(1)),
      edit('封面',async()=>{const f=await io.pick('image');if(f){a.cover=await io.persist(f);await commit()}}),
-     h.admin&&edit('移出',async()=>{if(await io.confirm('从家庭音乐库移出这首音频？')){p.reset();m.items=m.items.filter(x=>x.id!==a.id);await commit()}})
+     edit('移出',async()=>{if(await io.confirm('从家庭音乐库移出这首音频？')){p.reset();m.items=m.items.filter(x=>x.id!==a.id);await commit()}})
    ].filter(Boolean),'track',a.cover&&a.cover.ref?a.cover:null)
  }
 }

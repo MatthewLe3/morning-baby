@@ -299,7 +299,7 @@ test('验收3：超过 1000 个记录日仍可回查与分页；索引按真实�
   // 精确查最早日期
   const exact=await c.main('openid-A',{op:'history',date:dates[0]})
   assert.equal(exact.data.archive.days[0].records[0].value,'三年前第一条')
-  // 清理一条旧索引模拟缺失：只读校验识别，不写入；管理员迁移后恢复索引并另存旧副本
+  // 清理一条旧索引模拟缺失：只读校验识别，不写入；照护成员迁移后恢复索引并另存旧副本
   const cur=structuredClone(docs.get(indexId))
   delete cur.days[dates[1]]
   delete cur.days[dates[2]]
@@ -310,10 +310,7 @@ test('验收3：超过 1000 个记录日仍可回查与分页；索引按真实�
   assert.equal(dry.data.migration.missing,2)
   assert.equal(dry.data.migration.changed,2)
   assert.equal(docs.get(indexId).days[dates[1]],undefined,'只读校验不写入')
-  const denied=await c.main('openid-B',{op:'migrate',apply:true})
-  assert.equal(denied.ok,false)
-  assert.match(denied.message,/仅管理员/)
-  const applied=await c.main('openid-A',{op:'migrate',apply:true})
+  const applied=await c.main('openid-B',{op:'migrate',apply:true})
   assert.equal(applied.ok,true)
   assert.equal(applied.data.migration.applied,2)
   assert.equal(docs.get(indexId).days[dates[1]],1)

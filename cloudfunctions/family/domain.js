@@ -201,7 +201,6 @@ async function run(io,uid,cmd,now=Date.now()){
     return {ref:cmd.ref,path}
   }
   if(op==='reserve'){
-    check(who.role!=='viewer','需要照护权限')
     check(cmd.child===current.id,'请先刷新当前宝宝')
     const allowed=typeof cmd.type==='string'&&Array.isArray(EXT[cmd.type])?EXT[cmd.type]:null
     check(allowed&&typeof cmd.ext==='string'&&/^[a-z0-9]{1,8}$/i.test(cmd.ext)&&allowed.includes(cmd.ext.toLowerCase()),'文件类型无效')
@@ -211,7 +210,6 @@ async function run(io,uid,cmd,now=Date.now()){
     return {path,cloudPath:BUCKET+'/'+path,mime:MIME[ext]||'application/octet-stream'}
   }
   if(op==='verify'){
-    check(who.role!=='viewer','需要照护权限')
     const path=validateAsset(cmd,u.family)
     const asset=await get('assets',assetDocId(u.family,path))
     check(asset&&asset.uid===u.id&&asset.path===path&&asset.child===current.id&&asset.expires>now&&!asset.revoked,'上传许可失效')
@@ -378,7 +376,7 @@ async function run(io,uid,cmd,now=Date.now()){
     await put('families',u.family,f)
   }else if(action==='migrate'){
     const dryRun=!cmd.apply
-    if(!dryRun)check(admin,'仅管理员可迁移归档索引')
+    if(!dryRun)check(who.role!=='viewer','记录只读成员不能迁移归档索引')
     const cand=new Set([...Object.keys(idx.known||{}),...Object.keys(summary||{}),...Object.keys(idx.days||{}),...Object.keys((reg&&reg.dates)||{})])
     if(Array.isArray(cmd.dates)){
       check(cmd.dates.length<=200,'一次最多核对 200 个日期')
@@ -423,8 +421,7 @@ async function run(io,uid,cmd,now=Date.now()){
         check(assetDoc&&(assetDoc.uid===u.id||admin)&&matches(assetDoc,asset)&&assetDoc.child===current.id&&assetDoc.expires>now&&!assetDoc.revoked,'媒体无有效上传许可')
       }
       removed=before.filter(old=>!after.some(x=>matches(old,x)))
-      if(!admin)check(removed.length===0,'仅管理员可移出媒体')
-      // 管理员移出媒体时同时撤销对应上传许可，避免上传者在许可有效期内重新加入。
+      // 家庭成员移出媒体时同时撤销对应上传许可，避免上传者在许可有效期内重新加入。
       const revoke=[]
       for(const asset of removed){
         let path

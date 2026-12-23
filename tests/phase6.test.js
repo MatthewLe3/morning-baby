@@ -117,13 +117,13 @@ test('第6期 第一次：家庭空间保存与修改日期、撤销唯一来源
   // 只读成员不能写
   const cView=await db.request('openid-C',{op:'read'})
   await assert.rejects(db.request('openid-C',{op:'saveSpace',key:'firsts',value:[],version:cView.version,child:'first'}),/仅供查看/)
-  // 照护成员不能移出带媒体的第一次（仅管理员可移出媒体引用）
-  const bView=await db.request('openid-B',{op:'read'})
-  await assert.rejects(db.request('openid-B',{op:'saveSpace',key:'firsts',value:[],version:bView.version,child:'first'}),/仅管理员可移出媒体/)
-  // 管理员改日期与撤销后从空间消失；之后不能再按旧引用取媒体链接
+
+
+
+  // 管理员改日期，照护成员撤销后不能按旧引用访问
   const moved=await db.request('openid-A',{op:'saveSpace',key:'firsts',value:[{...firsts[0],date:day(start-2*DAY)}],version:saved.version,child:'first'})
   assert.equal(moved.space.firsts[0].date,day(start-2*DAY))
-  const cleared=await db.request('openid-A',{op:'saveSpace',key:'firsts',value:[],version:moved.version,child:'first'})
+  const cleared=await db.request('openid-B',{op:'saveSpace',key:'firsts',value:[],version:moved.version,child:'first'})
   assert.equal(cleared.space.firsts.length,0)
   await assert.rejects(db.request('openid-A',{op:'mediaUrl',ref}),/媒体未加入家庭/)
   // 非法结构拒绝

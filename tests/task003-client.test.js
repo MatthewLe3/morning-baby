@@ -129,7 +129,7 @@ test('验收4：信内录音核对所属宝宝，未到期/非可见/其他宝�
   assert.equal(tampered.letter.audioUnavailable,true)
 })
 
-test('验收5：进食准备/质地/额外禁用与解除疑似过敏或禁用仅管理员；照护成员可排餐、登记新限制与扣库存',async()=>{
+test('验收5：进食准备/质地/额外禁用与解除疑似过敏或禁用向成员开放；照护成员可排餐、登记新限制与扣库存',async()=>{
   const {db,bId}=await family()
   const base=F.blank(true)
   const a0=await db.request('A',{op:'read'})
@@ -139,16 +139,16 @@ test('验收5：进食准备/质地/额外禁用与解除疑似过敏或禁用�
   const ok=await db.request('B',{op:'saveSpace',key:'food',value:carerNext,version:b.version,child:'first'})
   assert.equal(ok.space.food.plan['2026-12-21_0'],'r000')
   b=await db.request('B',{op:'read'})
-  await assert.rejects(db.request('B',{op:'saveSpace',key:'food',value:{...carerNext,ready:false},version:b.version,child:'first'}),/仅管理员可修改进食准备/)
-  await assert.rejects(db.request('B',{op:'saveSpace',key:'food',value:{...carerNext,texture:1},version:b.version,child:'first'}),/仅管理员可修改可接受质地/)
-  await assert.rejects(db.request('B',{op:'saveSpace',key:'food',value:{...carerNext,avoid:''},version:b.version,child:'first'}),/仅管理员可修改额外禁用/)
-  // 照护成员可以标记新的疑似过敏/禁用，但不能解除
+  b=await db.request('B',{op:'saveSpace',key:'food',value:{...carerNext,ready:false,texture:1,avoid:''},version:b.version,child:'first'})
+  assert.equal(b.space.food.texture,1)
+
+  // 可登记和解除限制
   const marked=await db.request('B',{op:'saveSpace',key:'food',value:{...carerNext,tried:{...carerNext.tried,'鸡肉':'疑似过敏'}},version:b.version,child:'first'})
   assert.equal(marked.space.food.tried['鸡肉'],'疑似过敏')
   const b2=await db.request('B',{op:'read'})
-  await assert.rejects(db.request('B',{op:'saveSpace',key:'food',value:{...structuredClone(b2.space.food),tried:{...b2.space.food.tried,'鸡肉':'已尝试'}},version:b2.version,child:'first'}),/仅管理员可解除疑似过敏或禁用/)
+  await db.request('B',{op:'saveSpace',key:'food',value:{...structuredClone(b2.space.food),tried:{...b2.space.food.tried,'鸡肉':'已尝试'}},version:b2.version,child:'first'})
   const b3=await db.request('B',{op:'read'})
-  await assert.rejects(db.request('B',{op:'saveSpace',key:'food',value:{...structuredClone(b3.space.food),tried:{...b3.space.food.tried,'南瓜':'禁用'}},version:b3.version,child:'first'}).then(()=>db.request('B',{op:'read'})).then(async v=>db.request('B',{op:'saveSpace',key:'food',value:{...structuredClone(v.space.food),tried:{...v.space.food.tried,'南瓜':'已尝试'}},version:v.version,child:'first'})),/仅管理员/)
+  await db.request('B',{op:'saveSpace',key:'food',value:{...structuredClone(b3.space.food),tried:{...b3.space.food.tried,'南瓜':'禁用'}},version:b3.version,child:'first'}).then(()=>db.request('B',{op:'read'})).then(async v=>db.request('B',{op:'saveSpace',key:'food',value:{...structuredClone(v.space.food),tried:{...v.space.food.tried,'南瓜':'已尝试'}},version:v.version,child:'first'}))
   // 管理员可以解除并改回设置
   const a1=await db.request('A',{op:'read'})
   const lifted=await db.request('A',{op:'saveSpace',key:'food',value:{...structuredClone(a1.space.food),tried:{...a1.space.food.tried,'鸡肉':'已尝试'}},version:a1.version,child:'first'})

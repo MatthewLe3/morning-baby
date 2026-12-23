@@ -200,7 +200,7 @@ function play(h){
  c.hidden=Array.isArray(c.hidden)?c.hidden:[]
  if(!c.liked)c.liked=[]
  if(!c.done)c.done=[]
- const edit=(label,fn,on)=>write&&b(label,fn,on)
+ const edit=(label,fn,on)=>b(label,fn,on)
  const commit=async()=>save('care',c)
  // 顶部五个入口：今天 / 活动 / 绘本 / 玩具 / 更多（更多内含成长树、本周）
  function dailySettings(){
@@ -218,7 +218,7 @@ function play(h){
    else q.tab=i
  },top===i)),'tabs')
  if(top===4){
-   if(write)dailySettings()
+   dailySettings()
    row('','',['成长树','本周'].map((label,i)=>b(label,()=>{q.tab=4+i;q.page=0;q.search=''},Math.min(1,Math.max(0,(q.tab||4)-4))===i)),'tabs sub')
  }
  const tab=q.tab||0
@@ -240,7 +240,7 @@ function play(h){
      (note.place?' · 收纳：'+note.place:'')+(note.cleanAt?' · 最近清洁 '+note.cleanAt:'')+(last?' · 最近使用 '+last:'')+wash+
      (open||brief?'\n'+text:'')+(open&&note.value?'\n'+note.value:''),
      [b(open?'收起':'详情',()=>q.detail=open?'':id),
-      !future&&edit(completed?'撤销今日':'完成打卡',async()=>{
+      write&&!future&&edit(completed?'撤销今日':'完成打卡',async()=>{
         if(completed){
           c.done=c.done.filter(d=>d.id!==id||d.date!==s.date)
           await commit()
@@ -300,7 +300,7 @@ function play(h){
    }
    block('duration',{title:'今天有多久？',actions:[5,10,20].map(m=>b(m+' 分钟',async()=>{
      q.minutes=m;q.briefRotate=0;q.playOpen=''
-     if(write){c.minutes=m;await commit()}
+     c.minutes=m;await commit()
    },minutes===m))})
    block('sectionhead',{title:'顺着主题玩',body:'',actions:[b('本周安排',()=>{q.tab=5;q.page=0})]})
    const icons={book:'book',audio:'music',toy:'toy',outdoor:'nature',game:'game'}
@@ -338,8 +338,7 @@ function play(h){
    }
    if(tp.skipped.length)row('已关闭或跳过的类别','已关闭：'+tp.skipped.join('、')+'。其余类别照常生成计划，不影响其他模块。',[],'note')
    row('主题类别','点一下打开或关闭对应类别；关闭只跳过该类，其余照常生成。',['game','book','toy','audio','outdoor'].map(k=>b((CATS[k]||k)+(off.includes(k)?'（已关）':''),async()=>{
-     if(write){c.off=toggle(c.off,k);q.off=null;await commit()}
-     else{q.off=toggle(off,k)}
+     c.off=toggle(c.off,k);q.off=null;await commit()
    },!off.includes(k))),'toolbar')
    return
  }

@@ -202,7 +202,7 @@ async function local(cmd) {
   }else if(cmd.op==='migrate'){
     const who=family.members.find(m=>m.id===data.id)
     model.check(who,'请重新加入家庭')
-    if(cmd.apply)model.check(who.role==='admin','仅管理员可迁移归档索引')
+    if(cmd.apply)model.check(who.role!=='viewer','记录只读成员不能迁移归档索引')
     const dates=Object.keys(data.days).filter(k=>DATE.test(k.slice(-10)))
     migration={dryRun:!cmd.apply,dates:dates.length,missing:0,stale:0,changed:0,plan:[],applied:0,note:'演示模式明细保存在本机，无需迁移'}
   }else if(cmd.op!=='read'&&cmd.op!=='history'){

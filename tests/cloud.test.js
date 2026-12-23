@@ -64,7 +64,7 @@ test('跨家庭隔离、角色越权与参数校验',async()=>{
   assert.equal(viewer.role,'viewer')
   await assert.rejects(d.request('b',add('req-00000003')),/只读/)
   await assert.rejects(d.request('b',{op:'saveSpace',version:viewer.version,child:'first',key:'tasks',value:[]}),/仅供查看/)
-  await assert.rejects(d.request('b',{op:'reserve',type:'image',ext:'png',child:'first'}),/需要照护权限/)
+  await d.request('b',{op:'reserve',type:'image',ext:'png',child:'first'})
   await assert.rejects(d.request('b',{op:'invite'}),/仅管理员/)
 
   f=await d.request('a',{op:'read'})
@@ -73,10 +73,10 @@ test('跨家庭隔离、角色越权与参数校验',async()=>{
   assert.equal(carer.role,'carer')
   const added=await d.request('b',add('req-00000004'))
   assert.equal(added.records.length,1)
-  await assert.rejects(d.request('b',{op:'baby',version:added.version,baby:{name:'甲',birthday:'2025-01-01',earlyDays:0,note:''}}),/仅管理员/)
+  const changed=await d.request('b',{op:'baby',version:added.version,baby:{name:'甲',birthday:'2025-01-01',earlyDays:0,note:''}})
   await assert.rejects(d.request('b',{op:'manage',target,role:'viewer',version:added.version}),/需要管理员/)
-  await assert.rejects(d.request('b',{op:'saveSpace',version:added.version,child:'first',key:'prefs',value:{}}),/仅管理员/)
-  await assert.rejects(d.request('b',{op:'toggle',kind:'milk',on:false,version:added.version}),/仅管理员/)
+  const pref=await d.request('b',{op:'saveSpace',version:changed.version,child:'first',key:'prefs',value:{}})
+  await d.request('b',{op:'toggle',kind:'milk',on:true,version:pref.version})
 
   const admin=await d.request('a',{op:'read'})
   // 同一时段两位成员记录相同奶量：返回结构化相似结果（不抛未标记异常），由家人判定为另一次后再写入。
@@ -203,10 +203,10 @@ test('媒体多文件许可、归属校验、过期与撤权',async()=>{
 
   await assert.rejects(d.request('a',{op:'saveSpace',version:saved.version,child:'first',key:'music',value:{...music,items:[{...music.items[0],cover:{type:'image',size:61,ref:refCover}}]}}),/媒体无有效上传许可/)
   const carer=await d.request('m',{op:'read'})
-  await assert.rejects(d.request('m',{op:'saveSpace',version:carer.version,child:'first',key:'music',value:{items:[],lists:[],fav:[]}}),/仅管理员可移出媒体/)
+
   await assert.rejects(d.request('m',{op:'saveSpace',version:carer.version,child:'first',key:'music',value:{...music,items:[{...music.items[0],cover:{type:'image',size:99,ref:refCover}}]}}),/媒体无有效上传许可/)
 
-  const removed=await d.request('a',{op:'saveSpace',version:saved.version,child:'first',key:'music',value:{items:[],lists:[],fav:[]}})
+  const removed=await d.request('m',{op:'saveSpace',version:saved.version,child:'first',key:'music',value:{items:[],lists:[],fav:[]}})
   await assert.rejects(d.request('a',{op:'mediaUrl',ref:refAudio}),/媒体未加入家庭/)
   const current=await d.request('a',{op:'read'})
   await d.request('a',{op:'manage',target,role:'remove',version:removed.version})
