@@ -168,6 +168,13 @@ function ioFor(page){
      return {type:f.type,size:f.size,ref}
    },
    async url(asset){
+     const track=require('./publicAudio').find(asset)
+     if(track){
+       const dest=wx.env.USER_DATA_PATH+'/'+track.id+'.mp3'
+       const bytes=await readBinary('assets/'+track.file)
+       fs.writeFileSync(dest,bytes)
+       return dest
+     }
      if(store.demo){
        if([0,1].includes(asset.sample)){
          const path=wx.env.USER_DATA_PATH+'/morning-'+asset.sample+'.wav'
@@ -225,6 +232,7 @@ function ioFor(page){
 }
 function makePage(section){
  return {
+   ...require('./share'),
    ...tabbar.panelEvents,
    data:{...tabbar.panelState,isRoot:section!=='growth'&&section!=='layer',layerSection:'',lines:[],fields:[],current:'',playing:'',position:0,length:1,failed:'',recording:false,large:false},
    onResize(){

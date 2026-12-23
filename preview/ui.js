@@ -236,6 +236,8 @@ function browserIO(){
    })
  }
  async function url(asset){
+   const track=require('./publicAudio').find(asset)
+   if(track)return assets[track.file]
    if(!cache.has(asset.ref)){
      const blob=[0,1].includes(asset.sample)?new Blob([require('./melody').wav(asset.sample)],{type:'audio/wav'}):await file(asset.ref)
      if(!blob)throw Error('此设备找不到媒体原件')

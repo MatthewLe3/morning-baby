@@ -142,6 +142,7 @@ function toastError(message) {
 }
 
 Page({
+  ...require('../../utils/share'),
   data: {
     role: 'viewer',
     roleLabel: ROLE_META.viewer.label,

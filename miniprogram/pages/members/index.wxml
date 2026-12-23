@@ -30,7 +30,7 @@
      <view class="invite-code">{{invite}}</view>
      <view class="invite-actions">
       <text class="link" bindtap="copy">复制邀请码</text>
-      <button class="share-btn" open-type="share">分享给家人</button>
+      <button class="share-btn" open-type="share" data-share="invite">发送家庭邀请码</button>
      </view>
     </block>
    </view>

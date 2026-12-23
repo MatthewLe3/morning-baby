@@ -1,4 +1,5 @@
 const {check}=require('./model')
+const publicAudio=require('./publicAudio')
 const modes=['顺序播放','单曲循环','列表循环','随机播放']
 const scenes=['全部','喜欢','起床','儿歌','游戏','午睡','晚安','故事','英语启蒙','家人录音']
 function music(h){
@@ -77,7 +78,9 @@ function music(h){
    if(!active){
      const resume=typeof io.recall==='function'&&io.recall('resume-'+key)
      const idleActions=[]
-     if(resume)idleActions.push(b('继续上次',()=>p.play(m.items,0,key,true),true))
+     const resumeList=resume&&publicAudio.tracks.some(x=>x.id===resume.id)?publicAudio.tracks:m.items
+     if(resume&&resumeList.some(x=>x.id===resume.id))idleActions.push(b('继续上次',()=>p.play(resumeList,0,key,true),true))
+     idleActions.push(b('公共库',()=>{q.mtab=2;q.library=1;q.page=0}))
      if(m.items.length)idleActions.push(b('播放歌单',()=>p.play(m.items,0,key)))
      if(write){idleActions.push(b('导入音频',importAudio));idleActions.push(b('录音',recordAudio))}
      if(idleActions.length)block('idle',{actions:idleActions,body:m.items.length?'':'仅导入有权分享的声音'})
@@ -122,6 +125,22 @@ function music(h){
    return
  }
  // 音频库：语言分组、场景筛选、收藏与管理
+ const library=tabs('library',['家庭库','公共库'],m.items.length?0:1)
+ if(library===1){
+   const tracks=publicAudio.tracks
+   row('公共音频库 · '+tracks.length+' 首','所有家庭均可播放。家人上传的音频和录音仅保存在家庭库。',[],'note')
+   tracks.forEach((a,i)=>{
+     const current=active&&active.id===a.id
+     row(a.title,fmtTime(a.duration)+' · '+a.tags.join(' / '),[
+       b(current&&state.playing?'暂停':'播放',async()=>{
+         if(current)await p.toggle()
+         else await p.play(tracks,i,key)
+         q.mtab=0
+       },true)
+     ],'track')
+   })
+   return
+ }
  const lang=['','zh','en'][tabs('language',['所有语言','中文','英文'])]
  const allScenes=scenes.concat(m.lists)
  const category=allScenes[tabs('scene',allScenes)]||'全部'

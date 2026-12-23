@@ -75,6 +75,7 @@ function describe(s) {
     members:s.members.map(m=>({...m,caption:roles[m.role]}))}
 }
 function factory(){return {
+  ...require('./share'),
   data:{demo:store.demo,s:{status:'loading'},loading:true,error:'',busy:false,prefs:{},large:false,order:ui.ORDER.slice()},
   onShow(){this.syncTab();this.reload()},
   onPullDownRefresh(){return this.reload().finally(()=>wx.stopPullDownRefresh())},

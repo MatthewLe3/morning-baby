@@ -52,6 +52,29 @@ function featureHarness(playerState){
 }
 function cleanup(){delete global.wx}
 
+test('010 两个独立家庭都能播放公共曲目，互相看不到家庭音频，公共播放不写家庭库',async()=>{
+  for(const id of ['alpha','beta']){
+    const H=featureHarness()
+    try{
+      const s=await H.store.send()
+      const value={items:[{type:'audio',size:1200,id,title:id,lang:'zh',tags:['晚安'],ref:'local-'+id}],lists:[],fav:[]}
+      await H.store.send('saveSpace',{key:'music',value,child:s.child,version:s.version})
+      if(id==='beta')await H.store.send('switch',{target:'c'})
+      await H.open('music')
+      await H.click('音频库')
+      await H.click('家庭库')
+      const tracks=()=>H.log.lines.filter(x=>x.style==='track').map(x=>x.title)
+      assert.deepEqual(tracks(),[id])
+      await H.click('公共库')
+      assert.deepEqual(tracks(),['新生儿哄睡白噪音 · 嘘声与羊水声'])
+      for(const label of ['编辑','移出','录音','导入音频'])assert.ok(!H.find(label))
+      await H.click('播放')
+      assert.equal(H.state.active.ref,'public:sleep-water-v1')
+      assert.deepEqual(H.store.getState().space.music,value)
+    }finally{cleanup()}
+  }
+})
+
 test('009 选菜保留原餐次，逐项核对后才可确认，不跳去整个食材库',async()=>{
   const H=featureHarness(),F=require('../miniprogram/utils/food')
   try{
@@ -460,7 +483,7 @@ test('任务005-UI：家庭页分组跳转与家庭成员页邀请/分享/无权
     const mem=make(configs[1])
     mem.syncTab=()=>{}
     mem.data.invite='ABCDEF0123456789'
-    assert.equal(mem.onShareAppMessage().path,'/pages/family/index?code=ABCDEF0123456789')
+    assert.equal(mem.onShareAppMessage({from:'button',target:{dataset:{share:'invite'}}}).path,'/pages/family/index?code=ABCDEF0123456789')
     mem.copy();assert.equal(navs.pop(),'clip:ABCDEF0123456789')
     // 只读成员：邀请方法在云端会被拒绝，页面不显示邀请；这里校验数据角色与模板条件
     assert.equal(mem.data.s.role,'admin')

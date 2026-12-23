@@ -11,10 +11,6 @@ Page({
     if(await this.action('invite'))this.setData({invite:this.data.s.code||''})
   },
   copy(){if(this.data.invite)wx.setClipboardData({data:this.data.invite})},
-  onShareAppMessage(){
-    const code=this.data.invite
-    return code?{title:'邀请你加入早安呀家庭',path:'/pages/family/index?code='+code}:{title:'早安呀~ 家庭照护',path:'/pages/family/index'}
-  },
   change(e){
     const target=e.currentTarget.dataset.id
     if(this.data.demo){

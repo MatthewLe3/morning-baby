@@ -32,7 +32,8 @@ test('家庭页与 App 分享邀请码预填、复制与授权提示',async()=>{
     page.onLoad({code:'abcdef0123456789'})
     assert.equal(page.data.code,'ABCDEF0123456789')
     page.setData({invite:'ABCDEF0123456789'})
-    assert.equal(page.onShareAppMessage().path,'/pages/family/index?code=ABCDEF0123456789')
+    assert.equal(page.onShareAppMessage().path,'/pages/home/index')
+    assert.equal(page.onShareAppMessage({from:'menu'}).path,'/pages/home/index')
     page.copy()
     assert.equal(calls.clipboard,'ABCDEF0123456789')
 
@@ -49,4 +50,32 @@ test('家庭页与 App 分享邀请码预填、复制与授权提示',async()=>{
     delete global.getApp
     delete global.wx
   }
+})
+test('010 九个页面普通分享固定指向首页，只有管理员主动发家庭邀请才带码',()=>{
+  const pages=require('../miniprogram/app.json').pages
+  const invite='ABCDEF0123456789'
+  const old=global.Page
+  try{
+    for(const path of pages){
+      let config
+      global.Page=p=>{config=p}
+      const file=require.resolve('../miniprogram/'+path)
+      delete require.cache[file]
+      require(file)
+      delete require.cache[file]
+      const page={...config,data:{...config.data,invite,s:{role:'admin',status:'ready'}}}
+      for(const e of [{from:'menu'},{from:'button',target:{dataset:{share:'app'}}}]){
+        const card=page.onShareAppMessage(e)
+        assert.equal(card.path,'/pages/home/index',path)
+        assert.equal(card.imageUrl,'/assets/nap005.jpg')
+        assert.ok(!JSON.stringify(card).includes(invite))
+      }
+      if(path==='pages/members/index'){
+        const e={from:'button',target:{dataset:{share:'invite'}}}
+        assert.equal(page.onShareAppMessage(e).path,'/pages/family/index?code='+invite)
+        page.data.s.role='viewer'
+        assert.equal(page.onShareAppMessage(e).path,'/pages/home/index')
+      }
+    }
+  }finally{global.Page=old}
 })

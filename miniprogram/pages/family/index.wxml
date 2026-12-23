@@ -73,4 +73,6 @@
   </view>
   <view wx:if="{{demo}}" class="family-foot muted">本机演示</view>
  </block>
+ <button open-type="share" data-share="app" class="share-app">分享小程序</button>
+ <view class="share-note">只分享小程序，不含家庭邀请码</view>
 </view>
