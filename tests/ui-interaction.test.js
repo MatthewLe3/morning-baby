@@ -182,7 +182,10 @@ test('验收1/4：成长「更多」写信按成员ID区分同名家人、确认
   }finally{cleanup()}
 })
 
-test('验收1/5：吃饭各页签可用；照护成员看不到管理员设置；吃完扣库存按用餐事件去重、另一次可再扣、撤回只恢复一次',async()=>{
+test('验收1/5：吃饭各页签可用；照护成员看不到管理员设置；吃完扣库存按用餐事件去重、另一次可再扣、撤回只恢复一次',async t=>{
+  // 测试餐次在 12:00 至 12:30，上午执行时也应是已发生的用餐。
+  const afternoon=Date.parse(require('../miniprogram/utils/model').day()+'T14:00:00+08:00')
+  t.mock.method(Date,'now',()=>afternoon)
   const H=freshHarness()
   try{
     await H.open('eat')

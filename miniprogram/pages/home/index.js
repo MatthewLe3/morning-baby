@@ -1,6 +1,6 @@
 const common=require('../../utils/page')
 const base=common()
-const {setOverlay}=require('../../utils/tabbar')
+const {setOverlay,panelState,panelEvents}=require('../../utils/tabbar')
 const store=require('../../utils/store')
 const outbox=require('../../utils/outbox')
 const sync=require('../../utils/sync')
@@ -21,10 +21,12 @@ function authFailure(e){
 }
 Page({
   ...base,
-  data:{...base.data,editor:null,value:'',whenDate:'',whenTime:'',editingId:'',editingAuthor:'',editingDay:'',draftId:'',
+  ...panelEvents,
+  data:{...base.data,...panelState,editor:null,value:'',recordError:'',whenDate:'',whenTime:'',editingId:'',editingAuthor:'',editingDay:'',draftId:'',
     sheet:'',handoffTo:'',handoffNote:'',membersPick:[],syncItems:[],lastSync:'',playing:null,memory:null,memoriesOn:true,syncError:'',hasConflict:false,pendingSave:false,storageNote:'',legacyCount:0,legacyStored:false,legacyError:'',
     sleepTickText:'',sleepFix:null,first:null,mediaBusy:false,sleepCompact:false,showAllRecords:false,sleepAdd:null,moreTime:''},
   onLoad(){this.io=ioFor(this)},
+  onResize(){base.onResize.call(this);this.resizePanel()},
   async onShow(){
     this.isVisible=true
     this.syncTab()
@@ -233,30 +235,37 @@ Page({
   },
   // —— 快速记录（含补记、修改、相似提醒与待同步）——
   start(e){
-    if(this.data.s.role==='viewer')return
+    if(this.data.s.role==='viewer'||this.data.busy)return
     const editor=types.find(t=>t.id===e.currentTarget.dataset.kind)
+    if(!editor)return
     const now=Date.now()
     this.draftId='rec-'+now.toString(36)+'-'+Math.random().toString(36).slice(2,8)
-    setOverlay(this,{sheet:'',editor,value:'',whenDate:day(now),whenTime:clock(now),editingId:'',editingAuthor:'',editingDay:'',draftId:this.draftId})
+    setOverlay(this,{sheet:'',editor,value:'',recordError:'',whenDate:day(now),whenTime:clock(now),editingId:'',editingAuthor:'',editingDay:'',draftId:this.draftId})
   },
   edit(e){
     const r=this.data.records[e.currentTarget.dataset.index]
     if(!r||!r.canEdit||this.data.busy)return
     const editor=types.find(t=>t.id===r.kind)
-    setOverlay(this,{editor,value:r.kind==='milk'?String(r.value).replace(/ ml$/,''):r.value,
+    setOverlay(this,{editor,recordError:'',value:r.kind==='milk'?String(r.value).replace(/ ml$/,''):r.value,
       whenDate:r.day,whenTime:clock(r.time),editingId:r.id,editingAuthor:r.author,editingDay:r.day})
   },
-  input(e){this.setData({value:e.detail.value})},
-  whenDate(e){this.setData({whenDate:e.detail.value})},
-  whenTime(e){this.setData({whenTime:e.detail.value})},
-  close(){if(!this.data.busy)setOverlay(this,{editor:null,value:'',editingId:'',editingAuthor:'',editingDay:''})},
+  input(e){if(this.data.editor&&!this.data.busy)this.setData({value:e.detail.value,recordError:''})},
+  confirmRecord(e){
+    if(typeof e.detail.value==='string')this.input(e)
+    return this.save()
+  },
+  whenDate(e){this.setData({whenDate:e.detail.value,recordError:''})},
+  whenTime(e){this.setData({whenTime:e.detail.value,recordError:''})},
+  close(){if(!this.data.busy)setOverlay(this,{editor:null,value:'',recordError:'',editingId:'',editingAuthor:'',editingDay:''})},
   async save(){
     const {editor,value,whenDate,whenTime,editingId,editingAuthor,editingDay,draftId,busy}=this.data
-    if(busy||!editor||!String(value).trim())return
+    if(busy||!editor)return
+    const invalid=recordError=>this.setData({recordError})
+    if(!String(value).trim())return invalid('请先填写'+(editor.id==='play'?'陪伴':editor.label)+'内容')
     const at=records.timeOf(whenDate,whenTime)
-    if(!Number.isFinite(at)){toast('请选择发生日期和时间');return}
-    if(at>Date.now()+60000){toast('发生时间不能晚于现在');return}
-    if(Date.now()-at>records.BACKFILL){toast('只能补记近 62 天内的记录');return}
+    if(!Number.isFinite(at))return invalid('请选择发生日期和时间')
+    if(at>Date.now()+60000)return invalid('发生时间不能晚于现在')
+    if(Date.now()-at>records.BACKFILL)return invalid('只能补记近 62 天内的记录')
     const editing=!!editingId
     const data=editing?{id:editingId,author:editingAuthor,date:editingDay,value,at}:{id:draftId,kind:editor.id,value,at}
     const ok=await this.submit(editing?'edit':'add',data,editor.label+'记录')
@@ -265,13 +274,20 @@ Page({
   async submit(op,data,label){
     if(this.data.busy)return false
     const {me,child}=this.data.s
-    this.setData({busy:true})
+    this.setData({busy:true,recordError:''})
     try{
+      if(typeof wx.hideKeyboard==='function')wx.hideKeyboard()
       const res=await sync.record({judge:msg=>this.judge(msg),chooseValue:(a,b)=>this.chooseValue(a,b)},store.send,{uid:me,child,label},op,data)
       if(res.state)this.setData(common.describe(res.state))
       this.syncSleepTimer()
-      if(res.ok||res.queued)return true
-      if(!res.cancel)toast(res.message)
+      if(res.ok||res.queued){
+        toast(res.queued?'已加入待同步，联网后请重试':op==='edit'?'已保存修改':'已保存记录')
+        return true
+      }
+      if(!res.cancel)this.setData({recordError:res.message||'保存失败，请重试'})
+      return false
+    }catch(err){
+      this.setData({recordError:err.message||'保存失败，请重试'})
       return false
     }finally{this.setData({busy:false});this.refreshSync()}
   },
@@ -405,7 +421,7 @@ Page({
   clearFirstMedia(){this.setData({'first.media':null})},
   async saveFirst(){
     const {first,busy}=this.data
-    if(busy||!first)return
+    if(busy||this.data.mediaBusy||!first)return
     if(!first.title.trim()||!first.date){toast('请填写第一次的内容和日期');return}
     if(first.date>this.data.s.date){toast('日期不能晚于今天');return}
     const list=this.rawSpace('firsts',[])
@@ -426,6 +442,7 @@ Page({
     const large=!this.data.large
     ui.save(this.data.s.me,{large})
     this.setData({large})
+    this.resizePanel()
     this.syncTab()
   },
   // —— 今天谁陪我：照护人、交接与交接单 ——

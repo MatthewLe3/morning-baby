@@ -212,190 +212,228 @@
 </view>
 
 <!-- 记录表单 -->
-<view class="shade {{large?'big':''}}" wx:if="{{editor}}" bindtap="close">
-  <view class="sheet" catchtap="noop">
-    <view class="handle"></view>
-    <view class="sheet-head"><text class="sheet-title">{{editingId?'修改':'记录'}}{{editor.label}}</text><text class="link" bindtap="close">取消</text></view>
-    <input cursor-spacing="72" class="box" value="{{value}}" wx:if="{{editor.id==='milk'}}" type="number" maxlength="4" placeholder="{{editor.hint}}" focus bindinput="input"/>
-    <textarea cursor-spacing="72" class="box memo" value="{{value}}" wx:else maxlength="140" placeholder="{{editor.hint}}" focus bindinput="input"></textarea>
-    <view class="when-row">
-      <picker mode="date" value="{{whenDate}}" end="{{s.date}}" bindchange="whenDate"><view class="pick-pill">发生日期 {{whenDate}}</view></picker>
-      <picker mode="time" value="{{whenTime}}" bindchange="whenTime"><view class="pick-pill">时间 {{whenTime}}</view></picker>
+<view class="shade record-shade {{large?'big':''}}" wx:if="{{editor}}" catchtap="close" catchtouchmove="noop" style="padding-top:{{panelTop}}px;padding-bottom:{{keyboardHeight}}px">
+  <view class="record-panel {{keyboardHeight?'typing':''}}" catchtap="noop">
+    <view class="record-head">
+      <button class="record-cancel" disabled="{{busy}}" bindtap="close">取消</button>
+      <text class="record-title">{{editingId?'修改':'记录'}}{{editor.id==='play'?'陪伴':editor.label}}</text>
+      <button class="record-save" disabled="{{busy}}" loading="{{busy}}" bindtap="save">保存</button>
     </view>
-    <view class="muted" wx:if="{{editingId}}">修改只更新这一条记录并保留修改历史；跨天会自动移到对应日期。</view>
-    <view class="muted" wx:else>默认现在发生；改成更早的日期或时间即为补记（近 62 天内）。</view>
-    <button class="primary" disabled="{{busy||!value}}" loading="{{busy}}" bindtap="save">保存记录</button>
+    <view class="scroll-clip">
+      <scroll-view class="record-body panel-scroll" style="{{panelHeight?'height:'+panelHeight+'px':''}}" scroll-y enhanced bounces="{{false}}">
+        <input wx:if="{{editor.id==='milk'}}" class="record-field milk-field" type="number" maxlength="4" value="{{value}}" placeholder="{{editor.hint}}" focus adjust-position="{{false}}" hold-keyboard="{{true}}" confirm-type="done" bindinput="input" bindfocus="panelKeyboard" bindkeyboardheightchange="panelKeyboard" bindblur="panelBlur" bindconfirm="confirmRecord"/>
+        <textarea wx:else class="record-field" maxlength="140" value="{{value}}" placeholder="{{editor.hint}}" focus fixed="{{true}}" adjust-position="{{false}}" hold-keyboard="{{true}}" show-confirm-bar="{{false}}" confirm-type="done" bindinput="input" bindfocus="panelKeyboard" bindkeyboardheightchange="panelKeyboard" bindblur="panelBlur" bindconfirm="confirmRecord"></textarea>
+        <view wx:if="{{recordError}}" class="record-error">{{recordError}}</view>
+        <view class="record-when">
+          <picker mode="date" value="{{whenDate}}" end="{{s.date}}" bindchange="whenDate"><view class="record-pick">{{whenDate===s.date?'今天':whenDate}} ﹀</view></picker>
+          <picker mode="time" value="{{whenTime}}" bindchange="whenTime"><view class="record-pick">{{whenTime}} ﹀</view></picker>
+          <text class="record-note">{{editingId?'保留修改历史':'可补记近 62 天'}}</text>
+        </view>
+      </scroll-view>
+    </view>
   </view>
 </view>
 
 <!-- 更多记录半屏面板 -->
-<view class="shade {{large?'big':''}}" wx:if="{{sheet==='more'}}" bindtap="closeSheet">
-  <view class="sheet more-sheet" catchtap="noop">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='more'}}" catchtap="closeSheet" catchtouchmove="noop" style="padding-top:{{panelTop}}px;padding-bottom:{{keyboardHeight}}px">
+  <view class="sheet panel {{keyboardHeight?'typing':''}} more-sheet" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">记一笔</text><text class="link" bindtap="closeSheet">关闭</text></view>
-    <view class="more-sub">今天 {{moreTime}} · {{s.baby.name}}</view>
-    <view class="more-grid">
-      <view wx:for="{{moreItems}}" wx:key="key" class="more-item" data-key="{{item.key}}" bindtap="moreTap" hover-class="press">
-        <text>{{item.label}}</text><text class="more-chev">›</text>
-      </view>
+    <view class="scroll-clip">
+      <scroll-view class="panel-body panel-scroll" style="{{panelHeight?'height:'+panelHeight+'px':''}}" scroll-y enhanced bounces="{{false}}" scroll-into-view="{{panelTarget}}">
+        <view class="more-sub">今天 {{moreTime}} · {{s.baby.name}}</view>
+        <view class="more-grid">
+          <view wx:for="{{moreItems}}" wx:key="key" class="more-item" data-key="{{item.key}}" bindtap="moreTap" hover-class="press">
+            <text>{{item.label}}</text><text class="more-chev">›</text>
+          </view>
+        </view>
+        <view class="more-foot"><text class="muted">补记时可修改发生时间</text><text class="sec-link" bindtap="closeAndTimeline">查看记录 ›</text></view>
+      </scroll-view>
     </view>
-    <view class="more-foot"><text class="muted">补记时可修改发生时间</text><text class="sec-link" bindtap="closeAndTimeline">查看记录 ›</text></view>
   </view>
 </view>
 
 <!-- 全部安排 -->
-<view class="shade {{large?'big':''}}" wx:if="{{sheet==='tasks'}}" bindtap="closeSheet">
-  <view class="sheet" catchtap="noop">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='tasks'}}" catchtap="closeSheet" catchtouchmove="noop" style="padding-top:{{panelTop}}px;padding-bottom:{{keyboardHeight}}px">
+  <view class="sheet panel {{keyboardHeight?'typing':''}}" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">全部安排</text><text class="link" bindtap="closeSheet">关闭</text></view>
-    <view wx:if="{{!upcoming.length}}" class="muted">暂无待办安排。</view>
-    <view wx:for="{{upcoming}}" wx:key="id" class="task-row">
-      <text class="task-when">{{item.when}}</text>
-      <view class="grow"><text class="em">{{item.pin?'置顶 · ':''}}{{item.overdue?'已逾期 · ':''}}{{item.title}}</text><view class="muted">{{item.owner}}</view></view>
+    <view class="scroll-clip">
+      <scroll-view class="panel-body panel-scroll" style="{{panelHeight?'height:'+panelHeight+'px':''}}" scroll-y enhanced bounces="{{false}}" scroll-into-view="{{panelTarget}}">
+        <view wx:if="{{!upcoming.length}}" class="muted">暂无待办安排。</view>
+        <view wx:for="{{upcoming}}" wx:key="id" class="task-row">
+          <text class="task-when">{{item.when}}</text>
+          <view class="grow"><text class="em">{{item.pin?'置顶 · ':''}}{{item.overdue?'已逾期 · ':''}}{{item.title}}</text><view class="muted">{{item.owner}}</view></view>
+        </view>
+      </scroll-view>
     </view>
     <button class="primary" bindtap="growth">去成长与交接管理</button>
   </view>
 </view>
 
 <!-- 睡眠菜单 -->
-<view class="shade {{large?'big':''}}" wx:if="{{sheet==='sleepMenu'}}" bindtap="closeSheet">
-  <view class="sheet small-sheet" catchtap="noop">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='sleepMenu'}}" catchtap="closeSheet" catchtouchmove="noop" style="padding-top:{{panelTop}}px;padding-bottom:{{keyboardHeight}}px">
+  <view class="sheet panel {{keyboardHeight?'typing':''}} small-sheet" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">睡眠中</text><text class="link" bindtap="closeSheet">关闭</text></view>
-    <view class="muted">{{sleepActive.byName}} · {{sleepActive.startText}} 入睡 · 夜醒 {{sleepActive.wakes||0}} 次</view>
-    <view class="smenu-row" bindtap="wakeFromMenu"><text class="em">夜醒</text><text class="muted">记录一次夜醒，不结束睡眠与计时</text></view>
-    <view class="smenu-row" bindtap="fixFromMenu"><text class="em">修正入睡时间</text><text class="muted">修改开始时刻，统计与计时同步更新</text></view>
-    <view class="smenu-row" bindtap="closeSheet"><text class="em">结束睡眠</text><text class="muted">用卡片上的「醒来了」结束</text></view>
+    <view class="scroll-clip">
+      <scroll-view class="panel-body panel-scroll" style="{{panelHeight?'height:'+panelHeight+'px':''}}" scroll-y enhanced bounces="{{false}}" scroll-into-view="{{panelTarget}}">
+        <view class="muted">{{sleepActive.byName}} · {{sleepActive.startText}} 入睡 · 夜醒 {{sleepActive.wakes||0}} 次</view>
+        <view class="smenu-row" bindtap="wakeFromMenu"><text class="em">夜醒</text><text class="muted">记录一次夜醒，不结束睡眠与计时</text></view>
+        <view class="smenu-row" bindtap="fixFromMenu"><text class="em">修正入睡时间</text><text class="muted">修改开始时刻，统计与计时同步更新</text></view>
+        <view class="smenu-row" bindtap="closeSheet"><text class="em">结束睡眠</text><text class="muted">用卡片上的「醒来了」结束</text></view>
+      </scroll-view>
+    </view>
   </view>
 </view>
 
 <!-- 睡眠补记 -->
-<view class="shade {{large?'big':''}}" wx:if="{{sheet==='sleepAdd'&&sleepAdd}}" bindtap="closeSheet">
-  <view class="sheet" catchtap="noop">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='sleepAdd'&&sleepAdd}}" catchtap="closeSheet" catchtouchmove="noop" style="padding-top:{{panelTop}}px;padding-bottom:{{keyboardHeight}}px">
+  <view class="sheet panel {{keyboardHeight?'typing':''}}" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">补记睡眠</text><text class="link" bindtap="closeSheet">取消</text></view>
-    <view class="muted">补记一段已经结束的睡眠；与现有睡眠（含进行中）重叠时会被拒绝，避免重复统计。</view>
-    <view class="when-row">
-      <picker mode="date" value="{{sleepAdd.startDate}}" end="{{s.date}}" data-k="startDate" bindchange="sleepAddField"><view class="pick-pill">入睡日期 {{sleepAdd.startDate}}</view></picker>
-      <picker mode="time" value="{{sleepAdd.startTime}}" data-k="startTime" bindchange="sleepAddField"><view class="pick-pill">入睡 {{sleepAdd.startTime}}</view></picker>
-    </view>
-    <view class="when-row">
-      <picker mode="date" value="{{sleepAdd.endDate}}" end="{{s.date}}" data-k="endDate" bindchange="sleepAddField"><view class="pick-pill">醒来日期 {{sleepAdd.endDate}}</view></picker>
-      <picker mode="time" value="{{sleepAdd.endTime}}" data-k="endTime" bindchange="sleepAddField"><view class="pick-pill">醒来 {{sleepAdd.endTime}}</view></picker>
+    <view class="scroll-clip">
+      <scroll-view class="panel-body panel-scroll" style="{{panelHeight?'height:'+panelHeight+'px':''}}" scroll-y enhanced bounces="{{false}}" scroll-into-view="{{panelTarget}}">
+        <view class="muted">补记一段已经结束的睡眠；与现有睡眠（含进行中）重叠时会被拒绝，避免重复统计。</view>
+        <view class="when-row">
+          <picker mode="date" value="{{sleepAdd.startDate}}" end="{{s.date}}" data-k="startDate" bindchange="sleepAddField"><view class="pick-pill">入睡日期 {{sleepAdd.startDate}}</view></picker>
+          <picker mode="time" value="{{sleepAdd.startTime}}" data-k="startTime" bindchange="sleepAddField"><view class="pick-pill">入睡 {{sleepAdd.startTime}}</view></picker>
+        </view>
+        <view class="when-row">
+          <picker mode="date" value="{{sleepAdd.endDate}}" end="{{s.date}}" data-k="endDate" bindchange="sleepAddField"><view class="pick-pill">醒来日期 {{sleepAdd.endDate}}</view></picker>
+          <picker mode="time" value="{{sleepAdd.endTime}}" data-k="endTime" bindchange="sleepAddField"><view class="pick-pill">醒来 {{sleepAdd.endTime}}</view></picker>
+        </view>
+      </scroll-view>
     </view>
     <button class="primary" disabled="{{busy}}" bindtap="saveSleepAdd">保存补记</button>
   </view>
 </view>
 
 <!-- 交接与交接单 -->
-<view class="shade {{large?'big':''}}" wx:if="{{sheet==='handoff'}}" bindtap="closeSheet">
-  <view class="sheet" catchtap="noop">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='handoff'}}" catchtap="closeSheet" catchtouchmove="noop" style="padding-top:{{panelTop}}px;padding-bottom:{{keyboardHeight}}px">
+  <view class="sheet panel {{keyboardHeight?'typing':''}}" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">照护与交接单</text><text class="link" bindtap="closeSheet">关闭</text></view>
-    <block wx:if="{{care}}">
-      <view class="handoff-status">{{care.caregiver?care.caregiver.name+' 照护中 · 自 '+care.sinceText:'暂未指定照护人'}}</view>
-      <view wx:if="{{care.pending}}" class="alert-card">
-        <view class="alert-title">{{care.pending.from.name}} 发起交接{{care.pending.to?'给 '+care.pending.to.name:'，等待家人接手'}} · {{care.pending.atText}}</view>
-        <view class="alert-body" wx:if="{{care.pending.note}}">{{care.pending.note}}</view>
-        <view class="alert-actions">
-          <text wx:if="{{care.pending.canAccept}}" class="pill-btn solid" bindtap="acceptHandoff">确认接手</text>
-          <text wx:if="{{care.pending.canCancel}}" class="pill-btn" bindtap="cancelHandoff">取消交接</text>
-        </view>
-      </view>
-      <view wx:if="{{care.canClaim}}" class="handoff-claim"><text class="pill-btn solid" bindtap="claimCare">我来接手</text></view>
-      <scroll-view scroll-y class="slip" wx:if="{{care.slip}}">
-        <view class="slip-title">{{care.caregiver?care.caregiver.name+' 照护中':'暂未指定照护人'}} · 自 {{care.slip.sinceText||care.sinceText}}</view>
-        <view class="slip-block"><view class="slip-h">饮食</view>
-          <view wx:if="{{!care.slip.food.length}}" class="muted">接手后暂无饮食记录</view>
-          <view wx:for="{{care.slip.food}}" wx:key="index" class="muted">{{item.time}} {{item.by}} · {{item.value}}</view>
-        </view>
-        <view class="slip-block"><view class="slip-h">睡眠</view>
-          <view wx:if="{{!care.slip.sleep.length}}" class="muted">接手后暂无睡眠记录</view>
-          <view wx:for="{{care.slip.sleep}}" wx:key="index" class="muted">{{item.time}} {{item.by}} · {{item.value}}</view>
-        </view>
-        <view class="slip-block"><view class="slip-h">留言</view>
-          <view wx:if="{{!care.slip.messages.length}}" class="muted">接手后暂无留言</view>
-          <view wx:for="{{care.slip.messages}}" wx:key="index" class="muted">{{item.time}} {{item.by}} · {{item.value}}</view>
-        </view>
-        <view class="slip-block"><view class="slip-h">未办事项</view>
-          <view wx:if="{{!care.slip.undone.length}}" class="muted">没有未完成的家庭待办</view>
-          <view wx:for="{{care.slip.undone}}" wx:key="index" class="muted">{{item.date}} {{item.clock}} {{item.title}} · {{item.owner}}</view>
-        </view>
+    <view class="scroll-clip">
+      <scroll-view class="panel-body panel-scroll" style="{{panelHeight?'height:'+panelHeight+'px':''}}" scroll-y enhanced bounces="{{false}}" scroll-into-view="{{panelTarget}}">
+        <block wx:if="{{care}}">
+          <view class="handoff-status">{{care.caregiver?care.caregiver.name+' 照护中 · 自 '+care.sinceText:'暂未指定照护人'}}</view>
+          <view wx:if="{{care.pending}}" class="alert-card">
+            <view class="alert-title">{{care.pending.from.name}} 发起交接{{care.pending.to?'给 '+care.pending.to.name:'，等待家人接手'}} · {{care.pending.atText}}</view>
+            <view class="alert-body" wx:if="{{care.pending.note}}">{{care.pending.note}}</view>
+            <view class="alert-actions">
+              <text wx:if="{{care.pending.canAccept}}" class="pill-btn solid" bindtap="acceptHandoff">确认接手</text>
+              <text wx:if="{{care.pending.canCancel}}" class="pill-btn" bindtap="cancelHandoff">取消交接</text>
+            </view>
+          </view>
+          <view wx:if="{{care.canClaim}}" class="handoff-claim"><text class="pill-btn solid" bindtap="claimCare">我来接手</text></view>
+          <view class="slip" wx:if="{{care.slip}}">
+            <view class="slip-title">{{care.caregiver?care.caregiver.name+' 照护中':'暂未指定照护人'}} · 自 {{care.slip.sinceText||care.sinceText}}</view>
+            <view class="slip-block"><view class="slip-h">饮食</view>
+              <view wx:if="{{!care.slip.food.length}}" class="muted">接手后暂无饮食记录</view>
+              <view wx:for="{{care.slip.food}}" wx:key="index" class="muted">{{item.time}} {{item.by}} · {{item.value}}</view>
+            </view>
+            <view class="slip-block"><view class="slip-h">睡眠</view>
+              <view wx:if="{{!care.slip.sleep.length}}" class="muted">接手后暂无睡眠记录</view>
+              <view wx:for="{{care.slip.sleep}}" wx:key="index" class="muted">{{item.time}} {{item.by}} · {{item.value}}</view>
+            </view>
+            <view class="slip-block"><view class="slip-h">留言</view>
+              <view wx:if="{{!care.slip.messages.length}}" class="muted">接手后暂无留言</view>
+              <view wx:for="{{care.slip.messages}}" wx:key="index" class="muted">{{item.time}} {{item.by}} · {{item.value}}</view>
+            </view>
+            <view class="slip-block"><view class="slip-h">未办事项</view>
+              <view wx:if="{{!care.slip.undone.length}}" class="muted">没有未完成的家庭待办</view>
+              <view wx:for="{{care.slip.undone}}" wx:key="index" class="muted">{{item.date}} {{item.clock}} {{item.title}} · {{item.owner}}</view>
+            </view>
+          </view>
+          <block wx:if="{{care.canStart}}">
+            <view class="slip-title" style="margin-top:20rpx">交给谁接手？</view>
+            <view class="pick-row">
+              <text class="pick-chip {{handoffTo===''?'picked':''}}" data-id="" bindtap="pickTo">不指定，由家人接手</text>
+              <text wx:for="{{membersPick}}" wx:key="id" class="pick-chip {{handoffTo===item.id?'picked':''}}" data-id="{{item.id}}" bindtap="pickTo">{{item.name}} · {{item.caption}}</text>
+            </view>
+            <view id="handoff-note"><textarea adjust-position="{{false}}" hold-keyboard="{{true}}" bindfocus="panelKeyboard" bindkeyboardheightchange="panelKeyboard" bindblur="panelBlur" fixed="{{true}}" data-target="handoff-note" class="box memo" maxlength="80" placeholder="交接留言（可选）" value="{{handoffNote}}" bindinput="note"></textarea></view>
+          </block>
+          <view wx:else class="muted">{{s.role==='viewer'?'只读成员可查看照护人与交接单，不能接手或发起交接。':care.pending?'请等待对方确认，或由发起人取消交接。':'当前无需操作。'}}</view>
+        </block>
       </scroll-view>
-      <block wx:if="{{care.canStart}}">
-        <view class="slip-title" style="margin-top:20rpx">交给谁接手？</view>
-        <view class="pick-row">
-          <text class="pick-chip {{handoffTo===''?'picked':''}}" data-id="" bindtap="pickTo">不指定，由家人接手</text>
-          <text wx:for="{{membersPick}}" wx:key="id" class="pick-chip {{handoffTo===item.id?'picked':''}}" data-id="{{item.id}}" bindtap="pickTo">{{item.name}} · {{item.caption}}</text>
-        </view>
-        <textarea cursor-spacing="72" class="box memo" maxlength="80" placeholder="交接留言（可选）" value="{{handoffNote}}" bindinput="note"></textarea>
-        <button class="primary" disabled="{{busy}}" bindtap="startHandoff">发起交接 · 等对方确认后切换</button>
-      </block>
-      <view wx:else class="muted">{{s.role==='viewer'?'只读成员可查看照护人与交接单，不能接手或发起交接。':care.pending?'请等待对方确认，或由发起人取消交接。':'当前无需操作。'}}</view>
-    </block>
+    </view>
+    <button wx:if="{{care.canStart}}" class="primary" disabled="{{busy}}" bindtap="startHandoff">发起交接</button>
   </view>
 </view>
 
 <!-- 修正睡眠时间 -->
-<view class="shade {{large?'big':''}}" wx:if="{{sheet==='sleep'&&sleepFix}}" bindtap="closeSheet">
-  <view class="sheet" catchtap="noop">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='sleep'&&sleepFix}}" catchtap="closeSheet" catchtouchmove="noop" style="padding-top:{{panelTop}}px;padding-bottom:{{keyboardHeight}}px">
+  <view class="sheet panel {{keyboardHeight?'typing':''}}" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">修正睡眠时间</text><text class="link" bindtap="closeSheet">取消</text></view>
-    <view class="muted">{{sleepFix.active?'正在进行的睡眠只能修正入睡时刻；醒来后可再补醒来时间。':'按新的起止时刻重新统计，跨天自动按天拆分。'}}</view>
-    <view class="when-row">
-      <picker mode="date" value="{{sleepFix.startDate}}" data-k="startDate" bindchange="fixDate"><view class="pick-pill">入睡日期 {{sleepFix.startDate}}</view></picker>
-      <picker mode="time" value="{{sleepFix.startTime}}" data-k="startTime" bindchange="fixDate"><view class="pick-pill">入睡 {{sleepFix.startTime}}</view></picker>
+    <view class="scroll-clip">
+      <scroll-view class="panel-body panel-scroll" style="{{panelHeight?'height:'+panelHeight+'px':''}}" scroll-y enhanced bounces="{{false}}" scroll-into-view="{{panelTarget}}">
+        <view class="muted">{{sleepFix.active?'正在进行的睡眠只能修正入睡时刻；醒来后可再补醒来时间。':'按新的起止时刻重新统计，跨天自动按天拆分。'}}</view>
+        <view class="when-row">
+          <picker mode="date" value="{{sleepFix.startDate}}" data-k="startDate" bindchange="fixDate"><view class="pick-pill">入睡日期 {{sleepFix.startDate}}</view></picker>
+          <picker mode="time" value="{{sleepFix.startTime}}" data-k="startTime" bindchange="fixDate"><view class="pick-pill">入睡 {{sleepFix.startTime}}</view></picker>
+        </view>
+        <view wx:if="{{!sleepFix.active}}" class="when-row">
+          <picker mode="date" value="{{sleepFix.endDate}}" data-k="endDate" bindchange="fixDate"><view class="pick-pill">醒来日期 {{sleepFix.endDate}}</view></picker>
+          <picker mode="time" value="{{sleepFix.endTime}}" data-k="endTime" bindchange="fixDate"><view class="pick-pill">醒来 {{sleepFix.endTime}}</view></picker>
+        </view>
+        <view class="muted" wx:if="{{sleepFix.edits}}">此前已修正 {{sleepFix.edits}} 次，保留修改历史。</view>
+      </scroll-view>
     </view>
-    <view wx:if="{{!sleepFix.active}}" class="when-row">
-      <picker mode="date" value="{{sleepFix.endDate}}" data-k="endDate" bindchange="fixDate"><view class="pick-pill">醒来日期 {{sleepFix.endDate}}</view></picker>
-      <picker mode="time" value="{{sleepFix.endTime}}" data-k="endTime" bindchange="fixDate"><view class="pick-pill">醒来 {{sleepFix.endTime}}</view></picker>
-    </view>
-    <view class="muted" wx:if="{{sleepFix.edits}}">此前已修正 {{sleepFix.edits}} 次，保留修改历史。</view>
     <button class="primary" disabled="{{busy}}" bindtap="saveSleepFix">保存修正</button>
   </view>
 </view>
 
 <!-- 第一次 -->
-<view class="shade {{large?'big':''}}" wx:if="{{sheet==='first'&&first}}" bindtap="closeSheet">
-  <view class="sheet" catchtap="noop">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='first'&&first}}" catchtap="closeSheet" catchtouchmove="noop" style="padding-top:{{panelTop}}px;padding-bottom:{{keyboardHeight}}px">
+  <view class="sheet panel {{keyboardHeight?'typing':''}}" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">记下第一次</text><text class="link" bindtap="closeSheet">取消</text></view>
-    <input cursor-spacing="72" class="box" placeholder="例如：第一次叫妈妈" maxlength="40" value="{{first.title}}" data-k="title" bindinput="firstField"/>
-    <view class="when-row"><picker mode="date" value="{{first.date}}" end="{{s.date}}" data-k="date" bindchange="firstField"><view class="pick-pill">发生日期 {{first.date}}</view></picker></view>
-    <textarea cursor-spacing="72" class="box memo" placeholder="当时的观察或想说的话（可选）" maxlength="200" value="{{first.note}}" data-k="note" bindinput="firstField"></textarea>
-    <view class="when-row">
-      <text class="pick-pill" data-type="image" bindtap="firstMedia">{{mediaBusy?'上传中…':'＋ 照片'}}</text>
-      <text class="pick-pill" data-type="video" bindtap="firstMedia">＋ 视频</text>
-      <text wx:if="{{first.media}}" class="link" bindtap="clearFirstMedia">移除媒体</text>
+    <view class="scroll-clip">
+      <scroll-view class="panel-body panel-scroll" style="{{panelHeight?'height:'+panelHeight+'px':''}}" scroll-y enhanced bounces="{{false}}" scroll-into-view="{{panelTarget}}">
+        <view id="first-title"><input adjust-position="{{false}}" hold-keyboard="{{true}}" bindfocus="panelKeyboard" bindkeyboardheightchange="panelKeyboard" bindblur="panelBlur" data-target="first-title" class="box" placeholder="例如：第一次叫妈妈" maxlength="40" value="{{first.title}}" data-k="title" bindinput="firstField"/></view>
+        <view class="when-row"><picker mode="date" value="{{first.date}}" end="{{s.date}}" data-k="date" bindchange="firstField"><view class="pick-pill">发生日期 {{first.date}}</view></picker></view>
+        <view id="first-note"><textarea adjust-position="{{false}}" hold-keyboard="{{true}}" bindfocus="panelKeyboard" bindkeyboardheightchange="panelKeyboard" bindblur="panelBlur" fixed="{{true}}" data-target="first-note" class="box memo" placeholder="当时的观察或想说的话（可选）" maxlength="200" value="{{first.note}}" data-k="note" bindinput="firstField"></textarea></view>
+        <view class="when-row">
+          <text class="pick-pill" data-type="image" bindtap="firstMedia">{{mediaBusy?'上传中…':'＋ 照片'}}</text>
+          <text class="pick-pill" data-type="video" bindtap="firstMedia">＋ 视频</text>
+          <text wx:if="{{first.media}}" class="link" bindtap="clearFirstMedia">移除媒体</text>
+        </view>
+        <view class="muted" wx:if="{{first.media}}">已附加{{first.media.type==='video'?'视频':'照片'}}；保存后会出现在成长树、纪念册和周报里，原件仍受家庭媒体权限保护。</view>
+        <view class="muted" wx:else>媒体可选；单个文件上限 20 MB，仅上传到家庭私有空间。</view>
+      </scroll-view>
     </view>
-    <view class="muted" wx:if="{{first.media}}">已附加{{first.media.type==='video'?'视频':'照片'}}；保存后会出现在成长树、纪念册和周报里，原件仍受家庭媒体权限保护。</view>
-    <view class="muted" wx:else>媒体可选；单个文件上限 20 MB，仅上传到家庭私有空间。</view>
-    <button class="primary" disabled="{{busy||mediaBusy||!first.title}}" bindtap="saveFirst">保存第一次</button>
+    <button class="primary" disabled="{{busy||mediaBusy}}" bindtap="saveFirst">保存第一次</button>
   </view>
 </view>
 
 <!-- 排序与大字 -->
-<view class="shade {{large?'big':''}}" wx:if="{{sheet==='sort'}}" bindtap="closeSheet">
-  <view class="sheet" catchtap="noop">
+<view class="shade {{large?'big':''}}" wx:if="{{sheet==='sort'}}" catchtap="closeSheet" catchtouchmove="noop" style="padding-top:{{panelTop}}px;padding-bottom:{{keyboardHeight}}px">
+  <view class="sheet panel {{keyboardHeight?'typing':''}}" catchtap="noop">
     <view class="handle"></view>
     <view class="sheet-head"><text class="sheet-title">排序与大字</text><text class="link" bindtap="closeSheet">完成</text></view>
-    <view class="muted">只影响你自己的首页；顶部宝宝与月龄、当前状态、今日汇总、后续安排、快捷记录保持固定。</view>
-    <view class="sort-row" wx:for="{{order}}" wx:key="*this">
-      <text class="em grow">{{item==='activities'?'活动':item==='nextMeal'?'下一餐':item==='messages'?'置顶留言':'最近记录'}}</text>
-      <text class="mini-btn" data-key="{{item}}" data-dir="-1" bindtap="moveModule">上移</text>
-      <text class="mini-btn" data-key="{{item}}" data-dir="1" bindtap="moveModule">下移</text>
-    </view>
-    <view class="sort-row">
-      <view class="grow"><text class="em">本机暂存（新写入已停用）</text><view class="muted">当前仅本次打开期间保留，退出可能丢失：运行环境未提供可用的安全密钥保管与认证加密，已禁用新的本机暂存写入。旧副本仅在同步确认、明确移除或关闭确认后清理，内存未同步记录保留。</view></view>
-      <switch checked="{{pendingSave}}" bindchange="togglePending" color="#A55028"/>
-    </view>
-    <view class="sort-row">
-      <view class="grow"><text class="em">一年前的今天</text><view class="muted">只在自己有真实往年记录的当天出现；关闭后不再显示，也不删除历史。</view></view>
-      <switch checked="{{memoriesOn}}" bindchange="toggleMemories" color="#A55028"/>
-    </view>
-    <view class="sort-row">
-      <view class="grow"><text class="em">长辈大字（仅自己）</text><view class="muted">放大首页、我家、表单与弹窗文字；长文字换行，不改变其他家人的显示。</view></view>
-      <switch checked="{{large}}" bindchange="toggleLarge" color="#A55028"/>
+    <view class="scroll-clip">
+      <scroll-view class="panel-body panel-scroll" style="{{panelHeight?'height:'+panelHeight+'px':''}}" scroll-y enhanced bounces="{{false}}" scroll-into-view="{{panelTarget}}">
+        <view class="muted">只影响你自己的首页；顶部宝宝与月龄、当前状态、今日汇总、后续安排、快捷记录保持固定。</view>
+        <view class="sort-row" wx:for="{{order}}" wx:key="*this">
+          <text class="em grow">{{item==='activities'?'活动':item==='nextMeal'?'下一餐':item==='messages'?'置顶留言':'最近记录'}}</text>
+          <text class="mini-btn" data-key="{{item}}" data-dir="-1" bindtap="moveModule">上移</text>
+          <text class="mini-btn" data-key="{{item}}" data-dir="1" bindtap="moveModule">下移</text>
+        </view>
+        <view class="sort-row">
+          <view class="grow"><text class="em">本机暂存（新写入已停用）</text><view class="muted">当前仅本次打开期间保留，退出可能丢失：运行环境未提供可用的安全密钥保管与认证加密，已禁用新的本机暂存写入。旧副本仅在同步确认、明确移除或关闭确认后清理，内存未同步记录保留。</view></view>
+          <switch checked="{{pendingSave}}" bindchange="togglePending" color="#A55028"/>
+        </view>
+        <view class="sort-row">
+          <view class="grow"><text class="em">一年前的今天</text><view class="muted">只在自己有真实往年记录的当天出现；关闭后不再显示，也不删除历史。</view></view>
+          <switch checked="{{memoriesOn}}" bindchange="toggleMemories" color="#A55028"/>
+        </view>
+        <view class="sort-row">
+          <view class="grow"><text class="em">长辈大字（仅自己）</text><view class="muted">放大首页、我家、表单与弹窗文字；长文字换行，不改变其他家人的显示。</view></view>
+          <switch checked="{{large}}" bindchange="toggleLarge" color="#A55028"/>
+        </view>
+      </scroll-view>
     </view>
   </view>
 </view>

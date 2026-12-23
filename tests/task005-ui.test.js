@@ -105,6 +105,23 @@ test('任务005-UI：吃饭四页签与更多分组、周日期条选日只显�
   }finally{cleanup()}
 })
 
+test('007 陪伴今天和更多不展示资料库，活动、绘本、玩具各自显示正确库名与添加入口',async()=>{
+  const H=featureHarness()
+  try{
+    await H.store.send()
+    await H.open('play')
+    for(const label of ['今天','活动','绘本','玩具','更多','今天']){
+      await H.click(label)
+      const titles=H.log.lines.map(r=>r.title||'')
+      const actions=H.log.lines.flatMap(r=>(r.actions||[]).map(a=>a.label))
+      assert.doesNotMatch([...titles,...actions].join('|'),/undefined/)
+      const library=['活动','绘本','玩具'].includes(label)
+      assert.deepEqual(titles.filter(t=>t.includes('库 · ')).map(t=>t.split(' · ')[0]),library?[label+'库']:[])
+      if(library)assert.ok(actions.includes('添加'+label))
+    }
+  }finally{delete global.wx}
+})
+
 test('任务005-UI：陪伴主题卡展开/换一组/时长切换，更多含成长树与本周；空库与只读状态',async()=>{
   const H=featureHarness()
   try{

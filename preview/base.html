@@ -27,7 +27,8 @@ dialog::backdrop{background:#372f2970}
 dialog h2{margin:0 0 14px;font-size:21px;font-family:"Songti SC","STSong",serif}
 dialog label{display:block;font-size:14px;color:#76695D;margin-top:12px}
 dialog input,dialog select,dialog textarea{display:block;width:100%;padding:11px 12px;background:#fff;border:1px solid #EAE4D9;border-radius:14px;font:inherit;margin-top:6px;color:#372F29}
-dialog footer{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+dialog{overscroll-behavior:contain}
+dialog footer{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;position:sticky;bottom:0;background:#FCFAF5;padding:6px 0}
 dialog footer button{padding:10px 18px;border-radius:999px;background:#F7E8D3}
 dialog footer button.solid{background:#445E50;color:#FCFAF5}
 .samples{display:none}

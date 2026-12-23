@@ -199,22 +199,24 @@
     </view>
   </block>
 </view>
-<view class="mask {{large?'big':''}}" wx:if="{{fields.length||recording}}" bindtap="cancel">
+<view class="mask {{large?'big':''}}" wx:if="{{fields.length||recording}}" catchtap="cancel" catchtouchmove="noop" style="padding-top:{{panelTop}}px;padding-bottom:{{keyboardHeight}}px">
   <view class="dialog" catchtap="noop" wx:if="{{recording}}">
     <view class="dialog-head">正在录音 · 最长 3 分钟</view>
     <view class="dialog-actions"><view class="act" bindtap="finish" data-cancel="{{true}}">取消</view><view class="act on" bindtap="finish">结束录音</view></view>
   </view>
-  <view class="dialog" catchtap="noop" wx:else>
+  <view class="dialog {{keyboardHeight?'typing':''}}" catchtap="noop" wx:else>
     <view class="dialog-head">{{formTitle}}</view>
-    <scroll-view scroll-y class="fields">
-      <view class="field" wx:for="{{fields}}" wx:key="name">
-        <view class="field-label">{{item.label}}</view>
-        <picker wx:if="{{item.type==='select'}}" range="{{item.options}}" value="{{item.index}}" data-index="{{index}}" bindchange="field"><view class="input select">{{item.value}}　⌄</view></picker>
-        <picker wx:elif="{{item.type==='date'||item.type==='time'}}" mode="{{item.type}}" value="{{item.value}}" data-index="{{index}}" bindchange="field"><view class="input select">{{item.value}}　⌄</view></picker>
-        <textarea cursor-spacing="72" class="input area" wx:elif="{{item.type==='textarea'}}" maxlength="500" value="{{item.value}}" data-index="{{index}}" bindinput="field"/>
-        <input cursor-spacing="72" class="input" wx:else type="{{item.type==='decimal'?'digit':item.type}}" value="{{item.value}}" data-index="{{index}}" maxlength="140" bindinput="field"/>
-      </view>
-    </scroll-view>
+    <view class="scroll-clip">
+      <scroll-view scroll-y enhanced bounces="{{false}}" class="fields panel-scroll" style="{{panelHeight?'height:'+panelHeight+'px':''}}" scroll-into-view="{{panelTarget}}">
+        <view class="field" id="entry-{{index}}" wx:for="{{fields}}" wx:key="name">
+          <view class="field-label">{{item.label}}</view>
+          <picker wx:if="{{item.type==='select'}}" range="{{item.options}}" value="{{item.index}}" data-index="{{index}}" bindchange="field"><view class="input select">{{item.value}}　⌄</view></picker>
+          <picker wx:elif="{{item.type==='date'||item.type==='time'}}" mode="{{item.type}}" value="{{item.value}}" data-index="{{index}}" bindchange="field"><view class="input select">{{item.value}}　⌄</view></picker>
+          <textarea fixed="{{true}}" adjust-position="{{false}}" hold-keyboard="{{true}}" bindfocus="panelKeyboard" bindkeyboardheightchange="panelKeyboard" bindblur="panelBlur" data-target="entry-{{index}}" class="input area" wx:elif="{{item.type==='textarea'}}" maxlength="500" value="{{item.value}}" data-index="{{index}}" bindinput="field"/>
+          <input adjust-position="{{false}}" hold-keyboard="{{true}}" bindfocus="panelKeyboard" bindkeyboardheightchange="panelKeyboard" bindblur="panelBlur" data-target="entry-{{index}}" confirm-type="done" bindconfirm="confirmField" class="input" wx:else type="{{item.type==='decimal'?'digit':item.type}}" value="{{item.value}}" data-index="{{index}}" maxlength="140" bindinput="field"/>
+        </view>
+      </scroll-view>
+    </view>
     <view class="dialog-actions"><view class="act" bindtap="cancel">取消</view><view class="act on" bindtap="submit">确定</view></view>
   </view>
 </view>

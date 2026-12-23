@@ -220,8 +220,12 @@ function ioFor(page){
 }
 function makePage(section){
  return {
-   data:{isRoot:section!=='growth',lines:[],fields:[],current:'',playing:'',position:0,length:1,failed:'',recording:false,large:false},
-   onResize(){if(this.data.isRoot&&this.setData)this.setData({topStyle:require('./layout').headerStyle()})},
+   ...tabbar.panelEvents,
+   data:{...tabbar.panelState,isRoot:section!=='growth',lines:[],fields:[],current:'',playing:'',position:0,length:1,failed:'',recording:false,large:false},
+   onResize(){
+     if(this.data.isRoot&&this.setData)this.setData({topStyle:require('./layout').headerStyle()})
+     this.resizePanel()
+   },
    onLoad(options){this.onResize();this.revision=0;this.io=ioFor(this);this.hub=hub(this.io);this.initialGroup=options&&typeof options.group==='string'?options.group:''},
    async onShow(){
      this.visible=true
@@ -242,16 +246,25 @@ function makePage(section){
    field(e){
      const i=e.currentTarget.dataset.index
      const f=this.data.fields[i]
+     if(!f)return
      let v=e.detail.value
      if(f.type==='select'){f.index=Number(v);v=f.options[f.index]}
      this.setData({['fields['+i+']']:{...f,value:v}})
    },
+   confirmField(e){
+     if(typeof e.detail.value==='string')this.field(e)
+     if(this.data.fields.length===1)this.submit()
+   },
    submit(){
+     if(!this.complete||!this.data.fields.length)return
      const result={}
      this.data.fields.forEach(f=>result[f.name]=String(f.value).trim())
      this.complete(result);this.complete=null;tabbar.setOverlay(this,{fields:[]})
    },
-   cancel(){if(this.complete)this.complete(null);this.complete=null;tabbar.setOverlay(this,{fields:[]})}
+   cancel(){
+     if(this.data.recording||!this.complete)return
+     this.complete(null);this.complete=null;tabbar.setOverlay(this,{fields:[]})
+   }
  }
 }
 module.exports={makePage,closePlayer,ioFor,playerState,playerAction}

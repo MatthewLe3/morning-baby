@@ -210,10 +210,9 @@ view,text,input,textarea,button,picker,scroll-view,image{box-sizing:border-box}
 .text-body{font-size:calc(var(--unit) * 26);color:#76695D;line-height:1.65;white-space:pre-line;margin-top:calc(var(--unit) * 6);word-break:break-word}
 
 /* 表单弹层：底部半屏，遮罩盖住底栏，不能点穿 */
-.mask{background:rgba(55,47,41,.45);position:fixed;top:0;left:0;right:0;bottom:0;z-index:99;display:flex;align-items:flex-end}
-.dialog{background:#FCFAF5;border-radius:calc(var(--unit) * 44) calc(var(--unit) * 44) 0 0;padding:calc(var(--unit) * 34) calc(var(--unit) * 40) calc(calc(var(--unit) * 32) + env(safe-area-inset-bottom));width:100%;max-height:84vh;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain}
+.mask{background:rgba(55,47,41,.45);position:fixed;top:0;left:0;right:0;bottom:0;z-index:99;display:flex;align-items:flex-end;overscroll-behavior:none}
+.dialog{background:#FCFAF5;border-radius:calc(var(--unit) * 44) calc(var(--unit) * 44) 0 0;padding:calc(var(--unit) * 26) calc(var(--unit) * 36) calc(calc(var(--unit) * 20) + env(safe-area-inset-bottom));width:100%;max-height:84vh;display:flex;flex-direction:column;overflow:hidden}
 .dialog-head{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:calc(var(--unit) * 40);font-weight:600;line-height:1.35;color:#372F29;padding:calc(var(--unit) * 4) 0 calc(var(--unit) * 10)}
-.fields{max-height:56vh}
 .field{margin-top:calc(var(--unit) * 22)}
 .field-label{font-size:calc(var(--unit) * 26);color:#76695D;line-height:1.5;margin-bottom:calc(var(--unit) * 8)}
 .input{display:block;width:100%;height:calc(var(--unit) * 96);box-sizing:border-box;padding:0 calc(var(--unit) * 24);background:#FFFFFF;border:calc(var(--unit) * 1) solid #EAE4D9;border-radius:calc(var(--unit) * 22);font-size:calc(var(--unit) * 30);color:#372F29;margin:0}
@@ -286,8 +285,13 @@ view,text,input,textarea,button,picker,scroll-view,image{box-sizing:border-box}
 .big .nm-art{width:calc(var(--unit) * 170)}
 @media (max-width:350px){.nm-art{width:calc(var(--unit) * 186)}.theme-text{width:74%}.theme-body{max-width:calc(var(--unit) * 290)}.theme-art{width:calc(var(--unit) * 260);height:calc(var(--unit) * 355)}.week-day{min-height:56px}.meal-time,.meal-line{line-height:44px;min-height:44px}.nm-actions .act.on,.theme-actions .act.on{padding:0 calc(var(--unit) * 28)}.tabs-inner{gap:calc(var(--unit) * 32)}.week-day .wd,.meal-status{font-size:12px}}
 
-.dialog .fields{flex:0 1 auto;min-height:0;max-height:54vh}
+.dialog .scroll-clip{min-height:0;max-height:54vh;overflow:hidden}
+.dialog .fields{height:100%;overscroll-behavior:contain}
 .dialog .dialog-head,.dialog .dialog-actions{flex:none;word-break:break-word}
+.mask .dialog.typing{max-height:100%;padding:calc(var(--unit) * 16) calc(var(--unit) * 32) calc(var(--unit) * 10)}
+.dialog.typing .dialog-head{font-size:calc(var(--unit) * 34);padding:0 0 calc(var(--unit) * 8)}
+.dialog.typing .dialog-actions{margin-top:calc(var(--unit) * 10)}
+.dialog .dialog-actions .act{min-width:calc(var(--unit) * 144)}
 .feat .week-day .wn{font-weight:400}
 .feat .theme-item .ti-title{display:block;white-space:normal;overflow-wrap:anywhere}
 .feat .theme-item .ti-act{position:absolute;inset:0;right:0;top:0;bottom:0;left:0}
@@ -467,6 +471,26 @@ view,text,input,textarea,button,picker,scroll-view,image{box-sizing:border-box}
 
 /* 底部弹层：半屏，圆角，关闭回原位置 */
 .shade{position:fixed;inset:0;top:0;bottom:0;left:0;right:0;background:rgba(29,35,28,.35);z-index:99;display:flex;align-items:flex-end}
+.record-panel{display:flex;flex-direction:column;width:100%;max-height:100%;overflow:hidden;box-sizing:border-box;padding:calc(var(--unit) * 12) calc(var(--unit) * 32) calc(calc(var(--unit) * 14) + env(safe-area-inset-bottom));background:#FCFAF5;border-radius:calc(var(--unit) * 40) calc(var(--unit) * 40) 0 0}
+.record-panel.typing{padding-bottom:calc(var(--unit) * 6)}
+.record-head,.record-when{display:flex;align-items:center;flex:none}
+.record-head{justify-content:space-between;margin-bottom:calc(var(--unit) * 12)}
+.record-title{font:600 calc(var(--unit) * 36)/1.3 "Songti SC","STSong",serif;color:#372F29}
+.record-head .record-cancel,.record-head .record-save{margin:0;padding:0;width:calc(var(--unit) * 144);min-height:44px;line-height:calc(var(--unit) * 88);font-size:calc(var(--unit) * 30);font-weight:500;border-radius:calc(var(--unit) * 999);background:transparent;color:#445E50}
+.record-head .record-cancel::after,.record-head .record-save::after{border:0}
+.record-head .record-save{color:#fff;background:#445E50;font-weight:600}
+.record-body{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.record-field{display:block;box-sizing:border-box;width:100%;height:calc(var(--unit) * 134);padding:calc(var(--unit) * 16) calc(var(--unit) * 20);font-size:calc(var(--unit) * 32);line-height:1.5;border:1px solid #EAE4D9;background:#fff;border-radius:calc(var(--unit) * 22);resize:none}
+.record-field.milk-field{height:calc(var(--unit) * 96)}
+.record-error{color:#9E431D;font-size:calc(var(--unit) * 27);margin-top:calc(var(--unit) * 10)}
+.record-when{gap:calc(var(--unit) * 14);margin-top:calc(var(--unit) * 10);flex-wrap:wrap}
+.record-pick{display:flex;align-items:center;min-height:44px;padding:0 calc(var(--unit) * 22);border-radius:calc(var(--unit) * 999);background:#F7E8D3;color:#5F4633;font-size:calc(var(--unit) * 28);border:0}
+.record-note{margin-left:auto;font-size:calc(var(--unit) * 25);color:#76695D}
+.big .record-field,.big .record-title{font-size:calc(var(--unit) * 38)}
+.big .record-head button,.big .record-pick,.big .record-error{font-size:calc(var(--unit) * 33)}
+.big .record-field{height:calc(var(--unit) * 154)}
+.big .milk-field{height:calc(var(--unit) * 106)}
+.big .record-note{font-size:calc(var(--unit) * 30)}
 .sheet{background:#FCFAF5;padding:0 calc(var(--unit) * 40) calc(calc(var(--unit) * 30) + env(safe-area-inset-bottom));border-radius:calc(var(--unit) * 44) calc(var(--unit) * 44) 0 0;width:100%;box-sizing:border-box;max-height:84vh;overflow-y:auto;overscroll-behavior:contain;display:block}
 .handle{width:calc(var(--unit) * 72);height:calc(var(--unit) * 8);border-radius:calc(var(--unit) * 4);background:#D8CFC0;margin:calc(var(--unit) * 16) auto calc(var(--unit) * 10)}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--unit) * 16);min-height:calc(var(--unit) * 88)}
@@ -496,7 +520,7 @@ view,text,input,textarea,button,picker,scroll-view,image{box-sizing:border-box}
 /* 交接单 */
 .handoff-status{font-size:calc(var(--unit) * 28);font-weight:600;line-height:1.5;color:#372F29;padding:calc(var(--unit) * 6) 0 calc(var(--unit) * 10)}
 .handoff-claim{padding:calc(var(--unit) * 8) 0}
-.slip{max-height:34vh;margin:calc(var(--unit) * 10) 0 calc(var(--unit) * 4)}
+.slip{margin:calc(var(--unit) * 10) 0 calc(var(--unit) * 4)}
 .slip-title{font-size:calc(var(--unit) * 27);font-weight:600;color:#372F29;line-height:1.5;margin:calc(var(--unit) * 8) 0}
 .slip-block{padding:calc(var(--unit) * 10) 0;border-bottom:calc(var(--unit) * 1) solid #EAE4D9}
 .slip-h{font-size:calc(var(--unit) * 25);font-weight:600;color:#445E50;margin-bottom:calc(var(--unit) * 4)}
@@ -602,6 +626,17 @@ view,text,input,textarea,button,picker,scroll-view,image{box-sizing:border-box}
 .big .more-sheet .more-item{min-height:calc(var(--unit) * 96)}
 .big .sheet .more-foot{flex-wrap:wrap}
 .big .sheet textarea.box{line-height:1.5}
+.shade{overscroll-behavior:none}
+.sheet.panel{display:flex;flex-direction:column;overflow:hidden;padding-bottom:calc(calc(var(--unit) * 16) + env(safe-area-inset-bottom))}
+.panel .handle,.panel .sheet-head,.panel .primary{flex:none}
+.panel .sheet-head{margin-bottom:calc(var(--unit) * 10)}
+.shade .scroll-clip{min-height:0;overflow:hidden}
+.shade .scroll-clip .panel-body,.shade .scroll-clip .record-body{height:100%;overscroll-behavior:contain}
+.panel .primary{margin:calc(var(--unit) * 14) 0 0;min-height:44px}
+.panel .box.memo,.big .panel .box.memo{height:calc(var(--unit) * 162);min-height:0;padding:calc(var(--unit) * 16) calc(var(--unit) * 20);line-height:1.5}
+.sheet.panel.typing{max-height:100%;padding-bottom:calc(var(--unit) * 10)}
+.panel.typing .handle{display:none}
+.panel.typing .sheet-head{margin:0}
 
 .wrap.family{padding:calc(var(--unit) * 10) calc(var(--unit) * 40) calc(calc(var(--unit) * 190) + env(safe-area-inset-bottom));max-width:680px;margin:auto}
 .page-title{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:calc(var(--unit) * 52);font-weight:600;line-height:1.3;color:#372F29;padding:calc(var(--unit) * 16) 0 calc(var(--unit) * 22)}
@@ -745,7 +780,8 @@ dialog::backdrop{background:#372f2970}
 dialog h2{margin:0 0 14px;font-size:21px;font-family:"Songti SC","STSong",serif}
 dialog label{display:block;font-size:14px;color:#76695D;margin-top:12px}
 dialog input,dialog select,dialog textarea{display:block;width:100%;padding:11px 12px;background:#fff;border:1px solid #EAE4D9;border-radius:14px;font:inherit;margin-top:6px;color:#372F29}
-dialog footer{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+dialog{overscroll-behavior:contain}
+dialog footer{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;position:sticky;bottom:0;background:#FCFAF5;padding:6px 0}
 dialog footer button{padding:10px 18px;border-radius:999px;background:#F7E8D3}
 dialog footer button.solid{background:#445E50;color:#FCFAF5}
 .samples{display:none}
@@ -4212,6 +4248,7 @@ function play(h){
      if(write){c.off=toggle(c.off,k);q.off=null;await commit()}
      else{q.off=toggle(off,k)}
    },!off.includes(k))),'toolbar')
+   return
  }
  if(tab===4){
    const firsts=h.read('firsts',[])
@@ -4262,6 +4299,7 @@ function play(h){
    return
  }
  const type=['','game','book','toy'][tab]
+ if(!type)return
  const lang=type==='book'?['zh','en'][tabs('lang',['中文书架','英文书架'],c.lang==='zh'?0:1)]:''
  const filter=tabs('filter',['全部','适合当前','喜欢','家里有','自建'])
  const term=h.search()
@@ -5323,7 +5361,52 @@ function setOverlay(page,patch){
   const hidden=hasOverlay({...page.data,...patch})
   const bar=typeof page.getTabBar==='function'&&page.getTabBar()
   if(bar&&bar.setData&&!!(bar.data&&bar.data.covered)!==hidden)bar.setData({covered:hidden})
-  page.setData(patch)
+  let panelTop=0
+  if(hidden&&page.data.isRoot!==false){
+    try{panelTop=wx.getMenuButtonBoundingClientRect().bottom+6}catch(_){}
+    if(!panelTop)panelTop=78
+  }
+  layoutPanel(page,{...panelState,panelTop,...patch})
+}
+// 弹层切换时重置键盘占位和滚动锚点，避免上一个表单的高度影响下一张面板。
+const panelState={keyboardHeight:0,panelTarget:'',panelHeight:0}
+// scroll-view 的百分比高度在自动收缩的 flex 面板内不可靠。只在内容超高时
+// 指定正文实际可用的像素高度，短表单仍随内容自然增高。
+function layoutPanel(page,patch,target=''){
+  const revision=page.panelRevision=(page.panelRevision||0)+1
+  page.setData({...patch,panelHeight:0,panelTarget:''},()=>{
+    if(revision!==page.panelRevision||!hasOverlay(page.data)||page.data.recording)return
+    if(typeof wx==='undefined'||!wx.createSelectorQuery)return
+    // 表单直接挂在页面下。使用页面作用域，避免把 Page 当作自定义组件查询。
+    const query=wx.createSelectorQuery()
+    query.select('.scroll-clip').boundingClientRect()
+    query.select('.panel-scroll').boundingClientRect()
+    query.exec(([clip,body])=>{
+      if(revision!==page.panelRevision||!clip||!body)return
+      const focus=()=>{
+        if(target&&revision===page.panelRevision)page.setData({panelTarget:target})
+      }
+      if(body.height>clip.height&&clip.height>0)page.setData({panelHeight:Math.floor(clip.height)},focus)
+      else focus()
+    })
+  })
+}
+const panelEvents={
+  resizePanel(){
+    if(hasOverlay(this.data))layoutPanel(this,{},this.data.panelTarget)
+  },
+  panelKeyboard(e){
+    if(!hasOverlay(this.data))return
+    const height=Number(e.detail.height)
+    const target=e.currentTarget.dataset.target||''
+    if(Number.isFinite(height)&&height>=0&&height!==this.data.keyboardHeight){
+      // 先等键盘占位完成布局，再定位输入框，否则滚动距离仍按原高度计算。
+      layoutPanel(this,{keyboardHeight:height},height>0?target:'')
+    }else if(target&&target!==this.data.panelTarget)this.setData({panelTarget:target})
+  },
+  panelBlur(){
+    if(this.data.keyboardHeight||this.data.panelTarget)layoutPanel(this,panelState)
+  }
 }
 function sync(page,route,large){
   if(!page||typeof page.getTabBar!=='function')return -1
@@ -5347,7 +5430,7 @@ function sync(page,route,large){
 function largeFor(state){
   return !!(state&&state.space&&state.space.prefs&&state.space.prefs.large)
 }
-module.exports={hasOverlay,setOverlay,TABS,indexOfRoute,indexOfPage,sync,largeFor}
+module.exports={hasOverlay,setOverlay,panelState,panelEvents,TABS,indexOfRoute,indexOfPage,sync,largeFor}
 
 return module.exports})();
 modules['./layout']=(()=>{const module={};
@@ -5683,7 +5766,15 @@ function renderMoreSheet(){
 }
 function openAdd(kind){
  const t=types.find(x=>x.id===kind);if(!t)return
- editor.innerHTML=`<div class="shade" data-close-shade><div class="sheet-wrap"><div class="sheet"><div class="handle"></div><div class="sheet-head"><span class="sheet-title">记录${t.label}</span><span class="link" data-close>取消</span></div><form id="add" data-kind="${kind}"><input class="box" name="value" placeholder="${esc(t.hint)}" maxlength="${kind==='milk'?4:140}" required><div class="when-row"><span class="pick-pill">发生时间 现在</span></div><button class="primary">保存记录</button></form></div></div></div>`
+ const now=Date.now(),{day,clock}=require('./model')
+ const field=kind==='milk'?'<input class="record-field milk-field" inputmode="numeric" maxlength="4" name="value" required placeholder="'+esc(t.hint)+'">':'<textarea class="record-field" name="value" required maxlength="140" placeholder="'+esc(t.hint)+'"></textarea>'
+ editor.innerHTML=`<div class="shade record-shade" data-close-shade><form id="add" class="sheet-wrap record-panel" data-kind="${kind}">
+  <div class="record-head"><button type="button" class="record-cancel" data-close>取消</button><span class="record-title">记录${kind==='play'?'陪伴':t.label}</span><button class="record-save">保存</button></div>
+  <div class="record-body">${field}<div class="record-when">
+   <input class="record-pick" aria-label="发生日期" type="date" name="date" value="${day(now)}" max="${day(now)}" required>
+   <input class="record-pick" aria-label="发生时间" type="time" name="time" value="${clock(now)}" required>
+  </div></div></form></div>`
+ editor.querySelector('.record-field').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();e.target.form.requestSubmit()}}
  editor.querySelector('[data-close]').onclick=()=>{editor.innerHTML=''}
  editor.querySelector('[data-close-shade]').addEventListener('click',e=>{if(e.target.matches('[data-close-shade]'))editor.innerHTML=''})
  editor.querySelector('#add [name=value]').focus()
@@ -5743,15 +5834,18 @@ document.addEventListener('submit',async e=>{
  if(e.target.id!=='baby'&&e.target.id!=='add')return
  e.preventDefault()
  const f=e.target,d=Object.fromEntries(new FormData(f))
- const submit=f.querySelector('.primary')
+ const submit=f.querySelector('.primary,.record-save')
  if(submit.disabled)return
  submit.disabled=true
  try{
   if(f.id==='baby'){await store.saveBaby({...d,earlyDays:Number(d.earlyDays)});editor.innerHTML='';return render(returnTo)}
   const kind=f.dataset.kind
-  await store.add(kind,d.value,Date.now().toString(36)+'-demo')
+  const at=require('./records').timeOf(d.date,d.time)
+  const result=await require('./sync').record(io,store.send,{uid:state.me,child:state.child},'add',{kind,value:d.value,at,id:Date.now().toString(36)+'-demo'})
+  if(!result.ok){submit.disabled=false;io.toast(result.message);return}
   editor.innerHTML=''
   await render()
+  io.toast('已保存记录')
  }catch(err){alert(err.message);submit.disabled=false}
 })
 function browserIO(){
@@ -5815,7 +5909,14 @@ function browserIO(){
   },
   exportFile:async()=>({ok:true,local:true,saved:true}),
   readText:async()=>'',
-  judge:async()=>'',chooseValue:async()=>''
+  async judge(message){
+   const result=await ask(message,[['choice','如何记录','同一次',['同一次','另一次']]])
+   return result?(result.choice==='同一次'?'same':'separate'):''
+  },
+  async chooseValue(existing,current){
+   const result=await ask('两次奶量不同',[['choice','以哪次为准','已有 '+existing,['已有 '+existing,'本次 '+current]]])
+   return result?(result.choice.startsWith('已有')?'match':'new'):''
+  }
  }
 }
 drawNav()

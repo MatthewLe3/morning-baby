@@ -109,7 +109,15 @@ function renderMoreSheet(){
 }
 function openAdd(kind){
  const t=types.find(x=>x.id===kind);if(!t)return
- editor.innerHTML=`<div class="shade" data-close-shade><div class="sheet-wrap"><div class="sheet"><div class="handle"></div><div class="sheet-head"><span class="sheet-title">记录${t.label}</span><span class="link" data-close>取消</span></div><form id="add" data-kind="${kind}"><input class="box" name="value" placeholder="${esc(t.hint)}" maxlength="${kind==='milk'?4:140}" required><div class="when-row"><span class="pick-pill">发生时间 现在</span></div><button class="primary">保存记录</button></form></div></div></div>`
+ const now=Date.now(),{day,clock}=require('./model')
+ const field=kind==='milk'?'<input class="record-field milk-field" inputmode="numeric" maxlength="4" name="value" required placeholder="'+esc(t.hint)+'">':'<textarea class="record-field" name="value" required maxlength="140" placeholder="'+esc(t.hint)+'"></textarea>'
+ editor.innerHTML=`<div class="shade record-shade" data-close-shade><form id="add" class="sheet-wrap record-panel" data-kind="${kind}">
+  <div class="record-head"><button type="button" class="record-cancel" data-close>取消</button><span class="record-title">记录${kind==='play'?'陪伴':t.label}</span><button class="record-save">保存</button></div>
+  <div class="record-body">${field}<div class="record-when">
+   <input class="record-pick" aria-label="发生日期" type="date" name="date" value="${day(now)}" max="${day(now)}" required>
+   <input class="record-pick" aria-label="发生时间" type="time" name="time" value="${clock(now)}" required>
+  </div></div></form></div>`
+ editor.querySelector('.record-field').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();e.target.form.requestSubmit()}}
  editor.querySelector('[data-close]').onclick=()=>{editor.innerHTML=''}
  editor.querySelector('[data-close-shade]').addEventListener('click',e=>{if(e.target.matches('[data-close-shade]'))editor.innerHTML=''})
  editor.querySelector('#add [name=value]').focus()
@@ -169,15 +177,18 @@ document.addEventListener('submit',async e=>{
  if(e.target.id!=='baby'&&e.target.id!=='add')return
  e.preventDefault()
  const f=e.target,d=Object.fromEntries(new FormData(f))
- const submit=f.querySelector('.primary')
+ const submit=f.querySelector('.primary,.record-save')
  if(submit.disabled)return
  submit.disabled=true
  try{
   if(f.id==='baby'){await store.saveBaby({...d,earlyDays:Number(d.earlyDays)});editor.innerHTML='';return render(returnTo)}
   const kind=f.dataset.kind
-  await store.add(kind,d.value,Date.now().toString(36)+'-demo')
+  const at=require('./records').timeOf(d.date,d.time)
+  const result=await require('./sync').record(io,store.send,{uid:state.me,child:state.child},'add',{kind,value:d.value,at,id:Date.now().toString(36)+'-demo'})
+  if(!result.ok){submit.disabled=false;io.toast(result.message);return}
   editor.innerHTML=''
   await render()
+  io.toast('已保存记录')
  }catch(err){alert(err.message);submit.disabled=false}
 })
 function browserIO(){
@@ -241,7 +252,14 @@ function browserIO(){
   },
   exportFile:async()=>({ok:true,local:true,saved:true}),
   readText:async()=>'',
-  judge:async()=>'',chooseValue:async()=>''
+  async judge(message){
+   const result=await ask(message,[['choice','如何记录','同一次',['同一次','另一次']]])
+   return result?(result.choice==='同一次'?'same':'separate'):''
+  },
+  async chooseValue(existing,current){
+   const result=await ask('两次奶量不同',[['choice','以哪次为准','已有 '+existing,['已有 '+existing,'本次 '+current]]])
+   return result?(result.choice.startsWith('已有')?'match':'new'):''
+  }
  }
 }
 drawNav()

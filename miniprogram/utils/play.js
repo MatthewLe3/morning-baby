@@ -341,6 +341,7 @@ function play(h){
      if(write){c.off=toggle(c.off,k);q.off=null;await commit()}
      else{q.off=toggle(off,k)}
    },!off.includes(k))),'toolbar')
+   return
  }
  if(tab===4){
    const firsts=h.read('firsts',[])
@@ -391,6 +392,7 @@ function play(h){
    return
  }
  const type=['','game','book','toy'][tab]
+ if(!type)return
  const lang=type==='book'?['zh','en'][tabs('lang',['中文书架','英文书架'],c.lang==='zh'?0:1)]:''
  const filter=tabs('filter',['全部','适合当前','喜欢','家里有','自建'])
  const term=h.search()

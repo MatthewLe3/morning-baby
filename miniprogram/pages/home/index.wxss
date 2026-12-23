@@ -117,6 +117,26 @@
 
 /* 底部弹层：半屏，圆角，关闭回原位置 */
 .shade{position:fixed;inset:0;top:0;bottom:0;left:0;right:0;background:rgba(29,35,28,.35);z-index:99;display:flex;align-items:flex-end}
+.record-panel{display:flex;flex-direction:column;width:100%;max-height:100%;overflow:hidden;box-sizing:border-box;padding:12rpx 32rpx calc(14rpx + env(safe-area-inset-bottom));background:#FCFAF5;border-radius:40rpx 40rpx 0 0}
+.record-panel.typing{padding-bottom:6rpx}
+.record-head,.record-when{display:flex;align-items:center;flex:none}
+.record-head{justify-content:space-between;margin-bottom:12rpx}
+.record-title{font:600 36rpx/1.3 "Songti SC","STSong",serif;color:#372F29}
+.record-head .record-cancel,.record-head .record-save{margin:0;padding:0;width:144rpx;min-height:44px;line-height:88rpx;font-size:30rpx;font-weight:500;border-radius:999rpx;background:transparent;color:#445E50}
+.record-head .record-cancel::after,.record-head .record-save::after{border:0}
+.record-head .record-save{color:#fff;background:#445E50;font-weight:600}
+.record-body{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.record-field{display:block;box-sizing:border-box;width:100%;height:134rpx;padding:16rpx 20rpx;font-size:32rpx;line-height:1.5;border:1px solid #EAE4D9;background:#fff;border-radius:22rpx;resize:none}
+.record-field.milk-field{height:96rpx}
+.record-error{color:#9E431D;font-size:27rpx;margin-top:10rpx}
+.record-when{gap:14rpx;margin-top:10rpx;flex-wrap:wrap}
+.record-pick{display:flex;align-items:center;min-height:44px;padding:0 22rpx;border-radius:999rpx;background:#F7E8D3;color:#5F4633;font-size:28rpx;border:0}
+.record-note{margin-left:auto;font-size:25rpx;color:#76695D}
+.big .record-field,.big .record-title{font-size:38rpx}
+.big .record-head button,.big .record-pick,.big .record-error{font-size:33rpx}
+.big .record-field{height:154rpx}
+.big .milk-field{height:106rpx}
+.big .record-note{font-size:30rpx}
 .sheet{background:#FCFAF5;padding:0 40rpx calc(30rpx + env(safe-area-inset-bottom));border-radius:44rpx 44rpx 0 0;width:100%;box-sizing:border-box;max-height:84vh;overflow-y:auto;overscroll-behavior:contain;display:block}
 .handle{width:72rpx;height:8rpx;border-radius:4rpx;background:#D8CFC0;margin:16rpx auto 10rpx}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:16rpx;min-height:88rpx}
@@ -146,7 +166,7 @@
 /* 交接单 */
 .handoff-status{font-size:28rpx;font-weight:600;line-height:1.5;color:#372F29;padding:6rpx 0 10rpx}
 .handoff-claim{padding:8rpx 0}
-.slip{max-height:34vh;margin:10rpx 0 4rpx}
+.slip{margin:10rpx 0 4rpx}
 .slip-title{font-size:27rpx;font-weight:600;color:#372F29;line-height:1.5;margin:8rpx 0}
 .slip-block{padding:10rpx 0;border-bottom:1rpx solid #EAE4D9}
 .slip-h{font-size:25rpx;font-weight:600;color:#445E50;margin-bottom:4rpx}
@@ -252,3 +272,14 @@
 .big .more-sheet .more-item{min-height:96rpx}
 .big .sheet .more-foot{flex-wrap:wrap}
 .big .sheet textarea.box{line-height:1.5}
+.shade{overscroll-behavior:none}
+.sheet.panel{display:flex;flex-direction:column;overflow:hidden;padding-bottom:calc(16rpx + env(safe-area-inset-bottom))}
+.panel .handle,.panel .sheet-head,.panel .primary{flex:none}
+.panel .sheet-head{margin-bottom:10rpx}
+.shade .scroll-clip{min-height:0;overflow:hidden}
+.shade .scroll-clip .panel-body,.shade .scroll-clip .record-body{height:100%;overscroll-behavior:contain}
+.panel .primary{margin:14rpx 0 0;min-height:44px}
+.panel .box.memo,.big .panel .box.memo{height:162rpx;min-height:0;padding:16rpx 20rpx;line-height:1.5}
+.sheet.panel.typing{max-height:100%;padding-bottom:10rpx}
+.panel.typing .handle{display:none}
+.panel.typing .sheet-head{margin:0}
