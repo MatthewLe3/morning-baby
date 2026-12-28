@@ -102,7 +102,7 @@ Page({
      else s.weatherNote=status
      refresh()
    }
-   if(!manual&&(!wx.getFuzzyLocation||!wx.cloud))return show('离线样版无法定位。请在已开通定位和地图服务的微信小程序内使用。')
+   if(!manual&&(!wx.getFuzzyLocation||!wx.cloud))return show(profile.demo?'离线样版无法定位。请在微信小程序内使用。':'当前微信版本不支持定位，请手选城市或更新微信。')
    show(manual?'正在查询市中心…':'正在获取大致位置…',[],true)
    try{
      const source=manual?explore.centers[s.center]:null

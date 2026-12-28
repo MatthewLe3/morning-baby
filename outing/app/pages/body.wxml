@@ -133,10 +133,10 @@
   <view class="row mini strong" data-a="privacy" bindtap="act">隐私与数据管理<text>{{privacy?'收起':'展开'}}</text></view>
   <view hidden="{{!privacy}}" class="box">
    <view class="sub">{{demo?'网页演示只写入当前浏览器，不连接个人云服务。':'微信版使用微信身份同步个人数据。不会收集手机号码，也不会把收藏分享给其他人。'}}</view>
-   <view class="para">保存内容包括地点名称和场所坐标、玩法、示例行程及出行偏好。定位查询使用腾讯地图，天气查询向 Open-Meteo 提供取整到 0.1° 的位置。不保存出发坐标。</view>
+   <view class="para">云同步保存收藏地点名称、地址及场所坐标、收藏玩法、行程和出行偏好。定位查询使用腾讯地图，天气查询向 Open-Meteo 提供取整到 0.1° 的位置。不保存出发坐标。</view>
    <view class="danger" data-a="erase" bindtap="act">删除个人数据</view>
   </view>
-  <view class="note">关于早安呀　·　亲子探索版 0.3</view>
+  <view class="box"><view class="strong">关于早安呀</view><view class="para">找附近和周边城市的亲子好去处，查看天气，安排出行。在家也能挑选亲子小游戏，和宝宝一起玩。</view><view class="sub">亲子探索版 1.0.1</view></view>
  </view>
  <view hidden="{{!detail}}">
   <view class="row section"><view class="link" data-a="back" bindtap="act">‹ 返回</view><view class="line saveButton" data-a="save" bindtap="act"><image class="pin" src="../art/saved{{marked?'-on':''}}.svg"/>{{marked?'已收藏':'收藏'}}</view></view>
