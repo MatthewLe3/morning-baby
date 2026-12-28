@@ -1,0 +1,12 @@
+{
+  "cloudfunctionRoot":"cloudfunctions/",
+  "appid": "wx2c4c9cc93ae92480",
+  "projectname": "morning-outing-preview",
+  "description": "早安呀 · 亲子探索原型",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "app/",
+  "setting": {
+    "es6": true,
+    "minified": true
+  }
+}

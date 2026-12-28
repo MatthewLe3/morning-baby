@@ -1,0 +1,10 @@
+{
+  "name": "outing-search",
+  "version": "0.2.0",
+  "private": true,
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "5.0.1-beta.2"
+  }
+}
+

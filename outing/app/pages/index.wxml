@@ -1,0 +1,84 @@
+<view class="page">
+ <view class="row top" hidden="{{tab===1&&live}}">
+  <picker mode="selector" range="{{areas}}" value="{{area}}" data-a="area" bindchange="act"><view class="line"><image class="pin" src="../art/near.svg"/>{{location}} ﹀</view></picker>
+  <text class="demo">示例数据 · 未定位</text>
+ </view>
+ <view hidden="{{detail}}">
+  <view class="row head"><text class="title">{{heading}}</text><text class="small">纠正 12 个月</text></view>
+  <view hidden="{{tab!==0}}">
+   <view class="hero" data-a="open" data-n="{{featured.id}}" bindtap="act">
+    <image class="cover" mode="aspectFill" src="../art/{{featured.art}}.svg"/>
+    <view class="weather">{{sky}}</view>
+    <view class="row foot"><view><view class="bold">{{hero}}</view><view class="sub">{{featured.name}} · {{featured.km}} km · {{featured.fee}}</view></view><view class="go">出发前看看 ›</view></view>
+   </view>
+   <view class="row section"><text>今天想怎么过？</text><text class="link" data-a="near" data-n="0" bindtap="act">找附近 ›</text></view>
+   <view class="row quick">
+    <view data-a="near" data-n="1" bindtap="act"><image src="../art/farm.svg"/>免费遛娃</view>
+    <view data-a="near" data-n="2" bindtap="act"><image src="../art/sea.svg"/>室内逛逛</view>
+    <view data-a="city" bindtap="act"><image src="../art/book.svg"/>周边城市</view>
+    <view data-a="near" data-n="6" bindtap="act"><image src="../art/cafe.svg"/>推车友好</view>
+   </view>
+   <view class="row nearby" data-a="near" data-n="0" bindtap="act"><image class="pin" src="../art/near.svg"/><view class="grow"><view class="strong">按当前位置找灵感</view><view class="sub">从附近公园到周边城市</view></view>去定位 ›</view>
+   <view class="row section"><text>在家也好玩</text><text class="link" data-a="draw" bindtap="act">抽个盲盒 ›</text></view>
+   <view class="item peach" data-a="game" data-n="0" bindtap="act"><image class="thumb" src="../art/bear.svg"/><view class="grow"><view class="bold">小熊躲哪儿了？</view><view class="sub">和宝宝玩一场躲猫猫</view></view><text>›</text></view>
+  </view>
+  <view hidden="{{tab!==1}}">
+   <view class="switch row"><view class="{{scope===0?'chosen':''}}" data-a="scope" data-n="0" bindtap="act">附近游</view><view class="{{scope===1?'chosen':''}}" data-a="scope" data-n="1" bindtap="act">周边城市游</view></view>
+   <view class="go" data-a="locate" bindtap="act">{{busy?'正在查询…':'定位查找 · '+scopeName}}</view>
+   <view class="sub">点击后使用大致位置，由云函数向腾讯地图查询，不持续定位。{{scope?'搜索 180 公里内最多 3 个邻市。':'搜索约 15 公里内的场所。'}}</view>
+   <view hidden="{{!live}}">
+    <view class="section row">找什么？<text class="link" data-a="sample" bindtap="act">返回示例</text></view>
+    <view class="filters"><view wx:for="{{kinds}}" wx:key="id" class="chip {{kind===item.id?'on':''}}" data-a="kind" data-n="{{item.id}}" bindtap="act">{{item.name}}</view></view>
+    <view class="note">{{status}}</view>
+    <view wx:for="{{results}}" wx:key="index" class="box action" data-a="map" data-n="{{index}}" bindtap="act"><view class="strong">{{item.name}}</view><view class="sub">{{item.city}} · 直线约 {{item.km}} km</view><view class="sub">{{item.address}}</view><view class="hint">在地图中查看 ›</view></view>
+    <view class="note" hidden="{{!results.length}}">数据来自腾讯地图，低龄准入和母婴设施请在出发前向场馆确认。</view>
+   </view>
+   <view hidden="{{live||scope!==1}}">
+    <view class="section">邻市灵感 · 示例</view>
+    <view wx:for="{{cities}}" wx:key="name" class="item"><image mode="aspectFill" class="thumb" src="../art/{{item.art}}.svg"/><view class="grow"><view class="strong">{{item.name}}</view><view class="sub">约 {{item.km}} km · {{item.idea}}</view></view></view>
+   </view>
+   <view hidden="{{live||scope!==0}}">
+   <view class="section">附近灵感 · 示例</view>
+   <view class="filters"><view wx:for="{{filters}}" wx:key="id" class="chip {{filter===item.id?'on':''}}" data-a="filter" data-n="{{item.id}}" bindtap="act">{{item.name}}</view></view>
+   <view class="row section"><text>找到 {{list.length}} 个地方</text><text hidden="{{!list.length}}" class="link" data-a="decide" bindtap="act">帮我选一个 ›</text></view>
+   <view hidden="{{list.length>0}}" class="box">这里没有符合条件的地点，换个片区或筛选条件试试。</view>
+   <view wx:for="{{list}}" wx:key="id" class="item" data-a="open" data-n="{{item.id}}" bindtap="act">
+    <image class="thumb big" mode="aspectFill" src="../art/{{item.art}}.svg"/>
+    <view class="grow"><view class="bold">{{item.name}}</view><view class="sub">{{item.km}} km · {{item.env}} · {{item.fee}}</view><view class="hint">{{item.title}}</view></view>›
+   </view>
+   <view class="note">按示例距离排序，时长包含往返。地点和价格均为虚构，未连接地图或美团。</view></view>
+  </view>
+  <view hidden="{{tab!==2}}">
+   <view class="box peach">
+    <image class="toy" src="../art/{{game.art}}.svg"/>
+    <view class="bold">{{game.title}}</view><view class="sub">{{game.tag}}</view>
+    <view class="para">{{game.how}}</view><view class="hint">看宝宝的反应</view><view class="para">{{game.next}}</view>
+    <view class="go" data-a="draw" bindtap="act">再抽一个玩法</view>
+   </view>
+   <view class="section">换个场景</view>
+   <view wx:for="{{games}}" wx:key="id" class="row mini" data-a="game" data-n="{{item.id}}" bindtap="act">{{item.title}}<text class="small">{{item.tag}} ›</text></view>
+  </view>
+  <view hidden="{{tab!==3}}">
+   <view class="box">
+    <view class="row"><text class="bold">{{dest.name}}</text><text class="link" data-a="near" data-n="0" bindtap="act">换个地方 ›</text></view>
+    <picker mode="selector" range="{{starts}}" value="{{start}}" data-a="start" bindchange="act"><view class="choice">出发时间　{{startTime}} ﹀</view></picker>
+    <view wx:for="{{route}}" wx:key="clock" class="step"><text class="clock">{{item.clock}}</text><view class="grow"><view class="strong">{{item.name}}</view><view class="sub">{{item.desc}}</view></view></view>
+    <view class="go" data-a="check" bindtap="act">{{check?'收起清单':'查看出门清单'}}</view>
+    <view class="para" hidden="{{!check}}">尿布、湿巾、备用衣物和日常喂养用品。出门前确认开放时间、低龄准入和推车通道。</view>
+   </view>
+   <view class="note">示例行程仅供体验，路程时间为模拟估算。</view>
+  </view>
+ </view>
+ <view hidden="{{!detail}}">
+  <view class="section link" data-a="back" bindtap="act">‹ 返回</view>
+  <view class="hero"><image class="cover" mode="aspectFill" src="../art/{{pick.art}}.svg"/><view class="foot"><view class="bold">{{pick.name}}</view><view class="sub">{{pick.km}} km · {{pick.env}} · {{pick.fee}} · 游玩约 {{pick.mins}} 分钟</view></view></view>
+  <view class="section">一岁宝宝怎么玩</view>
+  <view class="box"><view class="bold">{{pick.title}}</view><view class="para">{{pick.how}}</view><view class="hint">接下来呢？</view><view class="para">{{pick.next}}</view></view>
+  <view class="section">出发前确认</view>
+  <view class="box">推车　{{pick.cart}}<view class="para">母婴室　{{pick.room}}</view>{{pick.notice}}</view>
+  <view class="go action" data-a="add" bindtap="act">用这里安排半天</view>
+  <view class="note">场所与设施为演示数据，不提供实际导航或购票。</view>
+ </view>
+</view>
+<view class="tabs"><view wx:for="{{tabs}}" wx:key="id" class="tab {{tab===item.id?'active':''}}" data-a="tab" data-n="{{item.id}}" bindtap="act"><image src="../art/{{item.art}}.svg"/>{{item.name}}</view></view>
+

@@ -1,0 +1,210 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>早安呀 · 亲子探索</title><style>body{background:#fcfaf3;color:#1f4037;font-family:"PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.5}
+view{box-sizing:border-box}
+[hidden]{display:none!important}
+.page{padding:16px 18px calc(87px + env(safe-area-inset-bottom))}
+.row,.line,.item,.tabs,.step{display:flex;align-items:center}
+.row,.tabs{justify-content:space-between}
+.line,.strong,.go,.top,.tab,.quick,.hint,.choice{font-weight:600}
+.pin{width:18px;height:18px;margin-right:4.5px}
+.demo,.small,.sub,.note{color:#64746c;font-size:12px;font-weight:400}
+.demo{border-radius:5px;background:#f3eee0;color:#776142;padding:3px 7px;font-size:11px}
+.head{margin:15px 0 12.5px;align-items:baseline}
+.title{font-size:24px;font-weight:750;letter-spacing:0.5px}
+.hero,.box,.item{background:white;border-radius:18px;overflow:hidden;box-shadow:0 2.5px 10px #6544200b;border:1px solid #efece1}
+.hero{position:relative}
+.cover{width:100%;height:165px;display:block}
+.weather{position:absolute;top:11px;left:12px;background:#fffdf2ed;border-radius:30px;padding:4px 10px;font-size:11.5px;font-weight:600}
+.foot,.box{padding:15px}
+.bold,.section{font-size:17px;font-weight:700}
+.sub{margin-top:3px;line-height:1.65}
+.go,.on{color:white;background:#21674e}
+.go{padding:10px 12px;font-size:14px;text-align:center;border-radius:24px}
+.foot .go{font-size:12.5px;padding:8.5px 11px}
+.section{margin:19px 0 10px}
+.link,.hint{font-size:13px;color:#236d53;font-weight:600}
+.quick{font-size:12.5px;padding:0 3px;text-align:center}
+.quick img,.toy{display:block;width:50px;height:50px;border-radius:17px;margin:0 auto 6px}
+.item{padding:11px;margin-bottom:9px}
+.item .bold{font-size:15.5px}
+.peach{background:#fff1d9;border-color:#f6e6c8}
+.thumb{width:58px;height:58px;border-radius:13px;margin-right:11px}
+.big{width:72px;height:72px}
+.grow{flex:1}
+.filters{display:flex;flex-wrap:wrap}
+.chip{padding:5.5px 11px;border-radius:24px;border:1px solid #dae2d6;font-size:13px;margin:0 6px 7px 0}
+.para,.note{margin:10px 0;line-height:1.75}
+.hint{margin-top:4px}
+.toy{float:right;width:46px;height:46px;margin-left:8px}
+.mini{padding:12px 0;border-bottom:1px solid #efeade;font-size:13px}
+.choice{background:#eef5ed;padding:10px;margin:13px 0;border-radius:9px}
+.step{align-items:flex-start;padding:7px 0 15px}
+.clock{font-weight:bold;color:#28785b;width:58px}
+.step .grow{border-left:2px solid #f3ca73;padding-left:11px}
+.action{margin-top:12px}
+.tabs{position:fixed;bottom:0;left:0;right:0;background:#fffef9;border-top:1px solid #ebe8dc;padding:8px 15px calc(7.5px + env(safe-area-inset-bottom))}
+.tab{text-align:center;color:#1b604a;font-size:11.5px;opacity:.63;width:25%}
+.tab img{display:block;width:23px;height:23px;margin:0 auto 3px}
+.tab.active{opacity:1}
+.active img{background:#ffe5a0;padding:1.5px 8px;border-radius:22px;height:20px}
+
+.switch{background:#eeeede;padding:4px;border-radius:24px;margin-bottom:12px}
+.switch div{width:50%;text-align:center;border-radius:21px;padding:8px;font-weight:600}
+.chosen{background:white;box-shadow:0 1.5px 4.5px #16352411}
+.nearby{background:#e4efdf;padding:11px 13px;border-radius:14px;margin-top:16px;font-size:13px;color:#28674f}.nearby .pin{width:27px;height:27px;margin-right:9px}
+
+html{background:#e9eee8}body{max-width:430px;margin:auto;min-height:100vh}img{object-fit:cover}.tabs{max-width:430px;margin:auto}div{box-sizing:border-box}picker{display:block;position:relative}select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}[bindtap]{cursor:pointer;user-select:none}[bindtap]:active{transform:scale(.98)}@media(max-width:360px){.foot{padding:10px}.foot .go{padding:7px}.small{font-size:11px}}</style><main></main><script>
+const html="<div class=\"page\">\n <div class=\"row top\" hidden=\"{{tab===1&&live}}\">\n  <picker mode=\"selector\" range=\"{{areas}}\" value=\"{{area}}\" data-a=\"area\" bindchange=\"act\"><div class=\"line\"><img class=\"pin\" data-src=\"../art/near.svg\"/>{{location}} ﹀</div></picker>\n  <span class=\"demo\">示例数据 · 未定位</span>\n </div>\n <div hidden=\"{{detail}}\">\n  <div class=\"row head\"><span class=\"title\">{{heading}}</span><span class=\"small\">纠正 12 个月</span></div>\n  <div hidden=\"{{tab!==0}}\">\n   <div class=\"hero\" data-a=\"open\" data-n=\"{{featured.id}}\" bindtap=\"act\">\n    <img class=\"cover\" mode=\"aspectFill\" data-src=\"../art/{{featured.art}}.svg\"/>\n    <div class=\"weather\">{{sky}}</div>\n    <div class=\"row foot\"><div><div class=\"bold\">{{hero}}</div><div class=\"sub\">{{featured.name}} · {{featured.km}} km · {{featured.fee}}</div></div><div class=\"go\">出发前看看 ›</div></div>\n   </div>\n   <div class=\"row section\"><span>今天想怎么过？</span><span class=\"link\" data-a=\"near\" data-n=\"0\" bindtap=\"act\">找附近 ›</span></div>\n   <div class=\"row quick\">\n    <div data-a=\"near\" data-n=\"1\" bindtap=\"act\"><img data-src=\"../art/farm.svg\"/>免费遛娃</div>\n    <div data-a=\"near\" data-n=\"2\" bindtap=\"act\"><img data-src=\"../art/sea.svg\"/>室内逛逛</div>\n    <div data-a=\"city\" bindtap=\"act\"><img data-src=\"../art/book.svg\"/>周边城市</div>\n    <div data-a=\"near\" data-n=\"6\" bindtap=\"act\"><img data-src=\"../art/cafe.svg\"/>推车友好</div>\n   </div>\n   <div class=\"row nearby\" data-a=\"near\" data-n=\"0\" bindtap=\"act\"><img class=\"pin\" data-src=\"../art/near.svg\"/><div class=\"grow\"><div class=\"strong\">按当前位置找灵感</div><div class=\"sub\">从附近公园到周边城市</div></div>去定位 ›</div>\n   <div class=\"row section\"><span>在家也好玩</span><span class=\"link\" data-a=\"draw\" bindtap=\"act\">抽个盲盒 ›</span></div>\n   <div class=\"item peach\" data-a=\"game\" data-n=\"0\" bindtap=\"act\"><img class=\"thumb\" data-src=\"../art/bear.svg\"/><div class=\"grow\"><div class=\"bold\">小熊躲哪儿了？</div><div class=\"sub\">和宝宝玩一场躲猫猫</div></div><span>›</span></div>\n  </div>\n  <div hidden=\"{{tab!==1}}\">\n   <div class=\"switch row\"><div class=\"{{scope===0?'chosen':''}}\" data-a=\"scope\" data-n=\"0\" bindtap=\"act\">附近游</div><div class=\"{{scope===1?'chosen':''}}\" data-a=\"scope\" data-n=\"1\" bindtap=\"act\">周边城市游</div></div>\n   <div class=\"go\" data-a=\"locate\" bindtap=\"act\">{{busy?'正在查询…':'定位查找 · '+scopeName}}</div>\n   <div class=\"sub\">点击后使用大致位置，由云函数向腾讯地图查询，不持续定位。{{scope?'搜索 180 公里内最多 3 个邻市。':'搜索约 15 公里内的场所。'}}</div>\n   <div hidden=\"{{!live}}\">\n    <div class=\"section row\">找什么？<span class=\"link\" data-a=\"sample\" bindtap=\"act\">返回示例</span></div>\n    <div class=\"filters\"><div wx:for=\"{{kinds}}\" wx:key=\"id\" class=\"chip {{kind===item.id?'on':''}}\" data-a=\"kind\" data-n=\"{{item.id}}\" bindtap=\"act\">{{item.name}}</div></div>\n    <div class=\"note\">{{status}}</div>\n    <div wx:for=\"{{results}}\" wx:key=\"index\" class=\"box action\" data-a=\"map\" data-n=\"{{index}}\" bindtap=\"act\"><div class=\"strong\">{{item.name}}</div><div class=\"sub\">{{item.city}} · 直线约 {{item.km}} km</div><div class=\"sub\">{{item.address}}</div><div class=\"hint\">在地图中查看 ›</div></div>\n    <div class=\"note\" hidden=\"{{!results.length}}\">数据来自腾讯地图，低龄准入和母婴设施请在出发前向场馆确认。</div>\n   </div>\n   <div hidden=\"{{live||scope!==1}}\">\n    <div class=\"section\">邻市灵感 · 示例</div>\n    <div wx:for=\"{{cities}}\" wx:key=\"name\" class=\"item\"><img mode=\"aspectFill\" class=\"thumb\" data-src=\"../art/{{item.art}}.svg\"/><div class=\"grow\"><div class=\"strong\">{{item.name}}</div><div class=\"sub\">约 {{item.km}} km · {{item.idea}}</div></div></div>\n   </div>\n   <div hidden=\"{{live||scope!==0}}\">\n   <div class=\"section\">附近灵感 · 示例</div>\n   <div class=\"filters\"><div wx:for=\"{{filters}}\" wx:key=\"id\" class=\"chip {{filter===item.id?'on':''}}\" data-a=\"filter\" data-n=\"{{item.id}}\" bindtap=\"act\">{{item.name}}</div></div>\n   <div class=\"row section\"><span>找到 {{list.length}} 个地方</span><span hidden=\"{{!list.length}}\" class=\"link\" data-a=\"decide\" bindtap=\"act\">帮我选一个 ›</span></div>\n   <div hidden=\"{{list.length>0}}\" class=\"box\">这里没有符合条件的地点，换个片区或筛选条件试试。</div>\n   <div wx:for=\"{{list}}\" wx:key=\"id\" class=\"item\" data-a=\"open\" data-n=\"{{item.id}}\" bindtap=\"act\">\n    <img class=\"thumb big\" mode=\"aspectFill\" data-src=\"../art/{{item.art}}.svg\"/>\n    <div class=\"grow\"><div class=\"bold\">{{item.name}}</div><div class=\"sub\">{{item.km}} km · {{item.env}} · {{item.fee}}</div><div class=\"hint\">{{item.title}}</div></div>›\n   </div>\n   <div class=\"note\">按示例距离排序，时长包含往返。地点和价格均为虚构，未连接地图或美团。</div></div>\n  </div>\n  <div hidden=\"{{tab!==2}}\">\n   <div class=\"box peach\">\n    <img class=\"toy\" data-src=\"../art/{{game.art}}.svg\"/>\n    <div class=\"bold\">{{game.title}}</div><div class=\"sub\">{{game.tag}}</div>\n    <div class=\"para\">{{game.how}}</div><div class=\"hint\">看宝宝的反应</div><div class=\"para\">{{game.next}}</div>\n    <div class=\"go\" data-a=\"draw\" bindtap=\"act\">再抽一个玩法</div>\n   </div>\n   <div class=\"section\">换个场景</div>\n   <div wx:for=\"{{games}}\" wx:key=\"id\" class=\"row mini\" data-a=\"game\" data-n=\"{{item.id}}\" bindtap=\"act\">{{item.title}}<span class=\"small\">{{item.tag}} ›</span></div>\n  </div>\n  <div hidden=\"{{tab!==3}}\">\n   <div class=\"box\">\n    <div class=\"row\"><span class=\"bold\">{{dest.name}}</span><span class=\"link\" data-a=\"near\" data-n=\"0\" bindtap=\"act\">换个地方 ›</span></div>\n    <picker mode=\"selector\" range=\"{{starts}}\" value=\"{{start}}\" data-a=\"start\" bindchange=\"act\"><div class=\"choice\">出发时间　{{startTime}} ﹀</div></picker>\n    <div wx:for=\"{{route}}\" wx:key=\"clock\" class=\"step\"><span class=\"clock\">{{item.clock}}</span><div class=\"grow\"><div class=\"strong\">{{item.name}}</div><div class=\"sub\">{{item.desc}}</div></div></div>\n    <div class=\"go\" data-a=\"check\" bindtap=\"act\">{{check?'收起清单':'查看出门清单'}}</div>\n    <div class=\"para\" hidden=\"{{!check}}\">尿布、湿巾、备用衣物和日常喂养用品。出门前确认开放时间、低龄准入和推车通道。</div>\n   </div>\n   <div class=\"note\">示例行程仅供体验，路程时间为模拟估算。</div>\n  </div>\n </div>\n <div hidden=\"{{!detail}}\">\n  <div class=\"section link\" data-a=\"back\" bindtap=\"act\">‹ 返回</div>\n  <div class=\"hero\"><img class=\"cover\" mode=\"aspectFill\" data-src=\"../art/{{pick.art}}.svg\"/><div class=\"foot\"><div class=\"bold\">{{pick.name}}</div><div class=\"sub\">{{pick.km}} km · {{pick.env}} · {{pick.fee}} · 游玩约 {{pick.mins}} 分钟</div></div></div>\n  <div class=\"section\">一岁宝宝怎么玩</div>\n  <div class=\"box\"><div class=\"bold\">{{pick.title}}</div><div class=\"para\">{{pick.how}}</div><div class=\"hint\">接下来呢？</div><div class=\"para\">{{pick.next}}</div></div>\n  <div class=\"section\">出发前确认</div>\n  <div class=\"box\">推车　{{pick.cart}}<div class=\"para\">母婴室　{{pick.room}}</div>{{pick.notice}}</div>\n  <div class=\"go action\" data-a=\"add\" bindtap=\"act\">用这里安排半天</div>\n  <div class=\"note\">场所与设施为演示数据，不提供实际导航或购票。</div>\n </div>\n</div>\n<div class=\"tabs\"><div wx:for=\"{{tabs}}\" wx:key=\"id\" class=\"tab {{tab===item.id?'active':''}}\" data-a=\"tab\" data-n=\"{{item.id}}\" bindtap=\"act\"><img data-src=\"../art/{{item.art}}.svg\"/>{{item.name}}</div></div>\r\n\r\n",art={"bear.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cGF0aCBmaWxsPSIjZjlkZTk0IiBkPSJNMCAwaDEwMHYxMDBIMHoiLz48ZyBmaWxsPSIjYWE2MjM5Ij48Y2lyY2xlIGN4PSIyNCIgY3k9IjI5IiByPSIxNSIvPjxjaXJjbGUgY3g9Ijc2IiBjeT0iMjkiIHI9IjE1Ii8+PGNpcmNsZSBjeD0iNTAiIGN5PSI1NCIgcj0iMzYiLz48L2c+PGVsbGlwc2UgY3g9IjUwIiBjeT0iNjUiIHJ4PSIxOCIgcnk9IjE0IiBmaWxsPSIjZmZlNmJmIi8+PGNpcmNsZSBjeD0iMzQiIGN5PSI0OSIgcj0iNCIvPjxjaXJjbGUgY3g9IjY2IiBjeT0iNDkiIHI9IjQiLz48ZWxsaXBzZSBjeD0iNTAiIGN5PSI2MCIgcng9IjYiIHJ5PSI0Ii8+PHBhdGggZD0iTTUwIDYxdjdsLTYgMm02LTIgNiAyIiBzdHJva2U9IiMzMzJiMjAiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg0K","book.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cGF0aCBmaWxsPSIjZjlkNmJhIiBkPSJNMCAwaDEwMHYxMDBIMHoiLz48cGF0aCBkPSJNMTAgMjlsMzkgOSA0MS05djQ5bC00MSA4LTM5LTgiIGZpbGw9IiM0MTc5NWYiLz48cGF0aCBkPSJNMTYgMjFxMTUtNCAzNCAxMSAxNi0xNCAzNC0xMXY0OXEtMTgtMi0zNCA5LTE3LTEyLTM0LTkiIGZpbGw9IiNmZmY4ZGQiLz48cGF0aCBkPSJNNTAgMzJ2NDciIHN0cm9rZT0iI2Q2OWQ2OCIgc3Ryb2tlLXdpZHRoPSIyIi8+PGNpcmNsZSBjeD0iMzMiIGN5PSI0NiIgcj0iMTAiIGZpbGw9IiNmZmI1NDAiLz48cGF0aCBkPSJNNTcgNjBsOS0yMCAxMiAyMCIgZmlsbD0iIzc3YjJhMiIvPjwvc3ZnPg0K","cafe.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cGF0aCBmaWxsPSIjZmZkZGMwIiBkPSJNMCAwaDEwMHYxMDBIMHoiLz48cGF0aCBkPSJNNjEgNDFxMzQtMTAgMjIgMTUtMyA2LTIwIDciIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iNyIgZmlsbD0ibm9uZSIvPjxwYXRoIGQ9Ik0xOCAzNWg1M3ExIDQzLTI2IDQzVDE4IDM1IiBmaWxsPSIjZmZmZGZhIi8+PHBhdGggZD0iTTE1IDc5aDY2IiBzdHJva2U9IiMzOTZkNjIiIHN0cm9rZS13aWR0aD0iNiIvPjxjaXJjbGUgY3g9IjQzIiBjeT0iNTMiIHI9IjkiIGZpbGw9IiNmZmFlMzYiLz48L3N2Zz4NCg==","farm.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cGF0aCBmaWxsPSIjY2VlNWFhIiBkPSJNMCAwaDEwMHYxMDBIMHoiLz48cGF0aCBkPSJNMCA2NXE1MC0zMCAxMDAgMHYzNUgwIiBmaWxsPSIjN2FhYjVhIi8+PHBhdGggZD0iTTIzIDgybDMtNDYgMjMtMTcgMjcgMTl2NDQiIGZpbGw9IiNkZjY5NDUiLz48cGF0aCBkPSJNMTYgNDVsMzQtMjkgMzUgMzBNMzcgODJWNTRoMjZ2MjhNMzcgNTRsMjYgMjhtMC0yOEwzNyA4MiIgc3Ryb2tlPSIjZmZmOGRmIiBzdHJva2Utd2lkdGg9IjUiIGZpbGw9Im5vbmUiLz48L3N2Zz4NCg==","home.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTMgMTBMMTIgM0wyMSAxMFYyMUgxNVYxNEg5VjIxSDNaIiBzdHJva2U9IiMyNDVhNDkiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iMS45IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4NCg==","near.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTEyIDIyUS00IDUgMTIgMlEyOCA1IDEyIDIyWk0xNSAxMEEzIDMgMCAxIDEgOSAxMEEzIDMgMCAxIDEgMTUgMTAiIHN0cm9rZT0iIzI0NWE0OSIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxLjkiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg0K","park.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NjAgMzUwIj4KPHBhdGggZmlsbD0iI2JjZTRlNCIgZD0iTTAgMGg2NjB2MzUwSDB6Ii8+CjxjaXJjbGUgY3g9IjQ1NiIgY3k9IjgzIiByPSI1MSIgZmlsbD0iI2ZmZGY3MiIvPgo8cGF0aCBmaWxsPSIjZmZmY2RmIiBkPSJNNzMgODBxLTUtMTUgMjItMTYgMTUtNDYgNjEtMTYgMjktNiAzNiAxOCAyNS0yIDI4IDE0ek0zMzcgMTE5cTAtMTIgMTYtMTIgMTgtNDMgNDktMTIgMjYtOSAzMCAxMyAyMi0yIDI2IDExeiIvPgo8cGF0aCBkPSJNMjcyIDU4cTgtNSAxNCA1IDQtMTIgMTQtOW0xOCAxOXE2LTQgMTEgMiA0LTggMTAtNiIgc3Ryb2tlPSIjNDg3YzcwIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8cGF0aCBkPSJNMCAxNjRROTYgNTUgMjU0IDE1M1Q1NDggMTI1TDY2MCA4OFYzNTBIMCIgZmlsbD0iIzg1YmU5NiIvPgo8cGF0aCBkPSJNMCAxNzFRMjEwIDExOCAzNzQgMTY4VDY2MCAxMjVWMzUwSDAiIGZpbGw9IiNjNWRjODYiLz4KPHBhdGggZD0iTS0xMCAyMDNROTAgMTY5IDM3MCAxODVUNjgwIDE5OFYzNTBIMCIgZmlsbD0iIzhhY2JjMyIvPgo8cGF0aCBkPSJNMTAwIDIxMmg4MG02NS05aDQ0bTExNSAyMGg5NG0tMTcyIDQ0aDQ1bS0yMTEtN2g0NiIgc3Ryb2tlPSIjZjhmNGNmIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8cGF0aCBmaWxsPSIjNjU5YzU3IiBkPSJNMCAyNDFxMTQ5IDIgMjI0IDEwOUgwTTY2MCAyMDVxLTU4IDQ0LTE3MiA1NVQzMTAgMzUwaDM1MCIvPgo8cGF0aCBkPSJNLTEwIDMycTkyIDQ0IDc2IDIyN20tOS0xMjAgNTYtMzciIHN0cm9rZT0iIzY5NTIzOSIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxNiIvPgo8cGF0aCBmaWxsPSIjMjk2ZTUwIiBkPSJNMCAwaDE4N3EyMCA1Ni0zNSA2MCA2IDUwLTQ4IDUyLTIzIDM2LTYwIDhRMzQgMTYxIDAgMTU3Ii8+CjxwYXRoIGZpbGw9IiM1MzkzNTgiIGQ9Ik0wIDBoMTQzcS0zIDMzLTM4IDMxIDAgMzgtNDkgMzMtMzYgMzgtNTYgMTgiLz4KPHBhdGggZD0iTTYxMCAyMjBsMzktMTkwbS0xNiA5My00NS00MyIgc3Ryb2tlPSIjNzg1MTM5IiBzdHJva2Utd2lkdGg9IjE4Ii8+CjxwYXRoIGZpbGw9IiMzNjc2NTciIGQ9Ik02NjAgMEg1MzJxLTI3IDMzIDExIDU4LTEwIDQ2IDQxIDQ2IDE3IDMxIDQ3IDIxbDI5IDE0Ii8+CjxwYXRoIGZpbGw9IiM3MWE3NGYiIGQ9Ik02NjAgMEg1NzBxLTIwIDI4IDExIDM0IDggMzEgNTAgMjUgNyAzMCAyOSAyNCIvPgo8ZyBmaWxsPSIjZmZmYmRlIj48cGF0aCBkPSJNMjUzIDIzNHEtOC0xOCAxMy0xNWwzMCA2IDE0LTdxMSAzMy00NSAyN3oiLz48Y2lyY2xlIGN4PSIyNTMiIGN5PSIyMTQiIHI9IjEzIi8+PC9nPgo8cGF0aCBmaWxsPSIjZmI4NzM4IiBkPSJNMjQzIDIxNWwtMTcgNiAxOCAzIi8+PGNpcmNsZSBjeD0iMjUwIiBjeT0iMjEyIiByPSIyLjUiIGZpbGw9IiMyMDNkMzUiLz4KPHBhdGggZD0iTTMyOCAyMzVxMTMgMTIgMzEgNS0xMyAyNi0zNSA4em00OCAxcTE0IDE1IDMwIDctNSAxOS0zMSA4IiBmaWxsPSIjZmZjZTUwIi8+PGNpcmNsZSBjeD0iMzI4IiBjeT0iMjM3IiByPSI5IiBmaWxsPSIjZmZjZTUwIi8+PGNpcmNsZSBjeD0iMzc2IiBjeT0iMjM3IiByPSI5IiBmaWxsPSIjZmZjZTUwIi8+CjxlbGxpcHNlIGN4PSI1MDIiIGN5PSIzMTUiIHJ4PSIxMDgiIHJ5PSIxMyIgZmlsbD0iIzQ3N2Y0OSIvPgo8cGF0aCBmaWxsPSIjNTAzODJlIiBkPSJNNDYzIDE3N3EtMy02MCA1Ny00NyA0MiA4IDI2IDcwbC02MCAxMnoiLz48Y2lyY2xlIGN4PSI1MzgiIGN5PSIxMzMiIHI9IjIxIiBmaWxsPSIjNTAzODJlIi8+CjxwYXRoIGZpbGw9IiNmZmJkODkiIGQ9Ik00NzAgMTc0cTIxLTEgMjktMjUgNyAyOCAyNCAyNmwtMTQgMzctMzQtNXoiLz4KPHBhdGggZD0iTTQ5NiAyMDZxNDQtMTMgNTggNTNsMjcgNDlINDQ3bDE2LTg0eiIgZmlsbD0iI2Y0NzQ0MiIvPgo8cGF0aCBkPSJNNDM5IDIzOXEtMTYtMzYgMjUtNDAgMzIgMSAzMSAzOGwtMTkgMjh6IiBmaWxsPSIjZmZiZjg0Ii8+CjxwYXRoIGZpbGw9IiNmZmRmNzYiIGQ9Ik00MTMgMjIycTMtMTAgMTktMTQgMy00MiA1MC0yNyAxOSA4IDE3IDM1bDkgMTB6Ii8+CjxwYXRoIGQ9Ik00NzkgMjQ3cTIyIDkgMjYgNTdsLTg1IDRxMC01MyAzMi02MXoiIGZpbGw9IiNmZmNmNTIiLz4KPHBhdGggZD0iTTQzNiAyNjNsLTMwLTI4LTI4LTE3IiBzdHJva2U9IiNmZmJkODkiIHN0cm9rZS13aWR0aD0iMTQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgZmlsbD0ibm9uZSIvPgo8cGF0aCBkPSJNNDU0IDI1N2wtMjQtMTYtMTMgMjAgMTggMjAiIGZpbGw9IiNmZmNmNTIiLz4KPHBhdGggZD0iTTUzMSAyMzdxOCA2MC04MSA1NCIgc3Ryb2tlPSIjZmZiZDg5IiBzdHJva2Utd2lkdGg9IjE5IiBzdHJva2UtbGluZWNhcD0icm91bmQiIGZpbGw9Im5vbmUiLz4KPHBhdGggZmlsbD0iI2U4NWQzYiIgZD0iTTUxMyAyNTFxLTktNDYgMTYtNDEgMjAgMCAxNSA0MnoiLz4KPHBhdGggZmlsbD0iIzJhNjY1MCIgZD0iTTAgMjcxcTI2LTMwIDU0IDggMzktNDUgNzggMTQgNTYtMTggODMgNTdIME02NjAgMjIzcS00NS02LTQ0IDQ5LTQwLTEyLTM4IDI1LTQ3IDEtNDAgNTNoMTIyIi8+CjxnIGZpbGw9IiNmZmUyOGIiPjxjaXJjbGUgY3g9Ijc3IiBjeT0iMzA2IiByPSI3Ii8+PGNpcmNsZSBjeD0iNDMiIGN5PSIyODkiIHI9IjYiLz48Y2lyY2xlIGN4PSIxMzgiIGN5PSIzMjQiIHI9IjgiLz48Y2lyY2xlIGN4PSI2MjUiIGN5PSIzMDMiIHI9IjciLz48Y2lyY2xlIGN4PSI2NDYiIGN5PSIyNzUiIHI9IjUiLz48L2c+PC9zdmc+DQo=","plan.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTQgNUgyMFYyMUg0Wk04IDNWN00xNiAzVjdNNCAxMEgyME05IDE1TDExIDE3TDE2IDEzIiBzdHJva2U9IiMyNDVhNDkiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iMS45IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4NCg==","play.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTMgMTBMMTIgNUwyMSAxMFYxOUgzWk0xMiAxMFYxOU0zIDEwSDIxTTEyIDVDMiAtMyA0IDEwIDEyIDVDMjIgLTMgMjAgMTAgMTIgNSIgc3Ryb2tlPSIjMjQ1YTQ5IiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+DQo=","sea.svg":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cGF0aCBmaWxsPSIjYjdlNmVlIiBkPSJNMCAwaDEwMHYxMDBIMHoiLz48cGF0aCBmaWxsPSIjNWFiNWNhIiBkPSJNMCA2OFEyMiA1MCA1MCA2OVQxMDAgNjN2MzdIMCIvPjxwYXRoIGZpbGw9IiNmZDg2NTIiIGQ9Ik03MiA0OEw5MSAzM3YzOUw3MiA1NlE0MSA5MCAxMCA1MVEzNiAxNCA3MiA0OCIvPjxwYXRoIGQ9Ik00MCAzNHEtMTAgMTkgMCAzNG0xNi0zMHEtNyAxNyAwIDI1IiBzdHJva2U9Iml2b3J5IiBzdHJva2Utd2lkdGg9IjkiIGZpbGw9Im5vbmUiLz48Y2lyY2xlIGN4PSIyNiIgY3k9IjQ4IiByPSIzIi8+PGNpcmNsZSBjeD0iMTkiIGN5PSIyNCIgcj0iNiIgZmlsbD0id2hpdGUiLz48L3N2Zz4NCg=="},wx={pageScrollTo:()=>scrollTo(0,0)}
+let page;function Page(p){page=p}
+const kinds=['公园','海洋馆','动物园','儿童图书馆','亲子农场','儿童乐园','亲子餐厅','博物馆']
+const cities=[
+ {name:'云川市 · 森林公园',km:42,art:'park',idea:'沿树荫慢慢走，听一听小鸟的声音。'},
+ {name:'溪谷市 · 自然博物馆',km:76,art:'book',idea:'挑一个动物展厅，看看宝宝喜欢哪种动物。'},
+ {name:'海岚市 · 海洋馆',km:105,art:'sea',idea:'在光线柔和的展缸前找一条小鱼。'}
+]
+const places=[
+ ['park','白鹭湖公园','自然','户外',0,1.2,40,'看小鸭游泳','在远离水边的步道上，抱着宝宝找小鸭。指给宝宝看，轻轻说“嘎嘎，游走啦”。','宝宝看向别处，就跟着他的视线找一找。没看到鸭子也可以找树影。','主路平坦','入口旁','无需门票'],
+ ['book','小树绘本馆','绘本','室内',0,2.1,30,'谁躲在书里？','挑一本动物硬纸书，翻到一只小狗，学两声汪汪，再等宝宝翻页。','宝宝只想翻页？让他翻，你给停下的那一页配个声音。','可通行','待确认','亲子区开放时间待确认'],
+ ['sea','蓝湾海洋馆','动物','室内',68,3.6,60,'跟着小鱼转转头','在安静的展缸前停一停，手指跟着一条鱼慢慢移动，说“小鱼往这边游”。','宝宝跟着看就换个方向。怕暗就回到明亮的大厅。','待确认','一楼','低龄票价待确认'],
+ ['farm','风车小农场','郊游','户外',38,8.2,60,'找一找风车','在平整的小路上看风车转动，伸出手指画个圈，说“呼，风来啦”。','如果风停了，看看哪些叶子还在动。','部分碎石路','待确认','需确认开放日期'],
+ ['bear','松果低幼乐园','乐园','室内',49,4.2,45,'小熊来敲门','在低幼区拿起大号软玩偶，让小熊从你的肩膀后露出头来。','宝宝笑了就再来一次，想伸手时把小熊递给他。','入口停放','有','需确认一岁宝宝准入'],
+ ['cafe','麦芽亲子餐厅','餐厅','室内',58,2.8,50,'小手学招呼','落座后，一位家长走到宝宝看得见的地方，挥挥手说“你好”。','如果宝宝没有挥手，就模仿他正在做的小动作。','可通行','待确认','儿童餐椅待确认']
+].map(([art,name,type,env,price,km,mins,title,how,next,cart,room,notice],id)=>({art,name,type,env,price,km,mins,title,how,next,cart,room,notice,id}))
+const games=[
+ ['bear','小熊躲哪儿了？','在家 · 不用准备道具','双手遮住你自己的脸，等一拍再露出来，说“在这里！”第二次留一只眼睛偷看。','如果宝宝笑了，换另一边探头。宝宝只看着你，就慢一点，多等两秒。'],
+ ['book','一本书，三种声音','睡前 · 一本硬纸书','挑有小动物的一页，先用平常声音叫一声，再轻声叫一次，最后只做口型。','等宝宝发出声音，再学着他的声音回应。'],
+ ['farm','风吹到哪儿啦？','散步 · 不用道具','找一棵有风吹动的树，指给宝宝看，再和宝宝一起挥挥手。','宝宝对车声更好奇，就顺着声音看看车开向了哪里。'],
+ ['sea','你拍一，我拍一','两人陪玩 · 徒手','两位家长坐在宝宝两侧，一人轻拍一下手，另一人轻轻拍腿，轮流来。','宝宝看向谁，谁就接着拍。宝宝想休息就停下。'],
+ ['cafe','勺子回家啦','餐桌 · 大号软勺和空碗','拿一把宝宝平时用的大号软勺，慢慢放进空碗里。拿出来，交给宝宝试试。','宝宝喜欢把勺子拿出来？你负责放，他负责拿，交换着玩。']
+].map(([art,title,tag,how,next],id)=>({art,title,tag,how,next,id}))
+const tabs=['今天','遛娃','陪玩','行程'].map((name,id)=>({name,id,art:['home','near','play','plan'][id]}))
+const areas=['湖滨片区','城北片区','南郊片区']
+const filters=['全部','免费','室内','户外','3公里内','1小时内','推车友好']
+const starts=['09:00','10:00','14:00','15:00','16:00']
+const pad=n=>String(n).padStart(2,'0')
+const time=n=>pad(Math.floor(n/60))+':'+pad(n%60)
+function options(list){return list.map((name,id)=>({name,id}))}
+function render(s){
+ const all=places.map(p=>{
+   const km=s.area===0?p.km:[[4,1,2,10,1.6,3],[6,5,7,1.4,4,2]][s.area-1][p.id]
+   const travel=Math.ceil(km*3/5)*5+5
+   return {...p,km,travel,fee:p.price?'约 ¥'+p.price:'免费',duration:travel*2+p.mins}
+ }).sort((a,b)=>a.km-b.km)
+ const list=all.filter(p=>[true,!p.price,p.env==='室内',p.env==='户外',p.km<=3,p.duration<=60,['主路平坦','可通行'].includes(p.cart)][s.filter])
+ const pick=all.find(p=>p.id===s.pick)
+ const dest=all.find(p=>p.id===s.dest)
+ const game=games[s.game]
+ const t=parseInt(starts[s.start],10)*60
+ const route=[[0,'从'+areas[s.area]+'出发','预计路上 '+dest.travel+' 分钟，带好日常用品。'],[dest.travel,dest.name,dest.how],[dest.travel+dest.mins,'休息一下','预留 15 分钟，按宝宝状态调整。'],[dest.travel+dest.mins+15,'返程','预计 '+time(t+dest.duration+15)+' 回到出发地。']].map(([offset,name,desc])=>({clock:time(t+offset),name,desc}))
+ return {...s,tabs,areas,kinds:options(kinds),cities,scopeName:['附近游','周边城市游'][s.scope],filters:options(filters),starts,location:areas[s.area],startTime:starts[s.start],list,pick,dest,game,route,games,
+   sky:s.area===1?'小雨  19°C':'晴间多云  23°C',
+   hero:['去湖边看小鸭','雨天去读绘本','去农场找风车'][s.area],
+   featured:all[0],
+   heading:['今天怎么玩？','附近去哪儿？','今日陪玩盲盒','半日小行程'][s.tab]}
+}
+const initial={scope:0,kind:0,live:false,busy:false,results:[],status:"",tab:0,area:0,filter:0,pick:0,dest:0,game:0,start:0,detail:false,drawn:false,check:false,turn:0}
+Page({
+ data:render(initial),
+ locate(){
+   const s=this.state,seq=this.seq=(this.seq||0)+1
+   const show=(status,results=[],busy=false)=>{
+     if(seq!==this.seq)return
+     Object.assign(s,{live:true,status,results,busy})
+     this.setData(render(s))
+   }
+   if(!wx.getFuzzyLocation||!wx.cloud)return show('离线样版无法定位。请在已开通定位和地图服务的微信小程序内使用。')
+   show('正在获取大致位置…',[],true)
+   try{
+     if(!this.cloudReady){wx.cloud.init({env:'morning-baby-d2gxs9pun5e0db88b',traceUser:false});this.cloudReady=true}
+     wx.getFuzzyLocation({type:'gcj02',fail:()=>show('未能获得位置，请检查微信定位授权和接口权限。'),
+       success:async p=>{
+         if(seq!==this.seq)return
+         show('正在查询'+kinds[s.kind]+'…',[],true)
+         try{
+           const {result:r}=await wx.cloud.callFunction({name:'outingSearch',data:{scope:s.scope,kind:s.kind,lat:p.latitude,lng:p.longitude}})
+           if(r.error)return show(r.error)
+           show(r.city+' · '+(s.scope?'搜索城市：'+(r.targets.join('、')||'范围内没有邻市'):'约 15 公里内')+
+             (r.missed.length?'（部分查询失败）':'')+(r.results.length?'':' · 未找到匹配场所'),r.results)
+         }catch(e){show('云端搜索暂不可用，请检查服务是否已部署。')}
+       }
+     })
+   }catch(e){show('当前位置服务不可用。')}
+ },
+ onLoad(){this.state={...initial}},
+ onShow(){wx.hideShareMenu({menus:['shareAppMessage','shareTimeline']})},
+ act(e){
+   const s=this.state
+   const a=e.currentTarget.dataset.a
+   const n=Number(e.currentTarget.dataset.n)
+   if(a==='scope'||a==='kind'){
+     s[a]=n
+     if(s.live)return this.locate()
+   }
+   if(a==='sample'){this.seq=(this.seq||0)+1;Object.assign(s,{live:false,busy:false,results:[],status:''})}
+   if(a==='locate')return this.locate()
+   if(a==='map'){
+     const p=s.results[n]
+     if(p&&wx.openLocation)wx.openLocation({latitude:p.lat,longitude:p.lng,name:p.name,address:p.address,fail:()=>wx.showToast({title:'地图暂不可用',icon:'none'})})
+     return
+   }
+   if(a==='tab')Object.assign(s,{tab:n,detail:false})
+   if(a==='near')Object.assign(s,{tab:1,filter:n,turn:0,scope:0,live:false,results:[],status:'',busy:false})
+   if(a==='city')Object.assign(s,{tab:1,scope:1,live:false,results:[],status:'',busy:false})
+   if(a==='near'||a==='city')this.seq=(this.seq||0)+1
+   if(a==='filter')Object.assign(s,{filter:n,turn:0})
+   if(a==='open')Object.assign(s,{detail:true,pick:n})
+   if(a==='back')s.detail=false
+   if(a==='decide'){
+     const list=this.data.list
+     if(!list.length)return
+     Object.assign(s,{detail:true,pick:list[s.turn++%list.length].id})
+   }
+   if(a==='add')Object.assign(s,{dest:s.pick,tab:3,detail:false,check:false})
+   if(a==='game')Object.assign(s,{game:n,tab:2,drawn:true})
+   if(a==='draw'){
+     s.game=(s.game+1+Math.floor(Math.random()*(games.length-1)))%games.length
+     s.tab=2;s.drawn=true
+   }
+   if(a==='check')s.check=!s.check
+   if(a==='area')Object.assign(s,{area:+e.detail.value,filter:0,turn:0,detail:false})
+   if(a==='start')s.start=+e.detail.value
+   this.setData(render(s))
+   if(!['check','start','filter','scope','kind'].includes(a))wx.pageScrollTo({scrollTop:0,duration:0})
+ }
+})
+
+
+;function launch(){
+ const app=document.querySelector('main')
+ const val=(expr,data)=>Function(...Object.keys(data),'return ('+expr+')')(...Object.values(data))
+ function fill(root,d){
+   if(root.nodeType===3){root.textContent=interpolate(root.textContent,d);return}
+   if(root.nodeType!==1)return
+   if(root.hasAttribute('wx:for')){
+     const list=d[root.getAttribute('wx:for').slice(2,-2)]
+     root.removeAttribute('wx:for')
+     for(const [index,item] of list.entries()){const copy=root.cloneNode(true);root.before(copy);fill(copy,{...d,item,index})}
+     root.remove();return
+   }
+   for(const a of [...root.attributes]){
+     const v=interpolate(a.value,d)
+     if(a.name==='hidden')root.hidden=v==='true'
+     else if(a.name==='data-src')root.src=art[v.split('/').pop()]
+     else root.setAttribute(a.name,v)
+   }
+   for(const child of [...root.childNodes])fill(child,d)
+   if(root.tagName==='PICKER'){
+     const select=document.createElement('select')
+     for(const label of root.getAttribute('range').split(','))select.add(new Option(label,label))
+     select.selectedIndex=+root.getAttribute('value')
+     select.onchange=()=>page.act({currentTarget:root,detail:{value:select.selectedIndex}})
+     root.append(select)
+   }
+   if(root.hasAttribute('bindtap'))root.onclick=()=>page.act({currentTarget:root})
+ }
+ function interpolate(s,d){return s.replace(/{{(.*?)}}/g,(_,x)=>val(x,d))}
+ function draw(){const y=scrollY;app.innerHTML=html;fill(app,page.data);scrollTo(0,y)}
+ page.setData=d=>{page.data=d;draw()}
+ page.onLoad();draw()
+}
+launch()
+</script></html>

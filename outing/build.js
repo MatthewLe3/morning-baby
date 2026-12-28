@@ -1,0 +1,48 @@
+// Build the offline sample from the same WXML, styles and page logic as WeChat.
+const fs=require('fs'),path=require('path')
+const read=p=>fs.readFileSync(path.join(__dirname,p),'utf8')
+const css=read('app/pages/index.wxss').replace(/^page/,'body').replace(/(\d+)rpx/g,(_,n)=>n/2+'px').replace(/image/g,'img').replace(/switch view/g,'switch div')
+const art=Object.fromEntries(fs.readdirSync(path.join(__dirname,'app/art')).map(file=>[file,'data:image/svg+xml;base64,'+Buffer.from(read('app/art/'+file)).toString('base64')]))
+const html=read('app/pages/index.wxml').replace(/<(\/?)view/g,'<$1div').replace(/<(\/?)text/g,'<$1span').replace(/<image/g,'<img').replace(/ src=/g,' data-src=')
+function launch(){
+ const app=document.querySelector('main')
+ const val=(expr,data)=>Function(...Object.keys(data),'return ('+expr+')')(...Object.values(data))
+ function fill(root,d){
+   if(root.nodeType===3){root.textContent=interpolate(root.textContent,d);return}
+   if(root.nodeType!==1)return
+   if(root.hasAttribute('wx:for')){
+     const list=d[root.getAttribute('wx:for').slice(2,-2)]
+     root.removeAttribute('wx:for')
+     for(const [index,item] of list.entries()){const copy=root.cloneNode(true);root.before(copy);fill(copy,{...d,item,index})}
+     root.remove();return
+   }
+   for(const a of [...root.attributes]){
+     const v=interpolate(a.value,d)
+     if(a.name==='hidden')root.hidden=v==='true'
+     else if(a.name==='data-src')root.src=art[v.split('/').pop()]
+     else root.setAttribute(a.name,v)
+   }
+   for(const child of [...root.childNodes])fill(child,d)
+   if(root.tagName==='PICKER'){
+     const select=document.createElement('select')
+     for(const label of root.getAttribute('range').split(','))select.add(new Option(label,label))
+     select.selectedIndex=+root.getAttribute('value')
+     select.onchange=()=>page.act({currentTarget:root,detail:{value:select.selectedIndex}})
+     root.append(select)
+   }
+   if(root.hasAttribute('bindtap'))root.onclick=()=>page.act({currentTarget:root})
+ }
+ function interpolate(s,d){return s.replace(/{{(.*?)}}/g,(_,x)=>val(x,d))}
+ function draw(){const y=scrollY;app.innerHTML=html;fill(app,page.data);scrollTo(0,y)}
+ page.setData=d=>{page.data=d;draw()}
+ page.onLoad();draw()
+}
+fs.writeFileSync(path.join(__dirname,'review/早安呀-遛娃初版.html'),`<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>早安呀 · 亲子探索</title><style>${css}
+html{background:#e9eee8}body{max-width:430px;margin:auto;min-height:100vh}img{object-fit:cover}.tabs{max-width:430px;margin:auto}div{box-sizing:border-box}picker{display:block;position:relative}select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}[bindtap]{cursor:pointer;user-select:none}[bindtap]:active{transform:scale(.98)}@media(max-width:360px){.foot{padding:10px}.foot .go{padding:7px}.small{font-size:11px}}</style><main></main><script>
+const html=${JSON.stringify(html)},art=${JSON.stringify(art)},wx={pageScrollTo:()=>scrollTo(0,0)}
+let page;function Page(p){page=p}
+${read('app/pages/index.js')}
+;${launch.toString()}
+launch()
+</script></html>`)
+
