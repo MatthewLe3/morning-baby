@@ -28,7 +28,7 @@ test('定位拒绝后不显示模拟结果，定位同意后切换到邻市自�
  global.wx={pageScrollTo(){},getFuzzyLocation(o){if(allow)o.success({latitude:30,longitude:120});else o.fail()},
  cloud:{init(){},async callFunction({data}){return {result:await search(data,get)}}}}
  require('./app/pages/index.js')
- page.onLoad();page.setData=d=>{page.data=d}
+ page.setData=d=>{page.data=d};page.onLoad()
  const tap=async(a,n=0)=>{page.act({currentTarget:{dataset:{a,n}}});await new Promise(r=>setImmediate(r))}
  await tap('tab',1);await tap('locate')
  assert.equal(page.data.live,true)
@@ -40,4 +40,21 @@ test('定位拒绝后不显示模拟结果，定位同意后切换到邻市自�
  assert.equal(page.data.results[0].name,'乙市公园')
  await tap('sample')
  assert.equal(page.data.results.length,0)
+})
+test('微信自定义五栏与路由一致，跨页切换后读回收藏',()=>{
+ const config=require('./app/app.json')
+ const nav=require('./app/navigation')
+ assert.equal(config.tabBar.custom,true)
+ assert.deepEqual(config.tabBar.list.map(t=>t.text),['今天','陪玩','遛娃','行程','收藏'])
+ let current,bar,route,stored
+ global.wx={hideShareMenu(){},pageScrollTo(){},switchTab({url}){route=url},getStorageSync(){return stored},setStorageSync(k,v){stored=v}}
+ global.Page=p=>{current=p;p.getTabBar=()=>({setData:d=>{bar=d.tab}});p.setData=d=>p.data=d}
+ const tap=(a,n)=>current.act({currentTarget:{dataset:{a,n}}})
+ for(const t of nav){
+   require('./app/controller')(t.id)
+   current.onLoad();current.onShow()
+   assert.equal(bar,t.id)
+   if(t.id===0){tap('open',2);tap('save');tap('tab',1);assert.equal(route,'/pages/near')}
+   if(t.id===4){assert.equal(current.data.saved[0].id,2);tap('open',2);tap('save');assert.equal(current.data.saved.length,0)}
+ }
 })

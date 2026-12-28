@@ -1,0 +1,6 @@
+<view class="tabs" role="tablist">
+ <view wx:for="{{tabs}}" wx:key="id" class="tab {{tab===item.id?'active':''}} {{item.id===1?'mainTab':''}}" data-a="tab" data-n="{{item.id}}" bindtap="act" hover-class="pressed" aria-role="button" aria-label="{{item.name}}">
+  <view class="iconPad"><image class="navIcon" src="../art/{{item.art}}{{tab===item.id?'-on':''}}.svg" mode="aspectFit"/></view>
+  <view class="navText">{{item.name}}</view>
+ </view>
+</view>

@@ -1,8 +1,18 @@
 {
-  "requiredPrivateInfos":["getFuzzyLocation"],
-  "permission":{"scope.userFuzzyLocation":{"desc":"用于查找附近及周边城市的亲子场所"}},
+  "requiredPrivateInfos": [
+    "getFuzzyLocation"
+  ],
+  "permission": {
+    "scope.userFuzzyLocation": {
+      "desc": "用于查找附近及周边城市的亲子场所"
+    }
+  },
   "pages": [
-    "pages/index"
+    "pages/index",
+    "pages/play",
+    "pages/near",
+    "pages/plan",
+    "pages/saved"
   ],
   "window": {
     "navigationBarTitleText": "早安呀",
@@ -10,5 +20,33 @@
     "navigationBarTextStyle": "black",
     "backgroundColor": "#fcfaf3"
   },
-  "sitemapLocation": "sitemap.json"
+  "sitemapLocation": "sitemap.json",
+  "tabBar": {
+    "custom": true,
+    "color": "#747e77",
+    "selectedColor": "#155d47",
+    "backgroundColor": "#fffef9",
+    "list": [
+      {
+        "pagePath": "pages/index",
+        "text": "今天"
+      },
+      {
+        "pagePath": "pages/play",
+        "text": "陪玩"
+      },
+      {
+        "pagePath": "pages/near",
+        "text": "遛娃"
+      },
+      {
+        "pagePath": "pages/plan",
+        "text": "行程"
+      },
+      {
+        "pagePath": "pages/saved",
+        "text": "收藏"
+      }
+    ]
+  }
 }

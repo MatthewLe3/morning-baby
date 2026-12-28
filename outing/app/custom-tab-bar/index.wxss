@@ -1,0 +1,14 @@
+view{box-sizing:border-box}
+.tabs{position:fixed;z-index:30;bottom:0;left:0;right:0;display:flex;align-items:flex-start;padding:0 10rpx env(safe-area-inset-bottom);background:#fffef9;border-radius:44rpx 44rpx 0 0;box-shadow:0 -8rpx 40rpx rgba(44,69,50,.08)}
+.tab{width:20%;height:128rpx;text-align:center;color:#747e77;position:relative;font-weight:500;transition:transform .16s ease}
+.iconPad{display:flex;align-items:center;justify-content:center;margin:17rpx auto 4rpx;width:82rpx;height:54rpx;border-radius:32rpx}
+.navIcon{display:block;width:48rpx;height:48rpx}
+.navText{font-size:23rpx;line-height:36rpx;letter-spacing:1rpx}
+.tab.active{color:#125943;font-weight:700}
+.active .iconPad{background:#e0f1e4}
+.mainTab{font-weight:700;color:#72521e}
+.mainTab .iconPad{width:121rpx;height:121rpx;margin:-52rpx auto 6rpx;border:9rpx solid #fffef9;border-radius:50%;background:linear-gradient(145deg,#ffe38b,#ffb848);box-shadow:0 -6rpx 16rpx rgba(68,58,32,.05),0 7rpx 14rpx rgba(205,141,53,.18)}
+.mainTab .navIcon{width:77rpx;height:77rpx}
+.mainTab .navText{font-size:26rpx}
+.mainTab.active .iconPad{background:#18634e;box-shadow:0 5rpx 16rpx #1b624c36}
+.pressed{transform:scale(.94)}

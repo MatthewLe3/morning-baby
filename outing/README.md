@@ -12,3 +12,7 @@
 4. 真机测试首次授权、拒绝、切换城市范围、无结果、地图跳转。上线前将示例天气、价格、场馆设施和行程替换为经授权核实的数据或移除。真实查询目前只提供地点、直线距离、地址、地图跳转。
 
 参考 [微信定位](https://developers.weixin.qq.com/miniprogram/dev/api/location/wx.getFuzzyLocation.html) · [腾讯地点搜索](https://lbs.qq.com/service/webService/webServiceGuide/search/webServiceSearch) · [行政区划](https://lbs.qq.com/service/webService/webServiceGuide/search/webServiceDistrict)
+
+## 五栏导航
+
+微信自定义底栏依次为今天、陪玩、遛娃、行程、收藏。遛娃位于中间，可选择附近游和周边城市游。收藏使用本地存储，示例地点保存编号，地图地点保存名称、地址、城市与地点坐标，不保存用户出发位置。

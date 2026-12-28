@@ -1,9 +1,9 @@
 // Build the offline sample from the same WXML, styles and page logic as WeChat.
 const fs=require('fs'),path=require('path')
 const read=p=>fs.readFileSync(path.join(__dirname,p),'utf8')
-const css=read('app/pages/index.wxss').replace(/^page/,'body').replace(/(\d+)rpx/g,(_,n)=>n/2+'px').replace(/image/g,'img').replace(/switch view/g,'switch div')
+const css=(read('app/app.wxss')+read('app/custom-tab-bar/index.wxss')).replace(/^page/,'body').replace(/(\d+)rpx/g,(_,n)=>n/2+'px').replace(/image/g,'img').replace(/switch view/g,'switch div')
 const art=Object.fromEntries(fs.readdirSync(path.join(__dirname,'app/art')).map(file=>[file,'data:image/svg+xml;base64,'+Buffer.from(read('app/art/'+file)).toString('base64')]))
-const html=read('app/pages/index.wxml').replace(/<(\/?)view/g,'<$1div').replace(/<(\/?)text/g,'<$1span').replace(/<image/g,'<img').replace(/ src=/g,' data-src=')
+const html=(read('app/pages/body.wxml')+read('app/custom-tab-bar/index.wxml')).replace(/<(\/?)view/g,'<$1div').replace(/<(\/?)text/g,'<$1span').replace(/<image/g,'<img').replace(/ src=/g,' data-src=')
 function launch(){
  const app=document.querySelector('main')
  const val=(expr,data)=>Function(...Object.keys(data),'return ('+expr+')')(...Object.values(data))
@@ -39,9 +39,12 @@ function launch(){
 }
 fs.writeFileSync(path.join(__dirname,'review/早安呀-遛娃初版.html'),`<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>早安呀 · 亲子探索</title><style>${css}
 html{background:#e9eee8}body{max-width:430px;margin:auto;min-height:100vh}img{object-fit:cover}.tabs{max-width:430px;margin:auto}div{box-sizing:border-box}picker{display:block;position:relative}select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}[bindtap]{cursor:pointer;user-select:none}[bindtap]:active{transform:scale(.98)}@media(max-width:360px){.foot{padding:10px}.foot .go{padding:7px}.small{font-size:11px}}</style><main></main><script>
-const html=${JSON.stringify(html)},art=${JSON.stringify(art)},wx={pageScrollTo:()=>scrollTo(0,0)}
+const html=${JSON.stringify(html)},art=${JSON.stringify(art)},wx={getStorageSync:k=>JSON.parse(localStorage.getItem(k)),setStorageSync:(k,v)=>localStorage.setItem(k,JSON.stringify(v)),showToast:o=>alert(o.title),pageScrollTo:()=>scrollTo(0,0)}
 let page;function Page(p){page=p}
-${read('app/pages/index.js')}
+const module={}
+const require=()=>${JSON.stringify(require('./app/navigation'))}
+${read('app/controller.js')}
+module.exports(0)
 ;${launch.toString()}
 launch()
 </script></html>`)

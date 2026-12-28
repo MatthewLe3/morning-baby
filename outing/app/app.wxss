@@ -1,9 +1,9 @@
 page{background:#fcfaf3;color:#1f4037;font-family:"PingFang SC","Microsoft YaHei",sans-serif;font-size:28rpx;line-height:1.5}
 view{box-sizing:border-box}
 [hidden]{display:none!important}
-.page{padding:32rpx 36rpx calc(174rpx + env(safe-area-inset-bottom))}
-.row,.line,.item,.tabs,.step{display:flex;align-items:center}
-.row,.tabs{justify-content:space-between}
+.page{padding:32rpx 36rpx calc(214rpx + env(safe-area-inset-bottom))}
+.row,.line,.item,.step{display:flex;align-items:center}
+.row{justify-content:space-between}
 .line,.strong,.go,.top,.tab,.quick,.hint,.choice{font-weight:600}
 .pin{width:36rpx;height:36rpx;margin-right:9rpx}
 .demo,.small,.sub,.note{color:#64746c;font-size:24rpx;font-weight:400}
@@ -41,13 +41,15 @@ view{box-sizing:border-box}
 .clock{font-weight:bold;color:#28785b;width:116rpx}
 .step .grow{border-left:4rpx solid #f3ca73;padding-left:22rpx}
 .action{margin-top:24rpx}
-.tabs{position:fixed;bottom:0;left:0;right:0;background:#fffef9;border-top:2rpx solid #ebe8dc;padding:16rpx 30rpx calc(15rpx + env(safe-area-inset-bottom))}
-.tab{text-align:center;color:#1b604a;font-size:23rpx;opacity:.63;width:25%}
-.tab image{display:block;width:46rpx;height:46rpx;margin:0 auto 6rpx}
-.tab.active{opacity:1}
-.active image{background:#ffe5a0;padding:3rpx 16rpx;border-radius:44rpx;height:40rpx}
-
-.switch{background:#eeeede;padding:8rpx;border-radius:48rpx;margin-bottom:24rpx}
+ .switch{background:#eeeede;padding:8rpx;border-radius:48rpx;margin-bottom:24rpx}
 .switch view{width:50%;text-align:center;border-radius:42rpx;padding:16rpx;font-weight:600}
 .chosen{background:white;box-shadow:0 3rpx 9rpx #16352411}
 .nearby{background:#e4efdf;padding:22rpx 26rpx;border-radius:28rpx;margin-top:32rpx;font-size:26rpx;color:#28674f}.nearby .pin{width:54rpx;height:54rpx;margin-right:18rpx}
+
+.savedIntro{background:#eaf2e5;text-align:center;padding:50rpx 32rpx}
+.badgeArt{width:86rpx;height:86rpx;margin-bottom:12rpx}
+.saveButton{padding:15rpx 24rpx;background:white;font-size:26rpx;border-radius:38rpx}
+.searchBanner{position:relative;background:#e1f1e6;border-radius:32rpx;overflow:hidden;padding:28rpx 30rpx;margin-bottom:16rpx}
+.trail{position:absolute;right:0;bottom:0;width:45%;height:100%;object-position:right bottom}
+.searchBanner .strong{font-size:32rpx}
+.locate{display:inline-block;margin-top:16rpx;font-size:26rpx;padding:15rpx 26rpx;position:relative}
