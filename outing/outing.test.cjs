@@ -16,6 +16,8 @@ test('实际月龄从出生算，纠正月龄从预产期算',()=>{
  const b={birth:'2025-01-01',premature:true,due:'2025-02-02'}
  const r=calculate(b,'2025-03-02')
  assert.equal(r.actual,'2个月1天')
+ assert.equal(r.minDue,'2025-01-02')
+ assert.equal(calculate({birth:'2024-02-28'},'2024-02-29').minDue,'2024-02-29')
  assert.equal(r.corrected,'1个月0天')
  assert.equal(calculate(b,'2025-02-01').corrected,'还差1天')
  assert.equal(calculate({birth:'2024-01-31'},'2024-02-29').actual,'1个月0天')

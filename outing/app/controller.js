@@ -60,7 +60,7 @@ function render(s){
  const route=[[0,s.realPlan?'准备出发':'从'+areas[s.area]+'出发','预计路上 '+dest.travel+' 分钟，带好日常用品。'],[dest.travel,dest.name,dest.how],[dest.travel+dest.mins,'休息一下','预留 15 分钟，按宝宝状态调整。'],[dest.travel+dest.mins+15,'返程','预计 '+time(t+dest.duration+15)+' 回到出发地。']].map(([offset,name,desc])=>({clock:time(t+offset),name,desc}))
  const saved=s.favorites.map(id=>all.find(p=>p.id===id)).filter(Boolean)
  const marked=s.favorites.includes(pick.id)
- const results=s.results.map(r=>({...r,marked:s.bookmarks.some(b=>b.lat===r.lat&&b.lng===r.lng&&b.name===r.name)}))
+ const results=s.results.map((r,index)=>({...r,index,marked:s.bookmarks.some(b=>b.lat===r.lat&&b.lng===r.lng&&b.name===r.name)}))
  const tripCards=s.trips.map(t=>t.venue?{name:t.venue.name,art:explore.ideas[t.kind][0],when:t.venue.city+' · '+starts[t.start]}:({...t,name:places[t.dest].name,art:places[t.dest].art,when:areas[t.area]+' · '+starts[t.start]}))
  const likedGames=s.liked.map(i=>games[i])
  const metrics=['收藏地点','我的行程','收藏玩法'].map((label,id)=>({label,id,count:[saved.length+s.bookmarks.length,tripCards.length,likedGames.length][id]}))
@@ -72,7 +72,7 @@ function render(s){
  return {...s,age,daily,gear,packedCount:s.packed.length,scenes,sceneGames,realHome,cityNames:explore.centers.map(c=>c[0]),cityLabel:s.center<0?'选择城市':explore.centers[s.center][0]+'市中心',suggestion,
    hasPlan:!!s.realPlan||profile.demo||s.showSample,
    suggestionText:forecast&&forecast.indoor?forecast.tip:'去探索附近的'+kinds[suggestion],candidate,
-   settings,metrics,tripCards,likedGames,demo:profile.demo,
+   settings,metrics,tripCards:tripCards.map((t,index)=>({...t,index})),bookmarks:s.bookmarks.map((b,index)=>({...b,index})),likedGames,demo:profile.demo,
    likedNow:s.liked.includes(game.id),tripSaved:s.trips.some(t=>profile.sameTrip(t,s)),saved,marked,results,tabs,areas,kinds:options(kinds),cities,scopeName:['附近游','周边城市游'][s.scope],filters:options(filters),starts,location:areas[s.area],startTime:starts[s.start],list,pick,dest,game,route,games,
    sky:s.area===1?'小雨  19°C':'晴间多云  23°C',
    hero:['去湖边看小鸭','雨天去读绘本','去农场找风车'][s.area],
@@ -81,7 +81,7 @@ function render(s){
 }
 const initial={baby:{birth:"",premature:false,due:""},scene:0,packed:[],center:-1,forecast:null,weatherNote:"",realPlan:null,showSample:false,...profile.defaults(),connected:false,syncing:false,profileError:'',group:0,privacy:false,legacy:false,scope:0,kind:0,live:false,busy:false,results:[],status:"",tab:0,area:0,filter:0,pick:0,dest:0,game:0,start:0,detail:false,drawn:false,check:false,turn:0}
 const shared={...initial}
-let sequence=0,foreground,started=false
+let sequence=0,weatherSequence=0,weatherCenter=null,foreground,started=false
 function refresh(){
  if(foreground)foreground.setData(render(shared))
 }
@@ -91,6 +91,11 @@ Page({
  data:render(initial),
  async locate(manual=false,onlyWeather=false){
    const s=this.state,seq=++sequence
+   const previous=manual&&s.center>=0?s.forecast:null
+   const pendingWeather=manual&&!onlyWeather&&weatherCenter===s.center
+   if(!pendingWeather)weatherCenter=null
+   const weatherId=pendingWeather?weatherSequence:++weatherSequence
+   if(!previous&&!pendingWeather){s.forecast=null;s.weatherNote=''}
    function show(status,results=[],busy=false){
      if(seq!==sequence)return
      if(!onlyWeather)Object.assign(s,{live:true,status,results,busy})
@@ -105,27 +110,30 @@ Page({
      if(seq!==sequence)return
      if(!manual){s.center=-1;s.hasOrigin=true}
      if(!profile.demo)profile.initCloud()
-     s.forecast=null;s.weatherNote='天气更新中…'
+     const reuseWeather=pendingWeather||(previous&&!onlyWeather&&Date.now()-s.weatherAt<600000)
+     if(!reuseWeather){s.forecast=null;s.weatherNote='天气更新中…'}
      const data={scope:s.scope,kind:s.kind,lat:p.latitude,lng:p.longitude,center:source?s.center:-1}
      const weather=async()=>{
+       weatherCenter=data.center
        try{
          const round=x=>Number(x.toFixed(1))
          const r=await wx.cloud.callFunction({name:'outingWeather',data:{lat:round(data.lat),lng:round(data.lng)}})
-         if(seq!==sequence)return
+         if(weatherId!==weatherSequence)return
          s.forecast=explore.weather(r.result)
+         s.weatherAt=Date.now()
          s.weatherNote=s.forecast?'Open-Meteo · '+s.forecast.at:'天气暂时不可用'
-       }catch(e){if(seq===sequence)s.weatherNote='天气暂时不可用'}
-       if(seq===sequence)refresh()
+       }catch(e){if(weatherId===weatherSequence)s.weatherNote='天气暂时不可用'}
+       if(weatherId===weatherSequence){weatherCenter=null;refresh()}
      }
      if(onlyWeather)return weather()
      show('正在查询'+kinds[s.kind]+'…',[],true)
-     weather()
+     if(!reuseWeather)weather()
      try{
        const {result:r}=await wx.cloud.callFunction({name:'outingSearch',data})
        if(seq!==sequence)return
        if(r.error)return show(r.error)
        show(r.city+' · '+(s.scope?'搜索城市：'+(r.targets.join('、')||'范围内没有邻市'):'约 15 公里内')+
-         (r.quota?'（今日地图额度已用完，仅显示部分结果）':r.missed.length?'（部分查询失败）':'')+(r.results.length?'':' · 未找到匹配场所'),r.results.map(v=>({...v,kind:data.kind})))
+         (r.quota?'（地点搜索额度受限，仅显示部分结果）':r.missed.length?'（部分查询失败）':'')+(r.results.length?'':' · 未找到匹配场所'),r.results.map(v=>({...v,kind:data.kind})))
      }catch(e){show('云端搜索暂不可用，请检查服务是否已部署。')}
    }catch(e){s.hasOrigin=false;show('未能获得位置，请检查微信定位授权，或手选城市。')}
  },
@@ -145,12 +153,17 @@ Page({
    shared.tab=id
    if(id===1&&!profile.demo&&!shared.live)shared.status="点击定位查找，或手选城市。"
    this.setData(render(shared))
-   wx.hideShareMenu({menus:['shareAppMessage','shareTimeline']})},
+   wx.hideShareMenu({menus:['shareAppMessage','shareTimeline']})
+   if(id===1&&shared.pendingCity&&shared.center>=0){
+     shared.pendingCity=false
+     return this.locate(true)
+   }
+ },
  act(e){
    const s=this.state
    const a=e.currentTarget.dataset.a
    const n=Number(e.currentTarget.dataset.n)
-   if(s.busy&&['locate','scope','kind','weatherNow','suggest'].includes(a))return
+   if(s.busy&&['locate','scope','kind','weatherNow','retry'].includes(a))return
    if(s.syncing&&actions.includes(a)){wx.showToast({title:'正在同步，请稍候',icon:'none'});return}
    if(['birth','due','premature','clearDates'].includes(a)){
      calendar.change(s,a,e.detail&&e.detail.value)
@@ -162,9 +175,12 @@ Page({
    if(['resume','planResult','add'].includes(a))s.packed=[]
    if(a==='manual'){
      s.center=Number(e.detail.value);s.results=[];s.forecast=null;s.status='';s.busy=false
+     s.hasOrigin=false;s.pendingCity=s.tab!==1&&!profile.demo
+     if(!profile.demo)s.live=true
      return this.locate(true,s.tab!==1)
    }
-   if(a==='weatherNow')return this.locate(s.center>=0,true)
+   if(a==='retry')return this.locate(s.center>=0)
+   if(a==='weatherNow'&&(s.center>=0||s.hasOrigin))return this.locate(s.center>=0,true)
    if(a==='suggest'){s.kind=this.data.suggestion;Object.assign(s,{tab:1,scope:0,live:true,results:[],status:'点击定位或选择城市查找'+kinds[s.kind]})}
    if(a==='scope'||a==='kind'){
      if(s[a]===n)return
@@ -174,8 +190,10 @@ Page({
    if(a==='sample'){++sequence;Object.assign(s,{live:false,busy:false,results:[],status:''})}
    if(a==='locate')return this.locate(false)
    if(actions.includes(a)){
-     if(a==='erase'){++sequence;s.busy=false;s.hasOrigin=false}
-     return profile.perform(s,a,n,Number(e.detail&&e.detail.value),refresh)
+     return profile.perform(s,a,n,Number(e.detail&&e.detail.value),refresh,()=>{
+       ++sequence;++weatherSequence;weatherCenter=null
+       Object.assign(s,{busy:false,hasOrigin:false,pendingCity:false,showSample:false,check:false,scene:0})
+     })
    }
    if(a==='privacy')s.privacy=!s.privacy
    if(a==='group')s.group=n
@@ -196,7 +214,13 @@ Page({
    if(a==='tab')Object.assign(s,{tab:n,detail:false})
    if(a==='near')Object.assign(s,{tab:1,filter:n,turn:0,scope:0,live:false,results:[],status:'',busy:false})
    if(a==='city')Object.assign(s,{tab:1,scope:1,live:false,results:[],status:'',busy:false})
-   if(a==='near'||a==='city'){++sequence;if(!profile.demo){s.live=true;s.status='请选择定位或手选城市'}}
+   if(['near','city','suggest'].includes(a)){
+     ++sequence;s.busy=false
+     if(!profile.demo){
+       s.live=true;s.pendingCity=s.center>=0
+       s.status=s.pendingCity?'准备查询…':'请选择定位或手选城市'
+     }
+   }
    if(a==='filter')Object.assign(s,{filter:n,turn:0})
    if(a==='open')Object.assign(s,{detail:true,pick:n})
    if(a==='back')s.detail=false

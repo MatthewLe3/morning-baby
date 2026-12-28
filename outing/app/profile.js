@@ -61,9 +61,10 @@ function initCloud(){
  if(!initialized){wx.cloud.init({env:'morning-baby-d2gxs9pun5e0db88b',traceUser:false});initialized=true}
 }
 function accept(s,r){
- Object.assign(s,r.data,{version:r.version,connected:true,profileError:'',kind:s.prefs.interest===r.data.prefs.interest?s.kind:Math.max(0,r.data.prefs.interest-1)})
+ const changeDefault=!s.busy&&!s.results.length&&s.prefs.interest!==r.data.prefs.interest
+ Object.assign(s,r.data,{version:r.version,connected:true,profileError:'',kind:changeDefault?Math.max(0,r.data.prefs.interest-1):s.kind})
 }
-async function perform(s,a,n,option,refresh){
+async function perform(s,a,n,option,refresh,onDeleted=()=>{}){
  if(s.syncing)return
  const trip=tripOf(s)
  const item=a==='remove'?s.bookmarks[n]:s.results[n]
@@ -86,6 +87,7 @@ async function perform(s,a,n,option,refresh){
    if(a==='refresh')return
    if(a==='erase'){
      await request({op:'delete',version:s.version})
+     onDeleted()
      Object.assign(s,defaults(),{realPlan:null,forecast:null,center:-1,weatherNote:'',connected:false,version:'',kind:0,group:0,profileError:'',results:[],live:false,status:'',area:0,game:0,start:0,dest:0,pick:0,scope:0,filter:0})
      s.baby={birth:'',due:'',premature:false}
      s.packed=[]

@@ -9,7 +9,7 @@ function shift(iso,n){
 }
 function calculate(b,now=today()){
  const dateLabel=Number(now.slice(5,7))+'月'+Number(now.slice(8))+'日 · 周'+'日一二三四五六'[new Date(now+'T00:00:00Z').getUTCDay()]
- const intro={dateLabel,today:now,maxDue:b.birth?shift(b.birth,180):now,actual:'',corrected:'',lead:'',caption:'设置宝宝月龄',anchor:now}
+ const intro={dateLabel,today:now,minDue:b.birth?shift(b.birth,1):now,maxDue:b.birth?shift(b.birth,180):now,actual:'',corrected:'',lead:'',caption:'设置宝宝月龄',anchor:now}
  if(!b.birth)return intro
  const actual=ages(b.birth,0,now).actual
  if(!b.premature)return {...intro,actual,caption:'实际月龄 '+actual,anchor:b.birth}

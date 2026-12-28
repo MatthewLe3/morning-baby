@@ -39,6 +39,7 @@
     <view class="section row">找什么？<text hidden="{{!demo}}" class="link" data-a="sample" bindtap="act">返回示例</text></view>
     <view class="filters"><view wx:for="{{kinds}}" wx:key="id" class="chip {{kind===item.id?'on':''}}" data-a="kind" data-n="{{item.id}}" bindtap="act">{{item.name}}</view></view>
     <view class="note">{{status}}</view>
+    <view class="link" hidden="{{busy||center<0||!live}}" data-a="retry" bindtap="act">重新查询{{cityLabel}} · {{scopeName}} ›</view>
     <view wx:for="{{results}}" wx:key="index" class="box action"><view class="strong">{{item.name}}</view><view class="sub">{{item.city}} · 直线约 {{item.km}} km</view><view class="sub">{{item.address}}</view><view class="hint" data-a="planResult" data-n="{{index}}" bindtap="act">安排亲子行程 ›</view><view class="row"><view class="hint" data-a="map" data-n="{{index}}" bindtap="act">在地图中查看 ›</view><view class="hint" data-a="bookmark" data-n="{{index}}" bindtap="act">{{item.marked?"取消收藏":"收藏地点"}}</view></view></view>
     <view class="note" hidden="{{!results.length}}">数据来自腾讯地图，低龄准入和母婴设施请在出发前向场馆确认。</view>
    </view>
@@ -117,7 +118,7 @@
    <picker mode="date" value="{{baby.birth||age.today}}" end="{{age.today}}" data-a="birth" bindchange="act"><view class="row mini">出生日期<text class="link">{{baby.birth||'请选择'}}　›</text></view></picker>
    <view hidden="{{!baby.birth}}">
     <view class="row mini" data-a="premature" bindtap="act">早产宝宝<text class="link">{{baby.premature?'是 · 按预产期纠正':'否 · 按出生日期'}}　›</text></view>
-    <picker hidden="{{!baby.premature}}" mode="date" start="{{baby.birth}}" end="{{age.maxDue}}" value="{{baby.due||baby.birth}}" data-a="due" bindchange="act"><view class="row mini">预产期<text class="link">{{baby.due||'请选择'}}　›</text></view></picker>
+    <picker hidden="{{!baby.premature}}" mode="date" start="{{age.minDue}}" end="{{age.maxDue}}" value="{{baby.due||age.minDue}}" data-a="due" bindchange="act"><view class="row mini">预产期<text class="link">{{baby.due||'请选择'}}　›</text></view></picker>
     <view class="choice">实际月龄　{{age.actual}}<view hidden="{{!baby.premature}}">{{age.caption}}　{{age.lead}}</view></view>
     <view class="link mini" data-a="clearDates" bindtap="act">清除日期</view>
    </view>
