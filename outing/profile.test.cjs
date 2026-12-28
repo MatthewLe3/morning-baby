@@ -61,9 +61,9 @@ test('客户端首次取消、拒绝写入、旧数据去重迁移、地图收�
  offline=false;await act('import')
  assert.deepEqual(s.favorites,[2]);assert.equal(p.hasLegacy(),false)
  await act('bookmark');assert.equal(s.bookmarks.length,0);await act('bookmark')
- await act('saveTrip');await act('like');await act('pref',0,18)
+ await act('saveTrip');await act('like');await act('pref',0,2)
  const d=(await f.send('a',{op:'read'})).data
- assert.equal(d.prefs.months,18);assert.deepEqual(d.trips,sample.trips);assert.deepEqual(d.liked,[1]);assert.deepEqual(d.bookmarks,sample.bookmarks)
+ assert.equal(d.prefs.stage,2);assert.deepEqual(d.trips,sample.trips);assert.deepEqual(d.liked,[1]);assert.deepEqual(d.bookmarks,sample.bookmarks)
  offline=true;await act('save');assert.deepEqual(s.favorites,[2]);assert.ok(s.profileError)
  offline=false;await act('dropTrip');await act('remove')
  assert.equal(s.trips.length+s.bookmarks.length,0)
@@ -73,7 +73,7 @@ test('客户端首次取消、拒绝写入、旧数据去重迁移、地图收�
 test('真实入口仅接受当前小程序微信上下文，错误响应不泄露内部错误',async()=>{
  const fs=require('node:fs')
  const appid=require('./project.config.json').appid
- const file='./cloudfunctions/outingProfile/index.js'
+ const file=require.resolve('./cloudfunctions/outingProfile/index.js')
  const context={}
  let transactions=0
  const cloud={init(){},getWXContext:()=>context,database:()=>({runTransaction:async fn=>{

@@ -3,7 +3,6 @@ const demoKey='morning.outing.demo.v2'
 const consent='morning.outing.consent.v2'
 const defaults=()=>({favorites:[],bookmarks:[],liked:[],trips:[],prefs:{months:12,mode:0,duration:0,budget:0,stage:0,facility:0,interest:0}})
 const settings=[
- ['months','宝宝纠正月龄',Array.from({length:61},(_,n)=>n+' 个月')],
  ['stage','当前阶段',['不限','爬行','扶走','独立行走']],
  ['mode','出行方式',['不限','步行','公交','自驾']],
  ['duration','单程时间',['不限','30 分钟内','1 小时内','2 小时内']],
@@ -23,7 +22,15 @@ function legacy(){
 }
 function hasLegacy(){const v=legacy();return !!(v.favorites.length+v.bookmarks.length)}
 function same(a,b){return a.name===b.name&&a.lat===b.lat&&a.lng===b.lng}
-function sameTrip(a,b){return a.area===b.area&&a.start===b.start&&a.dest===b.dest}
+function tripOf(s){
+ if(!s.realPlan)return {area:s.area,dest:s.dest,start:s.start}
+ const {name,address,city,lat,lng,travel,kind}=s.realPlan
+ return {venue:{name,address,city,lat,lng},travel,kind,start:s.start}
+}
+function sameTrip(a,b){
+ if(b.realPlan)b=tripOf(b)
+ if(a.venue||b.venue)return !!(a.venue&&b.venue&&same(a.venue,b.venue)&&a.start===b.start)
+ return a.area===b.area&&a.start===b.start&&a.dest===b.dest}
 function snapshot(s){const {favorites,bookmarks,liked,trips,prefs}=s;return {favorites,bookmarks,liked,trips,prefs}}
 function update(list,item,add,eq=(a,b)=>a===b){
  const rest=list.filter(x=>!eq(x,item))
@@ -58,7 +65,7 @@ function accept(s,r){
 }
 async function perform(s,a,n,option,refresh){
  if(s.syncing)return
- const trip={area:s.area,dest:s.dest,start:s.start}
+ const trip=tripOf(s)
  const item=a==='remove'?s.bookmarks[n]:s.results[n]
  const game=s.game,pick=s.pick
  const addPlace=!s.favorites.includes(pick),addGame=!s.liked.includes(game)
@@ -68,10 +75,10 @@ async function perform(s,a,n,option,refresh){
  const field=settings[n]
  s.syncing=true;s.profileError='';refresh()
  try{
-   if(a==='erase'&&!await confirmed('删除个人数据？',demo?'将删除本浏览器的演示收藏、行程、偏好和旧收藏，无法撤销。':'将删除本微信账号的云端收藏、行程、偏好和本机旧收藏。不会删除原家庭数据。'))return
+   if(a==='erase'&&!await confirmed('删除个人数据？',demo?'将删除本浏览器的演示收藏、行程、偏好和旧收藏，无法撤销。':'将删除本微信账号的云端收藏、行程、偏好、本机月龄日期和旧收藏。不会删除原家庭数据。'))return
    if(a==='import'&&!await confirmed('导入旧收藏？',demo?'将旧收藏合并到本浏览器的演示数据。':'确认这些本机收藏属于你。将合并到当前微信账号，成功后移除旧副本。'))return
    if(!s.connected||a==='refresh'){
-     if(!demo&&!load(consent)&&a!=='erase'&&!await confirmed('开启个人云同步？','使用当前微信身份保存地点、玩法、行程、月龄和出行偏好。无需手机号。可在“我的”删除个人数据。'))return
+     if(!demo&&!load(consent)&&a!=='erase'&&!await confirmed('开启个人云同步？','使用当前微信身份保存地点、玩法、行程和出行偏好。无需手机号。可在“我的”删除个人数据。'))return
      const r=await request({op:'read'})
      accept(s,r)
      if(!demo&&a!=='erase')wx.setStorageSync(consent,true)
@@ -79,7 +86,10 @@ async function perform(s,a,n,option,refresh){
    if(a==='refresh')return
    if(a==='erase'){
      await request({op:'delete',version:s.version})
-     Object.assign(s,defaults(),{connected:false,version:'',kind:0,group:0,profileError:'',results:[],live:false,status:'',area:0,game:0,start:0,dest:0,pick:0,scope:0,filter:0})
+     Object.assign(s,defaults(),{realPlan:null,forecast:null,center:-1,weatherNote:'',connected:false,version:'',kind:0,group:0,profileError:'',results:[],live:false,status:'',area:0,game:0,start:0,dest:0,pick:0,scope:0,filter:0})
+     s.baby={birth:'',due:'',premature:false}
+     s.packed=[]
+     wx.removeStorageSync('outing.calendar.v1')
      wx.removeStorageSync(legacyKey);wx.removeStorageSync(consent)
      return
    }

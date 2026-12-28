@@ -66,3 +66,10 @@ view{box-sizing:border-box}
 .prefs{padding:4rpx 28rpx}
 .danger{color:#a43925;font-weight:600}
 .sampleCard{margin-top:14rpx}
+
+.cityBar{padding:20rpx 0 6rpx}.cityBar .link{padding:10rpx 0}.cityBar .strong{font-size:25rpx}
+
+.dayText{color:#536e62;font-weight:600;font-size:26rpx}
+.ageTag{background:#f9edcf;color:#704d23;font-size:23rpx;border-radius:32rpx;padding:11rpx 18rpx;max-width:49%}
+.outingLinks{margin-top:24rpx}
+.outingLinks .go{padding:18rpx 38rpx}

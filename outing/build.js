@@ -25,6 +25,13 @@ function launch(){
    for(const child of [...root.childNodes])fill(child,d)
    if(root.tagName==='PICKER'){
      const select=document.createElement('select')
+     if(root.getAttribute('mode')==='date'){
+       const input=document.createElement('input')
+       input.type='date';input.value=root.getAttribute('value')
+       input.min=root.getAttribute('start')||'1970-01-01';input.max=root.getAttribute('end')
+       input.onchange=()=>{if(input.value)page.act({currentTarget:root,detail:{value:input.value}})}
+       root.append(input);return
+     }
      for(const label of root.getAttribute('range').split(','))select.add(new Option(label,label))
      select.selectedIndex=+root.getAttribute('value')
      select.onchange=()=>page.act({currentTarget:root,detail:{value:select.selectedIndex}})
@@ -38,17 +45,32 @@ function launch(){
  page.onLoad();draw()
 }
 fs.writeFileSync(path.join(__dirname,'review/早安呀-遛娃初版.html'),`<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>早安呀 · 亲子探索</title><style>${css}
-html{background:#e9eee8}body{max-width:430px;margin:auto;min-height:100vh}img{object-fit:cover}.tabs{max-width:430px;margin:auto}div{box-sizing:border-box}picker{display:block;position:relative}select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}[bindtap]{cursor:pointer;user-select:none}[bindtap]:active{transform:scale(.98)}@media(max-width:360px){.foot{padding:10px}.foot .go{padding:7px}.small{font-size:11px}}</style><main></main><script>
-const html=${JSON.stringify(html)},art=${JSON.stringify(art)},wx={offlinePreview:true,removeStorageSync:k=>localStorage.removeItem(k),showModal:o=>o.success({confirm:confirm(o.content)}),getStorageSync:k=>JSON.parse(localStorage.getItem(k)),setStorageSync:(k,v)=>localStorage.setItem(k,JSON.stringify(v)),showToast:o=>alert(o.title),pageScrollTo:()=>scrollTo(0,0)}
+html{background:#e9eee8}body{max-width:430px;margin:auto;min-height:100vh}img{object-fit:cover}.tabs{max-width:430px;margin:auto}div{box-sizing:border-box}picker{display:block;position:relative}select,input[type=date]{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}[bindtap]{cursor:pointer;user-select:none}[bindtap]:active{transform:scale(.98)}@media(max-width:360px){.foot{padding:10px}.foot .go{padding:7px}.small{font-size:11px}}</style><main></main><script>
+const html=${JSON.stringify(html)},art=${JSON.stringify(art)},wx={offlinePreview:true,cloud:{async callFunction({name,data}){
+ if(name!=='outingWeather')return {result:{error:'网页仅预览地图交互，请在微信小程序中查询地点。'}}
+ const url='https://api.open-meteo.com/v1/forecast?latitude='+data.lat+'&longitude='+data.lng+'&current=temperature_2m,weather_code&timezone=Asia%2FShanghai'
+ const r=await fetch(url,{signal:AbortSignal.timeout(8000)})
+ const {current:c}=await r.json()
+ return {result:{temp:Math.round(c.temperature_2m),code:c.weather_code,at:c.time}}
+}},removeStorageSync:k=>localStorage.removeItem(k),showModal:o=>o.success({confirm:confirm(o.content)}),getStorageSync:k=>JSON.parse(localStorage.getItem(k)),setStorageSync:(k,v)=>localStorage.setItem(k,JSON.stringify(v)),showToast:o=>alert(o.title),pageScrollTo:()=>scrollTo(0,0)}
 let page;function Page(p){page=p}
 const module={}
+const ageModule={},calendarModule={}
+;(function(module){
+${read("app/age.js")}
+})(ageModule)
+;(function(module,require){
+${read("app/calendar.js")}
+})(calendarModule,()=>ageModule.exports)
+const exploreModule={};(function(module){
+${read("app/explore.js")}
+})(exploreModule)
 const profileModule={};(function(module){
 ${read("app/profile.js")}
 })(profileModule)
-const require=k=>k==="./profile"?profileModule.exports:${JSON.stringify(require('./app/navigation'))}
+const require=k=>k==='./calendar'?calendarModule.exports:k==='./explore'?exploreModule.exports:k==="./profile"?profileModule.exports:${JSON.stringify(require('./app/navigation'))}
 ${read('app/controller.js')}
 module.exports(0)
 ;${launch.toString()}
 launch()
 </script></html>`)
-

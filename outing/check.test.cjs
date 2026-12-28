@@ -45,7 +45,7 @@ test('微信自定义五栏与路由一致，跨页切换后读回收藏',async(
  const config=require('./app/app.json')
  const nav=require('./app/navigation')
  assert.equal(config.tabBar.custom,true)
- assert.deepEqual(config.tabBar.list.map(t=>t.text),['今天','陪玩','遛娃','行程','我的'])
+ assert.deepEqual(config.tabBar.list.map(t=>t.text),['陪玩','遛娃','今天','行程','我的'])
  let current,bar,route,stored
  global.wx={showModal:o=>o.success({confirm:true}),cloud:{init(){},callFunction:async({data})=>({result:{version:'ok',data:data.data||require('./cloudfunctions/outingProfile/domain').empty()}})},hideShareMenu(){},pageScrollTo(){},switchTab({url}){route=url},getStorageSync(){},setStorageSync(){}}
  global.Page=p=>{current=p;p.getTabBar=()=>({setData:d=>{bar=d.tab}});p.setData=d=>p.data=d}

@@ -1,13 +1,13 @@
 const cloud=require('wx-server-sdk')
 const https=require('https')
 const {search}=require('./search')
+const {requestURL}=require('./request')
 cloud.init({env:cloud.DYNAMIC_CURRENT_ENV})
 let cityCache
 async function get(path,params){
  const cacheable=path==='district/v1/list'
  if(cacheable&&cityCache&&cityCache.until>Date.now())return cityCache.value
- const url=new URL('https://apis.map.qq.com/ws/'+path)
- url.search=new URLSearchParams({...params,key:process.env.QQMAP_KEY}).toString()
+ const url=requestURL(path,params,process.env.QQMAP_KEY,process.env.QQMAP_SK)
  const value=await new Promise((resolve,reject)=>{
    const req=https.get(url,res=>{
      let body=''
@@ -17,7 +17,11 @@ async function get(path,params){
      res.on('end',()=>{
        try{
          const v=JSON.parse(body)
-         if(res.statusCode!==200||v.status!==0)throw Error('map')
+         if(res.statusCode!==200||v.status!==0){
+           const error=Error('map')
+           if(Number.isInteger(v.status))error.mapCode=v.status
+           throw error
+         }
          resolve(v)
        }catch(err){reject(err)}
      })
@@ -32,5 +36,9 @@ exports.main=async event=>{
  if(!cloud.getWXContext().OPENID)return {error:'请在微信内打开'}
  if(!process.env.QQMAP_KEY)return {error:'尚未配置腾讯地图服务，暂时无法查询'}
  try{return await search(event,get)}
- catch(e){return {error:'地图查询失败，请稍后重试或检查地图服务权限'}}
+ catch(e){
+   if(e.mapCode===121)return {error:'今日地图查询额度已用完，请在额度恢复后再试',code:121}
+   if(e.mapCode===111)return {error:'地图服务签名验证失败，请联系管理员核对配置',code:111}
+   return {error:'地图查询失败，请稍后重试或检查地图服务权限',code:e.mapCode||0}
+ }
 }

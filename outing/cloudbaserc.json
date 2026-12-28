@@ -1,0 +1,30 @@
+{
+  "envId": "{{env.TCB_ENV_ID}}",
+  "functionRoot": "cloudfunctions",
+  "functions": [
+    {
+      "name": "outingWeather",
+      "runtime": "Nodejs24.11",
+      "handler": "index.main",
+      "timeout": 30,
+      "memorySize": 1024,
+      "installDependency": false
+    },
+    {
+      "name": "outingSearch",
+      "runtime": "Nodejs24.11",
+      "handler": "index.main",
+      "timeout": 30,
+      "memorySize": 1024,
+      "installDependency": false
+    },
+    {
+      "name": "outingProfile",
+      "runtime": "Nodejs24.11",
+      "handler": "index.main",
+      "timeout": 30,
+      "memorySize": 1024,
+      "installDependency": false
+    }
+  ]
+}

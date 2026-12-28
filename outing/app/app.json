@@ -28,16 +28,16 @@
     "backgroundColor": "#fffef9",
     "list": [
       {
-        "pagePath": "pages/index",
-        "text": "今天"
-      },
-      {
         "pagePath": "pages/play",
         "text": "陪玩"
       },
       {
         "pagePath": "pages/near",
         "text": "遛娃"
+      },
+      {
+        "pagePath": "pages/index",
+        "text": "今天"
       },
       {
         "pagePath": "pages/plan",

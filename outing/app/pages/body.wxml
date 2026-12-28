@@ -1,27 +1,27 @@
 <view class="page">
- <view class="row top" hidden="{{(tab===1&&live)||tab===4}}">
-  <picker mode="selector" range="{{areas}}" value="{{area}}" data-a="area" bindchange="act"><view class="line"><image class="pin" src="../art/near.svg"/>{{location}} ﹀</view></picker>
-  <text class="demo">示例数据 · 未定位</text>
- </view>
  <view hidden="{{detail}}">
-  <view class="row head"><text class="title">{{heading}}</text><text class="small">纠正 {{prefs.months}} 个月</text></view>
+  <view class="row head" hidden="{{tab===0}}"><text class="title">{{heading}}</text><text class="small" hidden="{{tab!==1||!demo||live}}">示例地点</text></view>
   <view hidden="{{tab!==0}}">
-   <view class="hero" data-a="open" data-n="{{featured.id}}" bindtap="act">
-    <image class="cover" mode="aspectFill" src="../art/{{featured.art}}.svg"/>
-    <view class="weather">{{sky}}</view>
-    <view class="row foot"><view><view class="bold">{{hero}}</view><view class="sub">{{featured.name}} · {{featured.km}} km · {{featured.fee}}</view></view><view class="go">出发前看看 ›</view></view>
+   <view class="row top">
+    <text class="dayText">{{age.dateLabel}}</text>
+    <picker mode="selector" range="{{cityNames}}" value="{{center<0?0:center}}" data-a="manual" bindchange="act"><view class="link">{{center<0?'选城市看天气':cityLabel}} ﹀</view></picker>
    </view>
-   <view class="row section"><text>今天想怎么过？</text><text class="link" data-a="near" data-n="0" bindtap="act">找附近 ›</text></view>
-   <view class="row quick">
-    <view data-a="near" data-n="1" bindtap="act"><image src="../art/farm.svg"/>免费遛娃</view>
-    <view data-a="near" data-n="2" bindtap="act"><image src="../art/sea.svg"/>室内逛逛</view>
-    <view data-a="city" bindtap="act"><image src="../art/book.svg"/>周边城市</view>
-    <view data-a="near" data-n="6" bindtap="act"><image src="../art/cafe.svg"/>推车友好</view>
+   <view class="row head"><text class="title">早安呀，小宝</text><view class="ageTag" data-a="tab" data-n="4" bindtap="act">{{age.caption}} ›</view></view>
+   <view class="hero">
+    <image class="cover" mode="aspectFill" src="../art/park.svg"/>
+    <view class="weather">{{forecast?forecast.text:'今日亲子时光'}}</view>
+    <view class="foot">
+     <view class="bold">{{forecast&&forecast.indoor?'今天去室内躲一躲':'带上好奇心，出门走走'}}</view>
+     <view class="sub">{{forecast&&forecast.indoor?'翻一本绘本，听听小动物的声音。':'找一棵树，听听风吹树叶的声音。'}}</view>
+     <view class="row outingLinks"><view class="go" data-a="suggest" bindtap="act">找{{kinds[suggestion].name}} ›</view><view class="link" data-a="city" bindtap="act">周边城市游 ›</view></view>
+    </view>
    </view>
-   <view class="row nearby" data-a="near" data-n="0" bindtap="act"><image class="pin" src="../art/near.svg"/><view class="grow"><view class="strong">按当前位置找灵感</view><view class="sub">从附近公园到周边城市</view></view>去定位 ›</view>
-   <view class="row section"><text>在家也好玩</text><text class="link" data-a="draw" bindtap="act">抽个盲盒 ›</text></view>
-   <view class="item peach" data-a="game" data-n="0" bindtap="act"><image class="thumb" src="../art/bear.svg"/><view class="grow"><view class="bold">小熊躲哪儿了？</view><view class="sub">和宝宝玩一场躲猫猫</view></view><text>›</text></view>
+   <view class="sub" hidden="{{!weatherNote}}" data-a="weatherNow" bindtap="act">{{weatherNote}} · 刷新</view>
+   <view class="row section"><text>今天陪你玩</text><text class="link" data-a="draw" bindtap="act">抽个盲盒 ›</text></view>
+   <view class="item peach" data-a="game" data-n="{{daily.id}}" bindtap="act"><image class="thumb" src="../art/{{daily.art}}.svg"/><view class="grow"><view class="bold">{{daily.title}}</view><view class="sub">{{daily.tag}}</view></view>›</view>
+   <view class="row nearby" data-a="tab" data-n="3" bindtap="act"><image class="pin" src="../art/plan.svg"/><view class="grow"><view class="strong">{{realPlan?dest.name:'我的出行计划'}}</view><view class="sub">{{realPlan?startTime+' 出发':'让出发、游玩和休息都有安排'}}</view></view>查看 ›</view>
   </view>
+
   <view hidden="{{tab!==1}}">
    <view class="switch row"><view class="{{scope===0?'chosen':''}}" data-a="scope" data-n="0" bindtap="act">附近游</view><view class="{{scope===1?'chosen':''}}" data-a="scope" data-n="1" bindtap="act">周边城市游</view></view>
    <view class="searchBanner">
@@ -29,19 +29,24 @@
     <view class="strong">{{scope?'周末去邻市逛逛':'家门口的小冒险'}}</view>
     <view class="go locate" data-a="locate" bindtap="act">{{busy?'正在查询…':'定位查找 · '+scopeName}}</view>
    </view>
-   <view class="sub">用大致位置向腾讯地图查询{{scope?' 180 公里内最多 3 个邻市':' 15 公里内的场所'}}，不持续定位。</view>
-   <view hidden="{{!live}}">
-    <view class="section row">找什么？<text class="link" data-a="sample" bindtap="act">返回示例</text></view>
+   <view class="sub">点击定位后，用微信大致位置向腾讯地图查询{{scope?' 180 公里内最多 3 个邻市':' 15 公里内的场所'}}，按直线距离排序。不持续定位。天气由 Open-Meteo 按约 0.1° 网格提供。</view>
+   <view class="row cityBar">
+    <picker mode="selector" range="{{cityNames}}" value="{{center<0?0:center}}" data-a="manual" bindchange="act"><view class="link">{{center<0?'不定位，手选城市':cityLabel}} ﹀</view></picker>
+    <text class="strong">{{forecast?forecast.text:''}}</text>
+   </view>
+   <view class="sub" hidden="{{!weatherNote}}">{{weatherNote}} {{forecast?forecast.tip:''}}</view>
+   <view hidden="{{demo&&!live}}">
+    <view class="section row">找什么？<text hidden="{{!demo}}" class="link" data-a="sample" bindtap="act">返回示例</text></view>
     <view class="filters"><view wx:for="{{kinds}}" wx:key="id" class="chip {{kind===item.id?'on':''}}" data-a="kind" data-n="{{item.id}}" bindtap="act">{{item.name}}</view></view>
     <view class="note">{{status}}</view>
-    <view wx:for="{{results}}" wx:key="index" class="box action"><view class="strong">{{item.name}}</view><view class="sub">{{item.city}} · 直线约 {{item.km}} km</view><view class="sub">{{item.address}}</view><view class="row"><view class="hint" data-a="map" data-n="{{index}}" bindtap="act">在地图中查看 ›</view><view class="hint" data-a="bookmark" data-n="{{index}}" bindtap="act">{{item.marked?"取消收藏":"收藏地点"}}</view></view></view>
+    <view wx:for="{{results}}" wx:key="index" class="box action"><view class="strong">{{item.name}}</view><view class="sub">{{item.city}} · 直线约 {{item.km}} km</view><view class="sub">{{item.address}}</view><view class="hint" data-a="planResult" data-n="{{index}}" bindtap="act">安排亲子行程 ›</view><view class="row"><view class="hint" data-a="map" data-n="{{index}}" bindtap="act">在地图中查看 ›</view><view class="hint" data-a="bookmark" data-n="{{index}}" bindtap="act">{{item.marked?"取消收藏":"收藏地点"}}</view></view></view>
     <view class="note" hidden="{{!results.length}}">数据来自腾讯地图，低龄准入和母婴设施请在出发前向场馆确认。</view>
    </view>
-   <view hidden="{{live||scope!==1}}">
+   <view hidden="{{!demo||live||scope!==1}}">
     <view class="section">邻市灵感 · 示例</view>
     <view wx:for="{{cities}}" wx:key="name" class="item"><image mode="aspectFill" class="thumb" src="../art/{{item.art}}.svg"/><view class="grow"><view class="strong">{{item.name}}</view><view class="sub">约 {{item.km}} km · {{item.idea}}</view></view></view>
    </view>
-   <view hidden="{{live||scope!==0}}">
+   <view hidden="{{!demo||live||scope!==0}}">
    <view class="section">附近灵感 · 示例</view>
    <view class="filters"><view wx:for="{{filters}}" wx:key="id" class="chip {{filter===item.id?'on':''}}" data-a="filter" data-n="{{item.id}}" bindtap="act">{{item.name}}</view></view>
    <view class="row section"><text>找到 {{list.length}} 个地方</text><text hidden="{{!list.length}}" class="link" data-a="decide" bindtap="act">帮我选一个 ›</text></view>
@@ -60,17 +65,22 @@
     <view class="row"><view class="saveButton" data-a="like" bindtap="act">{{likedNow?'取消收藏':'收藏玩法'}}</view><view class="go" data-a="draw" bindtap="act">再抽一个玩法</view></view>
    </view>
    <view class="section">换个场景</view>
-   <view wx:for="{{games}}" wx:key="id" class="row mini" data-a="game" data-n="{{item.id}}" bindtap="act">{{item.title}}<text class="small">{{item.tag}} ›</text></view>
+   <view class="filters"><view wx:for="{{scenes}}" wx:key="id" class="chip {{scene===item.id?'on':''}}" data-a="scene" data-n="{{item.id}}" bindtap="act">{{item.name}}</view></view>
+   <view wx:for="{{sceneGames}}" wx:key="id" class="row mini" data-a="game" data-n="{{item.id}}" bindtap="act">{{item.title}}<text class="small">{{item.tag}} ›</text></view>
   </view>
   <view hidden="{{tab!==3}}">
-   <view class="box">
+   <view class="box" hidden="{{hasPlan}}"><image class="cover" src="../art/trail.svg" mode="aspectFit"/><view class="bold">选个地方，再安排出发时间</view><view class="para">在附近游或周边城市游的搜索结果中，点「安排亲子行程」。</view><view class="go" data-a="tab" data-n="1" bindtap="act">去找目的地</view></view>
+   <view hidden="{{!hasPlan}}" class="box">
     <view class="row"><text class="bold">{{dest.name}}</text><text class="link" data-a="near" data-n="0" bindtap="act">换个地方 ›</text></view>
+    <view hidden="{{!realPlan}}" class="choice" data-a="routeMap" bindtap="act">{{dest.address}}　地图 ›</view>
     <picker mode="selector" range="{{starts}}" value="{{start}}" data-a="start" bindchange="act"><view class="choice">出发时间　{{startTime}} ﹀</view></picker>
     <view wx:for="{{route}}" wx:key="clock" class="step"><text class="clock">{{item.clock}}</text><view class="grow"><view class="strong">{{item.name}}</view><view class="sub">{{item.desc}}</view></view></view>
     <view class="row"><view class="saveButton" data-a="saveTrip" bindtap="act">{{tripSaved?'移除行程':'保存行程'}}</view><view class="go" data-a="check" bindtap="act">{{check?'收起清单':'查看出门清单'}}</view></view>
-    <view class="para" hidden="{{!check}}">尿布、湿巾、备用衣物和日常喂养用品。出门前确认开放时间、低龄准入和推车通道。</view>
+    <view hidden="{{!check}}"><view class="hint">已准备 {{packedCount}} / {{gear.length}}</view>
+    <view wx:for="{{gear}}" wx:key="id" class="row mini" data-a="pack" data-n="{{item.id}}" bindtap="act">{{item.name}}<text class="link">{{item.done?'✓ 已备好':'○ 待准备'}}</text></view>
    </view>
-   <view class="note">示例行程仅供体验，路程时间为模拟估算。</view>
+   </view>
+   <view hidden="{{!hasPlan}}" class="note">{{realPlan?"按直线距离和出行方式粗估路程，请以实际导航为准。票价、低龄准入及母婴设施请向场馆核实。":"示例行程仅供体验，路程时间为模拟估算。"}}</view>
   </view>
  </view>
  <view hidden="{{detail||tab!==4}}">
@@ -102,15 +112,27 @@
   <view hidden="{{group!==2}}">
    <view wx:for="{{likedGames}}" wx:key="id" class="item" data-a="game" data-n="{{item.id}}" bindtap="act"><image class="thumb" src="../art/{{item.art}}.svg"/><view class="grow"><view class="strong">{{item.title}}</view><view class="sub">{{item.tag}}</view></view>›</view>
   </view>
-  <view class="section">宝宝与出行偏好</view>
+  <view class="section">宝宝月龄</view>
+  <view class="box prefs">
+   <picker mode="date" value="{{baby.birth||age.today}}" end="{{age.today}}" data-a="birth" bindchange="act"><view class="row mini">出生日期<text class="link">{{baby.birth||'请选择'}}　›</text></view></picker>
+   <view hidden="{{!baby.birth}}">
+    <view class="row mini" data-a="premature" bindtap="act">早产宝宝<text class="link">{{baby.premature?'是 · 按预产期纠正':'否 · 按出生日期'}}　›</text></view>
+    <picker hidden="{{!baby.premature}}" mode="date" start="{{baby.birth}}" end="{{age.maxDue}}" value="{{baby.due||baby.birth}}" data-a="due" bindchange="act"><view class="row mini">预产期<text class="link">{{baby.due||'请选择'}}　›</text></view></picker>
+    <view class="choice">实际月龄　{{age.actual}}<view hidden="{{!baby.premature}}">{{age.caption}}　{{age.lead}}</view></view>
+    <view class="link mini" data-a="clearDates" bindtap="act">清除日期</view>
+   </view>
+  </view>
+  <view class="sub">日期仅保存在本机。实际月龄从出生当天算，早产宝宝的纠正月龄从预产期算。</view>
+  <view class="section">出行偏好</view>
+
   <view class="box prefs">
    <picker wx:for="{{settings}}" wx:key="field" mode="selector" range="{{item.choices}}" value="{{item.index}}" data-a="pref" data-n="{{item.id}}" bindchange="act"><view class="row mini">{{item.label}}<text class="link">{{item.value}}　›</text></view></picker>
   </view>
-  <view class="sub">预算、时长、出行方式和已知设施用于示例地点排序。喜欢的地方也是地图搜索的默认分类。</view>
+  <view class="sub">出行方式用于估算路程，喜欢的地方用于默认搜索。预算和设施仅在有相关资料时参与排序。</view>
   <view class="row mini strong" data-a="privacy" bindtap="act">隐私与数据管理<text>{{privacy?'收起':'展开'}}</text></view>
   <view hidden="{{!privacy}}" class="box">
    <view class="sub">{{demo?'网页演示只写入当前浏览器，不连接个人云服务。':'微信版使用微信身份同步个人数据。不会收集手机号码，也不会把收藏分享给其他人。'}}</view>
-   <view class="para">保存内容包括地点名称和场所坐标、玩法、示例行程及出行偏好。定位查询使用腾讯地图，不保存出发坐标。</view>
+   <view class="para">保存内容包括地点名称和场所坐标、玩法、示例行程及出行偏好。定位查询使用腾讯地图，天气查询向 Open-Meteo 提供取整到 0.1° 的位置。不保存出发坐标。</view>
    <view class="danger" data-a="erase" bindtap="act">删除个人数据</view>
   </view>
   <view class="note">关于早安呀　·　亲子探索版 0.3</view>

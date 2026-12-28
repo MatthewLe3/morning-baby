@@ -13,7 +13,11 @@ function place(b){
  check(b&&b.name&&Number.isFinite(b.lat)&&Math.abs(b.lat)<=90&&Number.isFinite(b.lng)&&Math.abs(b.lng)<=180)
  return {name:str(b.name,100),city:str(b.city,80),address:str(b.address,300),lat:b.lat,lng:b.lng}
 }
-function trip(t){check(t);return {area:num(t.area,2),dest:num(t.dest,5),start:num(t.start,4)}}
+function trip(t){
+ check(t)
+ if(t.venue)return {venue:place(t.venue),kind:num(t.kind,7),travel:num(t.travel,720),start:num(t.start,4)}
+ return {area:num(t.area,2),dest:num(t.dest,5),start:num(t.start,4)}
+}
 function normalize(data){
  check(data&&data.prefs)
  const p=data.prefs
