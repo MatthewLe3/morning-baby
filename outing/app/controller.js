@@ -25,6 +25,13 @@ const games=[
 const scenes=options(['全部','在家','散步','睡前','餐桌','两人陪玩'])
 const packing=['尿布和湿巾','备用衣物','日常喂养用品','推车或背带','确认开放时间和低龄准入']
 const tabs=require('./navigation')
+const shareTitles=[
+ '早安呀 · 今天和宝宝玩什么？',
+ '早安呀 · 找找附近和周边城市的亲子好去处',
+ '早安呀 · 抽一个和宝宝一起玩的小游戏',
+ '早安呀 · 安排一次亲子半日游',
+ '早安呀 · 发现亲子好去处，收藏喜欢的玩法'
+]
 const areas=['湖滨片区','城北片区','南郊片区']
 const filters=['全部','免费','室内','户外','3公里内','1小时内','推车友好']
 const starts=['09:00','10:00','14:00','15:00','16:00']
@@ -153,11 +160,20 @@ Page({
    shared.tab=id
    if(id===1&&!profile.demo&&!shared.live)shared.status="点击定位查找，或手选城市。"
    this.setData(render(shared))
-   wx.hideShareMenu({menus:['shareAppMessage','shareTimeline']})
+   if(wx.showShareMenu)wx.showShareMenu({menus:['shareAppMessage','shareTimeline']})
    if(id===1&&shared.pendingCity&&shared.center>=0){
      shared.pendingCity=false
      return this.locate(true)
    }
+ },
+ // Keep share cards independent of private page state, including the thumbnail.
+ onShareAppMessage(event){
+   const app=event&&event.from==='button'
+   const route=tabs.find(tab=>tab.id===(app?0:id)).route
+   return {title:app?'早安呀 · 亲子探索':shareTitles[id],path:'/pages/'+route,imageUrl:'/share/card.png'}
+ },
+ onShareTimeline(){
+   return {title:shareTitles[id],query:'',imageUrl:'/share/icon.png'}
  },
  act(e){
    const s=this.state

@@ -136,7 +136,12 @@
    <view class="para">云同步保存收藏地点名称、地址及场所坐标、收藏玩法、行程和出行偏好。定位查询使用腾讯地图，天气查询向 Open-Meteo 提供取整到 0.1° 的位置。不保存出发坐标。</view>
    <view class="danger" data-a="erase" bindtap="act">删除个人数据</view>
   </view>
-  <view class="box"><view class="strong">关于早安呀</view><view class="para">找附近和周边城市的亲子好去处，查看天气，安排出行。在家也能挑选亲子小游戏，和宝宝一起玩。</view><view class="sub">亲子探索版 1.0.1</view></view>
+  <view class="box"><view class="strong">关于早安呀</view><view class="para">找附近和周边城市的亲子好去处，查看天气，安排出行。在家也能挑选亲子小游戏，和宝宝一起玩。</view><view class="sub">亲子探索版 1.0.2</view>
+   <view hidden="{{demo}}">
+    <button class="recommendApp" open-type="share" hover-class="pressed">分享小程序给好友</button>
+    <view class="sub">只分享小程序入口，不包含你的个人数据。</view>
+   </view>
+  </view>
  </view>
  <view hidden="{{!detail}}">
   <view class="row section"><view class="link" data-a="back" bindtap="act">‹ 返回</view><view class="line saveButton" data-a="save" bindtap="act"><image class="pin" src="../art/saved{{marked?'-on':''}}.svg"/>{{marked?'已收藏':'收藏'}}</view></view>
