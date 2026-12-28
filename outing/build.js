@@ -39,10 +39,13 @@ function launch(){
 }
 fs.writeFileSync(path.join(__dirname,'review/早安呀-遛娃初版.html'),`<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>早安呀 · 亲子探索</title><style>${css}
 html{background:#e9eee8}body{max-width:430px;margin:auto;min-height:100vh}img{object-fit:cover}.tabs{max-width:430px;margin:auto}div{box-sizing:border-box}picker{display:block;position:relative}select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}[bindtap]{cursor:pointer;user-select:none}[bindtap]:active{transform:scale(.98)}@media(max-width:360px){.foot{padding:10px}.foot .go{padding:7px}.small{font-size:11px}}</style><main></main><script>
-const html=${JSON.stringify(html)},art=${JSON.stringify(art)},wx={getStorageSync:k=>JSON.parse(localStorage.getItem(k)),setStorageSync:(k,v)=>localStorage.setItem(k,JSON.stringify(v)),showToast:o=>alert(o.title),pageScrollTo:()=>scrollTo(0,0)}
+const html=${JSON.stringify(html)},art=${JSON.stringify(art)},wx={offlinePreview:true,removeStorageSync:k=>localStorage.removeItem(k),showModal:o=>o.success({confirm:confirm(o.content)}),getStorageSync:k=>JSON.parse(localStorage.getItem(k)),setStorageSync:(k,v)=>localStorage.setItem(k,JSON.stringify(v)),showToast:o=>alert(o.title),pageScrollTo:()=>scrollTo(0,0)}
 let page;function Page(p){page=p}
 const module={}
-const require=()=>${JSON.stringify(require('./app/navigation'))}
+const profileModule={};(function(module){
+${read("app/profile.js")}
+})(profileModule)
+const require=k=>k==="./profile"?profileModule.exports:${JSON.stringify(require('./app/navigation'))}
 ${read('app/controller.js')}
 module.exports(0)
 ;${launch.toString()}

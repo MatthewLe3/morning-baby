@@ -53,3 +53,16 @@ view{box-sizing:border-box}
 .trail{position:absolute;right:0;bottom:0;width:45%;height:100%;object-position:right bottom}
 .searchBanner .strong{font-size:32rpx}
 .locate{display:inline-block;margin-top:16rpx;font-size:26rpx;padding:15rpx 26rpx;position:relative}
+.profile{background:linear-gradient(135deg,#fff1cd,#f9e1b6);padding:32rpx 24rpx 22rpx}
+.avatar{width:100rpx;height:100rpx;border:5rpx solid #fffaf1;border-radius:50%;margin-right:18rpx}
+.profile .bold{font-size:32rpx}
+.profile .sub{font-size:22rpx;color:#6c624e}
+.cloudBtn{color:#215b45;padding:12rpx 16rpx;background:#fff9e5;border-radius:28rpx;font-size:24rpx;font-weight:600}
+.metrics{margin-top:30rpx;gap:8rpx}
+.metric{width:33%;text-align:center;font-size:25rpx;padding:12rpx 0;border-radius:24rpx}
+.metric .bold{font-size:39rpx}
+.selected{background:#fffdf6;box-shadow:0 5rpx 12rpx #6544200a}
+.empty{color:#607368;font-size:26rpx}
+.prefs{padding:4rpx 28rpx}
+.danger{color:#a43925;font-weight:600}
+.sampleCard{margin-top:14rpx}

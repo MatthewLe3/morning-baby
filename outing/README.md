@@ -1,6 +1,6 @@
 # 早安呀 · 亲子探索初版
 
-直接打开 [离线样版](review/早安呀-遛娃初版.html)。网页使用相同的页面逻辑和样式，定位只演示未接入提示，不采集位置。修改后运行 node build.js 重新生成。node --test check.test.cjs 运行模拟定位与搜索测试。安装 Playwright 并设置 DEMO_BROWSER 指向 Chrome 后可运行 node preview.cjs 检查交互和截图。
+直接打开 [离线样版](review/早安呀-遛娃初版.html)。网页使用相同的页面逻辑和样式，定位只演示未接入提示，不采集位置。修改后运行 node build.js 重新生成。node --test check.test.cjs profile.test.cjs 运行模拟定位与搜索测试。安装 Playwright 并设置 DEMO_BROWSER 指向 Chrome 后可运行 node preview.cjs 检查交互和截图。
 
 ## 微信开发版
 
@@ -13,6 +13,12 @@
 
 参考 [微信定位](https://developers.weixin.qq.com/miniprogram/dev/api/location/wx.getFuzzyLocation.html) · [腾讯地点搜索](https://lbs.qq.com/service/webService/webServiceGuide/search/webServiceSearch) · [行政区划](https://lbs.qq.com/service/webService/webServiceGuide/search/webServiceDistrict)
 
-## 五栏导航
+## 我的与个人云服务
 
-微信自定义底栏依次为今天、陪玩、遛娃、行程、收藏。遛娃位于中间，可选择附近游和周边城市游。收藏使用本地存储，示例地点保存编号，地图地点保存名称、地址、城市与地点坐标，不保存用户出发位置。
+自定义底栏为今天、陪玩、遛娃、行程、我的。个人中心展示地点、行程和玩法，保存月龄与结构化偏好。地图收藏保留场所坐标，不保存出发坐标。行程目前基于示例场所。示例地点排序使用预算、交通、时长、类型、已知设施和收藏偏好。月龄和阶段仅作资料设置，未提供发育评估。
+
+微信版首次主动保存或点击开启同步时确认。账号由 outingProfile 使用微信上下文 APPID 和 OPENID 识别，无需密码或手机号。服务端以账号为文档主键，在单个事务内校验版本和更新数据。旧数据仅确认导入后合并，写入成功才清除旧副本。删除只涉及本功能的四份个人文档、同步标记与旧收藏。原家庭服务不受影响。
+
+本次未部署。cloudfunctions/outingProfile/collections.json 仅描述集合及权限要求，不会自动创建。部署时四个集合 outing_users、outing_favorites、outing_trips、outing_preferences 均需设置客户端无权限（PG 文档库使用基础权限“无权限”），仅允许服务端访问。云函数使用微信 SDK，保留 AppID 校验，不开启 HTTP 访问。上线前验证事务、微信身份、隐私指引与双机同步。网页预览用独立浏览器存储模拟，不调用上述服务。
+
+在 outing 目录执行 node --test check.test.cjs profile.test.cjs。运行 node build.js 后用 node preview.cjs 做四种宽度的浏览器测试。模拟测试无法验证真实云资源配置。

@@ -1,0 +1,18 @@
+{
+  "outing_users": {
+    "read": false,
+    "write": false
+  },
+  "outing_favorites": {
+    "read": false,
+    "write": false
+  },
+  "outing_trips": {
+    "read": false,
+    "write": false
+  },
+  "outing_preferences": {
+    "read": false,
+    "write": false
+  }
+}

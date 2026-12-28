@@ -1,3 +1,4 @@
+const profile=require('./profile')
 const kinds=['公园','海洋馆','动物园','儿童图书馆','亲子农场','儿童乐园','亲子餐厅','博物馆']
 const cities=[
  {name:'云川市 · 森林公园',km:42,art:'park',idea:'沿树荫慢慢走，听一听小鸟的声音。'},
@@ -32,7 +33,18 @@ function render(s){
    const travel=Math.ceil(km*3/5)*5+5
    return {...p,km,travel,fee:p.price?'约 ¥'+p.price:'免费',duration:travel*2+p.mins}
  }).sort((a,b)=>a.km-b.km)
+ const pref=s.prefs
+ const types=['','自然','动物','动物','绘本','郊游','乐园','餐厅','展馆']
+ function score(p){
+   const minutes=[p.travel,Math.ceil(p.km*15),p.travel+10,p.travel][pref.mode]
+   return (pref.interest&&types[pref.interest]===p.type?8:0)+
+    (pref.duration&&minutes<=[0,30,60,120][pref.duration]?3:0)+
+    (pref.budget&&p.price<=[0,0,100,300][pref.budget]?4:0)+
+    (pref.facility===1&&['主路平坦','可通行'].includes(p.cart)||pref.facility===2&&p.room!=='待确认'?3:0)+
+    (s.favorites.some(id=>places[id].type===p.type)?1:0)
+ }
  const list=all.filter(p=>[true,!p.price,p.env==='室内',p.env==='户外',p.km<=3,p.duration<=60,['主路平坦','可通行'].includes(p.cart)][s.filter])
+ list.sort((a,b)=>score(b)-score(a)||a.km-b.km)
  const pick=all.find(p=>p.id===s.pick)
  const dest=all.find(p=>p.id===s.dest)
  const game=games[s.game]
@@ -41,25 +53,24 @@ function render(s){
  const saved=s.favorites.map(id=>all.find(p=>p.id===id)).filter(Boolean)
  const marked=s.favorites.includes(pick.id)
  const results=s.results.map(r=>({...r,marked:s.bookmarks.some(b=>b.lat===r.lat&&b.lng===r.lng&&b.name===r.name)}))
- return {...s,saved,marked,results,tabs,areas,kinds:options(kinds),cities,scopeName:['附近游','周边城市游'][s.scope],filters:options(filters),starts,location:areas[s.area],startTime:starts[s.start],list,pick,dest,game,route,games,
+ const tripCards=s.trips.map(t=>({...t,name:places[t.dest].name,art:places[t.dest].art,when:areas[t.area]+' · '+starts[t.start]}))
+ const likedGames=s.liked.map(i=>games[i])
+ const metrics=['收藏地点','我的行程','收藏玩法'].map((label,id)=>({label,id,count:[saved.length+s.bookmarks.length,tripCards.length,likedGames.length][id]}))
+ const settings=profile.settings.map((p,id)=>({...p,id,index:pref[p.field],value:p.choices[pref[p.field]]}))
+ return {...s,settings,metrics,tripCards,likedGames,demo:profile.demo,
+   likedNow:s.liked.includes(game.id),tripSaved:s.trips.some(t=>profile.sameTrip(t,s)),saved,marked,results,tabs,areas,kinds:options(kinds),cities,scopeName:['附近游','周边城市游'][s.scope],filters:options(filters),starts,location:areas[s.area],startTime:starts[s.start],list,pick,dest,game,route,games,
    sky:s.area===1?'小雨  19°C':'晴间多云  23°C',
    hero:['去湖边看小鸭','雨天去读绘本','去农场找风车'][s.area],
    featured:all[0],
-   heading:['今天怎么玩？','附近去哪儿？','今日陪玩盲盒','半日小行程','我的收藏'][s.tab]}
+   heading:['今天怎么玩？','附近去哪儿？','今日陪玩盲盒','半日小行程','我的'][s.tab]}
 }
-const initial={favorites:[],bookmarks:[],scope:0,kind:0,live:false,busy:false,results:[],status:"",tab:0,area:0,filter:0,pick:0,dest:0,game:0,start:0,detail:false,drawn:false,check:false,turn:0}
-const key='morning.outing.saved.v1'
+const initial={...profile.defaults(),connected:false,syncing:false,profileError:'',group:0,privacy:false,legacy:false,scope:0,kind:0,live:false,busy:false,results:[],status:"",tab:0,area:0,filter:0,pick:0,dest:0,game:0,start:0,detail:false,drawn:false,check:false,turn:0}
 const shared={...initial}
-function restore(){
- try{
-   const v=wx.getStorageSync(key)
-   if(v&&Array.isArray(v.favorites)&&Array.isArray(v.bookmarks)){
-     shared.favorites=v.favorites.filter(id=>places[id])
-     shared.bookmarks=v.bookmarks.filter(b=>b&&typeof b.name==='string'&&Number.isFinite(b.lat)&&Number.isFinite(b.lng))
-   }
- }catch(e){}
+let sequence=0,foreground,started=false
+function refresh(){
+ if(foreground)foreground.setData(render(shared))
 }
-let sequence=0
+const actions=['save','remove','bookmark','like','saveTrip','dropTrip','pref','refresh','import','erase']
 module.exports=function register(id){
 Page({
  data:render(initial),
@@ -73,7 +84,7 @@ Page({
    if(!wx.getFuzzyLocation||!wx.cloud)return show('离线样版无法定位。请在已开通定位和地图服务的微信小程序内使用。')
    show('正在获取大致位置…',[],true)
    try{
-     if(!this.cloudReady){wx.cloud.init({env:'morning-baby-d2gxs9pun5e0db88b',traceUser:false});this.cloudReady=true}
+     profile.initCloud()
      wx.getFuzzyLocation({type:'gcj02',fail:()=>show('未能获得位置，请检查微信定位授权和接口权限。'),
        success:async p=>{
          if(seq!==sequence)return
@@ -90,10 +101,14 @@ Page({
  },
  onLoad(){
    this.state=shared
-   restore()
+   foreground=this
+   shared.legacy=profile.hasLegacy()
    this.setData(render(shared))
+   if(!started&&profile.auto())profile.perform(shared,"refresh",0,0,refresh)
+   started=true
  },
  onShow(){
+   foreground=this
    const bar=this.getTabBar&&this.getTabBar()
    if(bar)bar.setData({tab:id})
    shared.tab=id
@@ -103,30 +118,20 @@ Page({
    const s=this.state
    const a=e.currentTarget.dataset.a
    const n=Number(e.currentTarget.dataset.n)
+   if(s.syncing&&actions.includes(a)){wx.showToast({title:'正在同步，请稍候',icon:'none'});return}
    if(a==='scope'||a==='kind'){
      s[a]=n
      if(s.live)return this.locate()
    }
    if(a==='sample'){++sequence;Object.assign(s,{live:false,busy:false,results:[],status:''})}
    if(a==='locate')return this.locate()
-   if(['save','bookmark','remove'].includes(a)){
-     const favorites=s.favorites.slice(),bookmarks=s.bookmarks.slice()
-     if(a==='save'){
-       const i=favorites.indexOf(s.pick)
-       if(i===-1)favorites.unshift(s.pick)
-       else favorites.splice(i,1)
-     }else if(a==='remove')bookmarks.splice(n,1)
-     else{
-       const r=s.results[n]
-       if(!r)return
-       const i=bookmarks.findIndex(b=>b.lat===r.lat&&b.lng===r.lng&&b.name===r.name)
-       if(i===-1)bookmarks.unshift({lat:r.lat,lng:r.lng,name:r.name,address:r.address,city:r.city})
-       else bookmarks.splice(i,1)
-     }
-     try{wx.setStorageSync(key,{favorites,bookmarks})}
-     catch(err){wx.showToast({title:'本机保存失败',icon:'none'});return}
-     Object.assign(s,{favorites,bookmarks})
+   if(actions.includes(a)){
+     if(a==='erase'){++sequence;s.busy=false}
+     return profile.perform(s,a,n,Number(e.detail&&e.detail.value),refresh)
    }
+   if(a==='privacy')s.privacy=!s.privacy
+   if(a==='group')s.group=n
+   if(a==='resume'&&s.trips[n])Object.assign(s,s.trips[n],{tab:3,check:false})
    if(a==='map'||a==='savedMap'){
      const p=a==='map'?s.results[n]:s.bookmarks[n]
      if(p&&wx.openLocation)wx.openLocation({latitude:p.lat,longitude:p.lng,name:p.name,address:p.address,fail:()=>wx.showToast({title:'地图暂不可用',icon:'none'})})
@@ -163,7 +168,7 @@ Page({
      return
    }
    this.setData(render(s))
-   if(!['save','bookmark','remove','check','start','filter','scope','kind'].includes(a))wx.pageScrollTo({scrollTop:0,duration:0})
+   if(!['group','privacy','check','start','filter','scope','kind'].includes(a))wx.pageScrollTo({scrollTop:0,duration:0})
  }
 })
 }
