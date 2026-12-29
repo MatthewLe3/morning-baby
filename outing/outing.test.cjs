@@ -63,3 +63,24 @@ test('邻市额度耗尽立即停查并保留已查到的地点，可生成和�
 test('首个城市额度耗尽保留错误码',async()=>{
  await assert.rejects(search({center:0,scope:0,kind:0},async()=>{throw Object.assign(Error('quota'),{mapCode:121})}),{mapCode:121})
 })
+
+test('27+4 提前 87 天，修改生日保留孕周，按公历月计算并兼容旧档案',()=>{
+ const calendar=require('./app/calendar')
+ const s={baby:{birth:'2025-01-01',premature:true,due:''}}
+ let stored
+ global.wx={setStorageSync:(_,b)=>stored=b,getStorageSync:()=>stored}
+ calendar.change(s,'gestation',[7,4])
+ assert.equal(s.baby.due,'2025-03-29')
+ assert.equal(calculate(calendar.load(),'2025-03-28').corrected,'还差1天')
+ assert.equal(calculate(s.baby,'2025-03-29').corrected,'0个月0天')
+ assert.equal(calculate(s.baby,'2026-03-29').corrected,'12个月0天')
+ calendar.change(s,'birth','2024-01-01')
+ assert.equal(s.baby.due,'2024-03-28')
+ assert.equal(calculate(s.baby,'2024-03-28').gestationLabel,'27 周 + 4 天')
+ assert.deepEqual(calculate({birth:'2025-01-01',premature:true,due:'2025-02-02'},'2025-02-03').selection,[15,3])
+ calendar.change(s,'gestation',[16,6])
+ assert.equal(calculate(s.baby,'2024-03-01').lead,'提前 22 天')
+ calendar.change(s,'premature')
+ assert.equal(s.baby.due,'')
+ assert.equal(calculate(s.baby,'2024-03-01').corrected,'')
+})

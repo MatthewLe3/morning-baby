@@ -104,3 +104,137 @@ test('删除一个账号后其他账号的收藏与计划保持不变',async()=>
  assert.equal(f.count(),4)
  assert.deepEqual(await f.send('b',{op:'read'}),b)
 })
+
+global.wx={}
+const {blank,merge,progress}=require('./app/companion')
+test('旧版个人中心更新后仍保留宝宝档案，按账号隔离并防止删除后复活',async()=>{
+ const f=fixture()
+ const user=await f.send('a',{op:'save',version:'',data:sample})
+ const read=async owner=>(await f.send(owner,{op:'childRead'})).data
+ const init=await read('a')
+ const record=blank()
+ record.baby={birth:'2025-01-01',premature:true,due:'2025-02-02'}
+ record.guide.name='小云'
+ record.guide.days=['2025-03-01','2025-03-02','2025-03-03','2025-03-01']
+ const cmd={...init,record,op:'childSave'}
+ assert.ok((await f.send('b',cmd)).error)
+ const res=await f.send('a',cmd)
+ assert.deepEqual(res.data.record.stats.badges,[1,3])
+ assert.equal((await read('b')).record,null)
+ const other=await f.send('a',{op:'save',version:user.version,data:empty()})
+ assert.equal((await read('a')).record.guide.name,'小云')
+ assert.ok((await f.send('a',cmd)).error)
+ await f.send('a',{op:'delete',version:other.version})
+ assert.equal(f.count(),0)
+ assert.ok((await f.send('a',{...cmd,rev:res.data.rev})).error)
+})
+test('拒绝无效日期、未来打卡及枚举越界，服务端忽略外部成就',async()=>{
+ const f=fixture(),init=(await f.send('a',{op:'childRead'})).data
+ const save=record=>f.send('a',{...init,record,op:'childSave'})
+ for(const patch of [{nap:12},{face:99},{days:['2099-01-01']},{days:['2025-02-30']},{name:'名字超出长度的测试数据'}]){
+   const v=blank();Object.assign(v.guide,patch)
+   assert.ok((await save(v)).error)
+ }
+ assert.ok((await save({...blank(),baby:{birth:'2025-01-01',due:'2025-01-01',premature:true}})).error)
+ assert.equal(f.count(),0)
+ const ok=await save({...blank(),stats:{best:999},gps:'x'})
+ assert.equal(ok.data.record.stats.best,0)
+ assert.equal(ok.data.record.gps,undefined)
+ assert.equal(f.count(),4)
+})
+test('跨设备合并打卡与撤销、冲突项按选择解决，跨月记录连续天数',()=>{
+ const base=blank();base.guide.days=['2025-01-30']
+ const local=structuredClone(base),cloud=structuredClone(base)
+ local.guide.days=[];cloud.guide.days.push('2025-01-31')
+ local.guide.name='小满';cloud.guide.name='小星';cloud.guide.face=3
+ const r=merge(base,local,cloud,'local')
+ assert.deepEqual(r.conflicts,['name'])
+ assert.equal(r.data.guide.name,'小满')
+ assert.equal(r.data.guide.face,3)
+ assert.deepEqual(r.data.guide.days,['2025-01-31'])
+ assert.equal(merge(base,local,cloud,'cloud').data.guide.name,'小星')
+ const days=['2025-01-31','2025-02-01','2025-02-02']
+ assert.equal(progress(days,'2025-02-03').streak,3)
+ assert.equal(progress(days,'2025-02-04').streak,0)
+})
+
+test('仅删除档案需要最新版本，不影响原收藏、偏好或行程',async()=>{
+ const f=fixture()
+ const original=await f.send('a',{op:'save',version:'',data:sample})
+ const {account}= (await f.send('a',{op:'childRead'})).data
+ const {data}=await f.send('a',{op:'childSave',rev:'',account,record:blank()})
+ assert.ok((await f.send('a',{op:'childDelete',account,rev:''})).error)
+ await f.send('a',{op:'childDelete',account,rev:data.rev})
+ assert.equal((await f.send('a',{op:'childRead'})).data.record,null)
+ assert.deepEqual(await f.send('a',{op:'read'}),original)
+})
+
+test('本机档案经同意后迁移，离线编辑重连合并，另一台设备恢复并单独删除',async()=>{
+ const f=fixture(),cacheA=new Map(),cacheB=new Map()
+ const api=require('./app/companion')
+ const guide=require('./app/guide')
+ const calendar=require('./app/calendar')
+ let ok=false,online=true,store=cacheA
+ global.wx={showToast(){},showModal:o=>o.success({confirm:ok}),
+  getStorageSync:k=>store.get(k),removeStorageSync:k=>store.delete(k),setStorageSync:(k,v)=>store.set(k,structuredClone(v)),
+  cloud:{init(){},callFunction:async({data})=>{
+   if(!online)throw Error('offline')
+   return {result:await f.send('client',data)}
+  }}}
+ const refresh=()=>{}
+ const a=blank()
+ a.guide.name='小宝'
+ a.guide.days=['2025-01-01','2025-01-02']
+ a.baby={birth:'2024-01-01',premature:true,due:'2024-02-02'}
+ await api.sync(a,refresh,'enable')
+ assert.equal(f.count(),0)
+ ok=true
+ await api.sync(a,refresh,'enable')
+ assert.ok(a.childEnabled)
+ assert.equal(guide.load().name,'小宝')
+ assert.equal(calendar.load().due,'2024-02-02')
+ online=false
+ a.guide.face=3
+ wx.setStorageSync(guide.key,a.guide)
+ await api.sync(a,refresh)
+ assert.match(a.childNote,/重试/)
+ assert.equal(guide.load().face,3)
+ online=true;store=cacheB
+ const b=blank()
+ await api.sync(b,refresh,'enable')
+ assert.equal(b.guide.name,'小宝')
+ b.guide.days.push('2025-01-03')
+ await api.sync(b,refresh)
+ store=cacheA
+ await api.sync(a,refresh)
+ assert.equal(a.guide.face,3)
+ assert.equal(a.guide.days.length,3)
+ store=cacheB
+ await api.sync(b,refresh)
+ assert.equal(b.guide.face,3)
+ await api.remove(b,refresh)
+ assert.equal(cacheB.size,0)
+ store=cacheA
+ await api.sync(a,refresh)
+ assert.equal(a.guide.name,'')
+ assert.equal(a.childEnabled,false)
+ assert.equal((await f.send('client',{op:'childRead'})).data.record,null)
+})
+
+test('编辑后立刻取消清除档案，待同步的修改仍可保存',async()=>{
+ const api=require('./app/companion')
+ const f=fixture(),store=new Map()
+ let allow=true
+ global.wx={showToast(){},showModal:o=>o.success({confirm:allow}),getStorageSync:k=>store.get(k),
+   setStorageSync:(k,v)=>store.set(k,structuredClone(v)),removeStorageSync:k=>store.delete(k),
+   cloud:{init(){},callFunction:async({data})=>({result:await f.send('cancel',data)})}}
+ const s=blank(),refresh=()=>{}
+ await api.sync(s,refresh,'enable')
+ s.guide.name='小满'
+ api.schedule(s,refresh)
+ allow=false
+ await api.remove(s,refresh)
+ await new Promise(resolve=>setTimeout(resolve,650))
+ assert.equal((await f.send('cancel',{op:'childRead'})).data.record.guide.name,'小满')
+ assert.equal(s.childBusy,false)
+})

@@ -28,7 +28,7 @@ const ideas=[
  ['book','找一种颜色','挑一个人少的展厅，指给宝宝看显眼的大色块。']
 ]
 function plan(venue,kind,km,mode,minutes){
- const travel=minutes||Math.min(720,Math.max(5,Math.ceil(km*[2.5,15,4,2][mode]/5)*5+5))
+ const travel=minutes||Math.max(5,Math.ceil(km*[2.5,15,4,2][mode]/5)*5+5)
  const [art,title,how]=ideas[kind]||ideas[0]
  return {...venue,kind,art,title,how,travel,mins:kind===6?50:40,duration:2*travel+(kind===6?50:40)}
 }

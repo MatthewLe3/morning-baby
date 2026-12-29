@@ -1,5 +1,6 @@
 const legacyKey='morning.outing.saved.v1'
 const demoKey='morning.outing.demo.v2'
+const cacheKey='outing.personal.cache.v1'
 const consent='morning.outing.consent.v2'
 const defaults=()=>({favorites:[],bookmarks:[],liked:[],trips:[],prefs:{months:12,mode:0,duration:0,budget:0,stage:0,facility:0,interest:0}})
 const settings=[
@@ -60,7 +61,15 @@ let initialized=false
 function initCloud(){
  if(!initialized){wx.cloud.init({env:'morning-baby-d2gxs9pun5e0db88b',traceUser:false});initialized=true}
 }
+function restore(s){
+ if(!demo&&load(consent)){
+   const d=load(cacheKey)
+   if(d&&d.prefs&&['favorites','bookmarks','liked','trips'].every(k=>Array.isArray(d[k])))Object.assign(s,snapshot(d))
+ }
+}
 function accept(s,r){
+ if(!demo&&load(consent))try{wx.setStorageSync(cacheKey,snapshot(r.data))}catch(e){}
+
  const changeDefault=!s.busy&&!s.results.length&&s.prefs.interest!==r.data.prefs.interest
  Object.assign(s,r.data,{version:r.version,connected:true,profileError:'',kind:changeDefault?Math.max(0,r.data.prefs.interest-1):s.kind})
 }
@@ -76,13 +85,13 @@ async function perform(s,a,n,option,refresh,onDeleted=()=>{}){
  const field=settings[n]
  s.syncing=true;s.profileError='';refresh()
  try{
-   if(a==='erase'&&!await confirmed('删除个人数据？',demo?'将删除本浏览器的演示收藏、行程、偏好和旧收藏，无法撤销。':'将删除本微信账号的云端收藏、行程、偏好、本机月龄日期和旧收藏。不会删除原家庭数据。'))return
+   if(a==='erase'&&!await confirmed('删除个人数据？',demo?'将删除本浏览器的演示收藏、行程、偏好、宝宝档案、挑战和旧收藏，无法撤销。':'将删除本微信账号的云端和本机的宝宝档案、挑战、成就、收藏、行程及偏好。不会删除原家庭数据。'))return
    if(a==='import'&&!await confirmed('导入旧收藏？',demo?'将旧收藏合并到本浏览器的演示数据。':'确认这些本机收藏属于你。将合并到当前微信账号，成功后移除旧副本。'))return
-   if(!s.connected||a==='refresh'){
+   if(!s.connected||a==='refresh'||a==='erase'){
      if(!demo&&!load(consent)&&a!=='erase'&&!await confirmed('开启个人云同步？','使用当前微信身份保存地点、玩法、行程和出行偏好。无需手机号。可在“我的”删除个人数据。'))return
      const r=await request({op:'read'})
      accept(s,r)
-     if(!demo&&a!=='erase')wx.setStorageSync(consent,true)
+     if(!demo&&a!=='erase'){wx.setStorageSync(consent,true);try{wx.setStorageSync(cacheKey,snapshot(r.data))}catch(e){}}
    }
    if(a==='refresh')return
    if(a==='erase'){
@@ -92,7 +101,7 @@ async function perform(s,a,n,option,refresh,onDeleted=()=>{}){
      s.baby={birth:'',due:'',premature:false}
      s.packed=[]
      wx.removeStorageSync('outing.calendar.v1')
-     wx.removeStorageSync(legacyKey);wx.removeStorageSync(consent)
+     wx.removeStorageSync(cacheKey);wx.removeStorageSync(legacyKey);wx.removeStorageSync(consent)
      return
    }
    const d=snapshot(s)
@@ -116,4 +125,4 @@ async function perform(s,a,n,option,refresh,onDeleted=()=>{}){
  }catch(e){s.profileError=e.message||'保存失败，请重试';wx.showToast({title:s.profileError,icon:'none'})}
  finally{s.syncing=false;s.legacy=hasLegacy();refresh()}
 }
-module.exports={demo,defaults,settings,sameTrip,perform,hasLegacy,initCloud,auto:()=>demo||!!load(consent)}
+module.exports={restore,request,confirmed,demo,defaults,settings,sameTrip,perform,hasLegacy,initCloud,auto:()=>demo||!!load(consent)}

@@ -1,3 +1,4 @@
+const {validate}=require('./child')
 const {randomBytes}=require('crypto')
 const collections=['outing_users','outing_favorites','outing_trips','outing_preferences']
 function check(ok){if(!ok)throw new RangeError('invalid')}
@@ -36,7 +37,7 @@ function empty(){
 // All four documents share the same server-derived owner and transaction.
 async function run(tx,owner,event){
  if(!owner)return {error:'请在微信中使用'}
- if(!event||!['read','save','delete'].includes(event.op))return {error:'操作无效'}
+ if(!event||!['read','save','delete','childRead','childSave','childDelete'].includes(event.op))return {error:'操作无效'}
  const ref=i=>tx.collection(collections[i]).doc(owner)
  async function read(i){
    try{
@@ -49,6 +50,31 @@ async function run(tx,owner,event){
  }
  const user=await read(0)
  const version=user?user.version:''
+ if(event.op==='childRead'||event.op==='childSave'||event.op==='childDelete'){
+   const current=user&&user.child
+   const rev=current?current.rev:''
+   const account=require('crypto').createHash('sha256').update(owner).digest('hex')
+   if(event.op==='childRead')return {data:{account,rev,record:current?validate(current.record):null}}
+   if(event.rev!==rev||event.account!==account)return {error:'档案已更新，请重新同步'}
+   if(event.op==='childDelete'){
+     if(current){
+       const {child,...rest}=user
+       await ref(0).set({data:{payload:rest}})
+     }
+     return {data:{rev:'',account,record:null}}
+   }
+   let record
+   try{record=validate(event.record)}catch(e){return {error:'请核对宝宝档案和挑战日期'}}
+   const child={rev:randomBytes(16).toString('hex'),record}
+   const root=user||{version:randomBytes(16).toString('hex')}
+   if(!user){
+     const d=empty()
+     for(const [i,payload] of [[1,{favorites:[],bookmarks:[],liked:[]}],[2,{trips:[]}],[3,d.prefs]])
+       await ref(i).set({data:{payload}})
+   }
+   await ref(0).set({data:{payload:{...root,child}}})
+   return {data:{account,...child,createdVersion:user?'':root.version}}
+ }
  if(event.op==='read'){
    if(!user)return {version,data:empty()}
    const favorites=await read(1),plans=await read(2),prefs=await read(3)
@@ -64,7 +90,7 @@ async function run(tx,owner,event){
  try{clean=normalize(event.data)}catch(e){return {error:'内容格式有误或收藏已满'}}
  const {favorites,bookmarks,liked,trips,prefs}=clean
  const next=randomBytes(16).toString('hex')
- const values=[{version:next},{favorites,bookmarks,liked},{trips},prefs]
+ const values=[{...user,version:next},{favorites,bookmarks,liked},{trips},prefs]
  for(let i=0;i<values.length;i++)await ref(i).set({data:{payload:values[i]}})
  return {version:next,data:clean}
 }

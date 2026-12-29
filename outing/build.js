@@ -25,6 +25,13 @@ function launch(){
    for(const child of [...root.childNodes])fill(child,d)
    if(root.tagName==='PICKER'){
      const select=document.createElement('select')
+     if(root.getAttribute('mode')==='multiSelector'){
+       const [weeks,days]=d.age.gestation
+       for(const week of weeks)for(const day of days)select.add(new Option(week+' + '+day))
+       select.selectedIndex=d.age.selection[0]*7+d.age.selection[1]
+       select.onchange=()=>page.act({currentTarget:root,detail:{value:[Math.floor(select.selectedIndex/7),select.selectedIndex%7]}})
+       root.append(select);return
+     }
      if(root.getAttribute('mode')==='date'){
        const input=document.createElement('input')
        input.type='date';input.value=root.getAttribute('value')
@@ -37,6 +44,8 @@ function launch(){
      select.onchange=()=>page.act({currentTarget:root,detail:{value:select.selectedIndex}})
      root.append(select)
    }
+   if(root.hasAttribute('bindblur'))root.onblur=()=>{if(root.value!==root.getAttribute('value'))page.act({currentTarget:root,detail:{value:root.value}})}
+   if(root.hasAttribute('bindconfirm'))root.onkeydown=e=>{if(e.key==='Enter')page.act({currentTarget:root,detail:{value:root.value}})}
    if(root.hasAttribute('bindtap'))root.onclick=()=>page.act({currentTarget:root})
  }
  function interpolate(s,d){return s.replace(/{{(.*?)}}/g,(_,x)=>val(x,d))}
@@ -68,7 +77,14 @@ ${read("app/explore.js")}
 const profileModule={};(function(module){
 ${read("app/profile.js")}
 })(profileModule)
-const require=k=>k==='./calendar'?calendarModule.exports:k==='./explore'?exploreModule.exports:k==="./profile"?profileModule.exports:${JSON.stringify(require('./app/navigation'))}
+const guideModule={};(function(module){
+${read("app/guide.js")}
+})(guideModule)
+const childModule={}
+const require=k=>k==="./companion"?childModule.exports:k==="./guide"?guideModule.exports:k==='./calendar'?calendarModule.exports:k==='./explore'?exploreModule.exports:k==="./profile"?profileModule.exports:${JSON.stringify(require('./app/navigation'))}
+;(function(module,require){
+${read('app/companion.js')}
+})(childModule,require)
 ${read('app/controller.js')}
 module.exports(0)
 ;${launch.toString()}
