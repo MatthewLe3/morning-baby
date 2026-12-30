@@ -97,7 +97,7 @@ function render(s){
  const suggestion=forecast&&forecast.indoor?3:s.prefs.interest?s.prefs.interest-1:0
  const realHome=!profile.demo||s.center>=0||!!forecast
  const candidate=results.length?results[0]:null
- return {...s,...info,...child.progress(s.guide.days,age.today),spotlight,gameStep,latest,needed,slack,returnAt,age,daily,gear,packedCount:s.packed.length,scenes,sceneGames,realHome,cityNames:explore.centers.map(c=>c[0]),cityLabel:s.landmark?s.landmark.name:s.center<0?'选择城市':explore.centers[s.center][0]+'市中心',suggestion,
+ return {...s,insight:profile.demo?{report:{}}:require('./advice').home(s,module.exports),...info,...child.progress(s.guide.days,age.today),spotlight,gameStep,latest,needed,slack,returnAt,age,daily,gear,packedCount:s.packed.length,scenes,sceneGames,realHome,cityNames:explore.centers.map(c=>c[0]),cityLabel:s.landmark?s.landmark.name:s.center<0?'选择城市':explore.centers[s.center][0]+'市中心',suggestion,
    hasPlan:!!s.realPlan||profile.demo||s.showSample,
    suggestionText:forecast&&forecast.indoor?forecast.tip:'去探索附近的'+kinds[suggestion],candidate,
    settings,metrics,tripCards:tripCards.map((t,index)=>({...t,index})),bookmarks:s.bookmarks.map((b,index)=>({...b,index})),likedGames,demo:profile.demo,
@@ -107,7 +107,7 @@ function render(s){
    featured:all[0],
    heading:['今天怎么玩？','遛娃去哪儿？','陪玩盲盒','半日小行程','我的'][s.tab]}
 }
-const initial={hasOrigin:false,slot:0,childEnabled:false,childNote:'仅保存在本机',childBusy:false,childConflict:false,lucky:-1,editBaby:false,landmark:null,guide:guide.defaults(),variation:0,turnTask:0,travelMode:-1,radius:0,town:0,sort:0,word:"",onlySaved:false,expanded:-1,baby:{birth:"",premature:false,due:""},scene:0,packed:[],center:-1,forecast:null,weatherNote:"",realPlan:null,showSample:false,...profile.defaults(),connected:false,syncing:false,profileError:'',group:0,privacy:false,legacy:false,scope:0,kind:0,live:false,busy:false,results:[],status:"",tab:0,area:0,filter:0,pick:0,dest:0,game:0,start:0,detail:false,drawn:false,check:false,turn:0}
+const initial={windowHint:'现在能玩多久',hasOrigin:false,slot:0,childEnabled:false,childNote:'仅保存在本机',childBusy:false,childConflict:false,lucky:-1,editBaby:false,landmark:null,guide:guide.defaults(),variation:0,turnTask:0,travelMode:-1,radius:0,town:0,sort:0,word:"",onlySaved:false,expanded:-1,baby:{birth:"",premature:false,due:""},scene:0,packed:[],center:-1,forecast:null,weatherNote:"",realPlan:null,showSample:false,...profile.defaults(),connected:false,syncing:false,profileError:'',group:0,privacy:false,legacy:false,scope:0,kind:0,live:false,busy:false,results:[],status:"",tab:0,area:0,filter:0,pick:0,dest:0,game:0,start:0,detail:false,drawn:false,check:false,turn:0}
 const shared={...initial}
 let sequence=0,weatherSequence=0,weatherCenter=null,foreground,started=false
 function refresh(){
@@ -141,6 +141,7 @@ Page({
      const reuseWeather=pendingWeather||(previous&&!onlyWeather&&Date.now()-s.weatherAt<600000)
      if(!reuseWeather){s.forecast=null;s.weatherNote='天气更新中…'}
      const data={scope:s.scope,kind:s.kind,lat:p.latitude,lng:p.longitude,center:source?s.center:-1}
+     module.exports.toolsOrigin=null;module.exports.toolRain=undefined;module.exports.origin={lat:data.lat,lng:data.lng,name:source?source[0]:"当前位置"}
      const weather=async()=>{
        weatherCenter=data.center
        try{
@@ -148,6 +149,7 @@ Page({
          const r=await wx.cloud.callFunction({name:'outingWeather',data:{lat:round(data.lat),lng:round(data.lng)}})
          if(weatherId!==weatherSequence)return
          s.forecast=explore.weather(r.result)
+         if(!profile.demo)module.exports.outlook=require('./travel').forecast(r.result)
          s.weatherAt=Date.now()
          s.weatherNote=s.forecast?'Open-Meteo · '+s.forecast.at:'天气暂时不可用'
        }catch(e){if(weatherId===weatherSequence)s.weatherNote='天气暂时不可用'}
@@ -184,6 +186,14 @@ Page({
    shared.tab=id
    if(id===1&&!profile.demo&&!shared.live)shared.status="点击定位查找，或手选城市。"
    this.setData(render(shared))
+   if(!profile.demo&&id===0){
+     const sync=require('./kitSync')
+     if(sync.status().enabled&&!sync.status().busy)sync.sync().then(refresh)
+     const k=require('./kit').load()
+     const w=require('./travel').windowAt(k.children.filter(c=>c.selected).map(c=>c.routine))
+     shared.windowHint=w.travel>=5?'单程建议 ≤ '+w.travel+' 分钟':'适合居家陪玩'
+     this.setData({windowHint:shared.windowHint})
+   }
    if(wx.showShareMenu)wx.showShareMenu({menus:['shareAppMessage','shareTimeline']})
    if(id===4&&shared.editBaby&&wx.pageScrollTo)wx.pageScrollTo({scrollTop:0,duration:0})
    if(id===1&&shared.pendingCity&&(shared.center>=0||shared.landmark)){
@@ -204,10 +214,16 @@ Page({
    const s=this.state
    const a=e.currentTarget.dataset.a
    const n=Number(e.currentTarget.dataset.n)
+   if(a==='tool'){
+     if(profile.demo)return wx.showToast({title:'请在微信中使用探索工具',icon:'none'})
+     const v=e.currentTarget.dataset.v
+     module.exports.focus=v==='detail'?s.results[n]:v==='bookmark'?s.bookmarks[n]:null
+     return wx.navigateTo({url:'/pages/tools?view='+(v==='bookmark'?'detail':v)})
+   }
    if(a==='removeChild')return child.remove(s,refresh)
    if(a==='childSync')return child.sync(s,refresh,s.childEnabled?'':'enable')
    if(a==='useLocal'||a==='useCloud')return child.sync(s,refresh,a==='useLocal'?'local':'cloud')
-   if(a==='erase'&&s.childBusy)return wx.showToast({title:'档案同步中，请稍候',icon:'none'})
+   if(a==='erase'&&(s.childBusy||(!profile.demo&&require('./kitSync').status().busy)))return wx.showToast({title:'档案同步中，请稍候',icon:'none'})
    if(s.erasing)return
    if(s.busy&&['locate','scope','kind','weatherNow','retry'].includes(a))return
    if(s.syncing&&actions.includes(a)){wx.showToast({title:'正在同步，请稍候',icon:'none'});return}
@@ -263,7 +279,7 @@ Page({
    if(['resume','planResult','add'].includes(a))s.packed=[]
    if(a==='manual'){
      s.town=0
-     s.landmark=null;s.center=Number(e.detail.value);s.results=[];s.forecast=null;s.status='';s.busy=false
+     module.exports.toolsOrigin=null;module.exports.toolRain=undefined;module.exports.origin=null;s.landmark=null;s.center=Number(e.detail.value);s.results=[];s.forecast=null;s.status='';s.busy=false
      s.hasOrigin=false;s.pendingCity=s.tab!==1&&!profile.demo
      if(!profile.demo)s.live=true
      return this.locate(true,s.tab!==1)
@@ -290,7 +306,7 @@ Page({
      if(a==="erase")s.erasing=true
      if(a==="refresh"&&s.childEnabled)child.sync(s,refresh)
      return profile.perform(s,a,n,Number(e.detail&&e.detail.value),refresh,()=>{
-       child.reset(s);++sequence;++weatherSequence;weatherCenter=null;wx.removeStorageSync(guide.key);s.landmark=null;s.guide=guide.defaults();s.turnTask=0;s.word="";s.town=0;s.travelMode=-1;s.onlySaved=false;s.radius=0;s.slot=0
+       if(!profile.demo)require("./kitSync").stop();wx.removeStorageSync("outing.kit.v1");module.exports.toolsOrigin=null;module.exports.toolRain=undefined;module.exports.origin=null;module.exports.focus=null;child.reset(s);++sequence;++weatherSequence;weatherCenter=null;wx.removeStorageSync(guide.key);s.landmark=null;s.guide=guide.defaults();s.turnTask=0;s.word="";s.town=0;s.travelMode=-1;s.onlySaved=false;s.radius=0;s.slot=0
        Object.assign(s,{busy:false,hasOrigin:false,pendingCity:false,showSample:false,check:false,scene:0})
      }).finally(()=>{s.erasing=false;child.resume(s,refresh)})
    }
@@ -357,3 +373,5 @@ Page({
  }
 })
 }
+
+module.exports.state=shared

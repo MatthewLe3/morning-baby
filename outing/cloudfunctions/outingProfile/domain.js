@@ -37,7 +37,7 @@ function empty(){
 // All four documents share the same server-derived owner and transaction.
 async function run(tx,owner,event){
  if(!owner)return {error:'请在微信中使用'}
- if(!event||!['read','save','delete','childRead','childSave','childDelete'].includes(event.op))return {error:'操作无效'}
+ if(!event||!['read','save','delete','childRead','childSave','childDelete','kitRead','kitSave','kitDelete','kitClearChildren'].includes(event.op))return {error:'操作无效'}
  const ref=i=>tx.collection(collections[i]).doc(owner)
  async function read(i){
    try{
@@ -50,6 +50,34 @@ async function run(tx,owner,event){
  }
  const user=await read(0)
  const version=user?user.version:''
+ if(event.op.startsWith('kit')){
+   const account=require('crypto').createHash('sha256').update(owner).digest('hex')
+   const current=user&&user.kit,rev=current?current.rev:''
+   if(event.op==='kitRead')return {data:{account,rev,record:current?JSON.parse(current.json):null}}
+   if(event.rev!==rev||event.account!==account)return {error:'探索资料已更新，请重新同步'}
+   if(event.op==='kitDelete'){
+     if(current){const {kit,...rest}=user;await ref(0).set({data:{payload:rest}})}
+     return {data:{account,rev:''}}
+   }
+   let record
+   if(event.op==='kitClearChildren'){
+     if(!current)return {data:{account,rev:''}}
+     record=JSON.parse(current.json)
+     const {children,active,...other}=record
+     record=other
+   }else{
+     try{record=require('./kit').verify(event.record)}catch(e){return {error:'请检查探索资料格式或容量'}}
+   }
+   const kit={rev:randomBytes(16).toString('hex'),json:JSON.stringify(record)}
+   const root=user||{version:randomBytes(16).toString('hex')}
+   if(!user){
+     const d=empty()
+     for(const [i,payload] of [[1,{favorites:[],bookmarks:[],liked:[]}],[2,{trips:[]}],[3,d.prefs]])
+       await ref(i).set({data:{payload}})
+   }
+   await ref(0).set({data:{payload:{...root,kit}}})
+   return {data:{account,rev:kit.rev,createdVersion:user?'':root.version}}
+ }
  if(event.op==='childRead'||event.op==='childSave'||event.op==='childDelete'){
    const current=user&&user.child
    const rev=current?current.rev:''

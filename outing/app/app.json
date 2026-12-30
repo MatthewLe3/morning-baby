@@ -12,7 +12,8 @@
     "pages/play",
     "pages/near",
     "pages/plan",
-    "pages/saved"
+    "pages/saved",
+    "pages/tools"
   ],
   "window": {
     "navigationBarTitleText": "早安呀",

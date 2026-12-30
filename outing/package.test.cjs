@@ -6,8 +6,8 @@ const cfg=require('./project.config.json')
 const root=path.resolve(__dirname,cfg.miniprogramRoot)
 const app=require('./app/app.json')
 test('独立微信包完整包含五个分栏、页面模板及自定义底栏',()=>{
- assert.equal(app.pages.length,5)
- assert.deepEqual(new Set(app.pages),new Set(app.tabBar.list.map(t=>t.pagePath)))
+ assert.equal(app.tabBar.list.length,5)
+ assert.deepEqual(new Set(app.pages),new Set([...app.tabBar.list.map(t=>t.pagePath),'pages/tools']))
  for(const route of [...app.pages,'custom-tab-bar/index']){
    for(const ext of ['js','json','wxml'])assert.ok(fs.existsSync(path.join(root,route+'.'+ext)),route)
  }

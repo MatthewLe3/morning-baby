@@ -116,7 +116,8 @@ async function remove(s,refresh){
  clearTimeout(timer);timer=null
  refresh()
  try{
-   if(!await profile.confirmed('清除宝宝档案与挑战？',meta?'删除当前微信账号的云端档案、挑战及成就，同时清除本机副本。保留收藏、行程与出行偏好。':'只清除本机档案、挑战和成就，保留云端及其他数据。'))return
+   if(!await profile.confirmed('清除所有宝宝档案、足迹与挑战？',meta?'删除当前微信账号的云端档案、挑战及成就，同时清除本机副本。保留收藏、行程与出行偏好。':'清除本机档案、挑战和成就；已开启探索同步时同时清除云端多宝与足迹。'))return
+   if(!profile.demo)await require('./kitSync').clearChildren()
    if(meta){
      const {data:r}=await profile.request({op:'childRead'})
      if(!r.account||meta.account&&meta.account!==r.account||r.rev&&r.rev!==meta.rev){
@@ -128,6 +129,8 @@ async function remove(s,refresh){
    reset(s)
    wx.removeStorageSync(calendar.key)
    wx.removeStorageSync(guide.key)
+   const kit=wx.getStorageSync('outing.kit.v1')
+   if(kit){delete kit.children;delete kit.active;wx.setStorageSync('outing.kit.v1',kit)}
    Object.assign(s,blank(),{turnTask:0})
    wx.showToast({title:'已清除档案与挑战',icon:'none'})
  }catch(e){s.childNote='清除未完成，请联网后重试'}

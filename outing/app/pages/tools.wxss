@@ -1,0 +1,37 @@
+.tool{padding:0 32rpx calc(48rpx + env(safe-area-inset-bottom));color:#164d40;line-height:1.65}
+.bar,.flex,.pair,.chips{display:flex;align-items:center;gap:18rpx}
+.bar,.pair{justify-content:space-between}
+.bar{position:sticky;top:0;z-index:20;background:#fcfaf3;font-weight:700;font-size:34rpx;padding:20rpx 0}
+.return,.space{width:124rpx;font-size:29rpx}
+.fill{flex:1;min-width:0;overflow-wrap:anywhere}
+.pic{width:104rpx;height:104rpx;border-radius:35rpx}
+.right{float:right;margin-left:16rpx}
+.panel,.sun,.mint,.hour{border-radius:32rpx;margin:18rpx 0;background:#fffef9;padding:26rpx 30rpx;border:2rpx solid #ebece1}
+.mint{background:#e2f2e8;border-color:transparent}.sun{background:#ffeac2;border-color:transparent}
+.h,.cap{font-size:32rpx;font-weight:700}.cap{margin:28rpx 0 12rpx}.tool .big{width:auto;height:auto;font-weight:800;font-size:50rpx}
+.tool .note{margin-bottom:4rpx;font-size:25rpx;color:#627366;margin-top:8rpx}.warn{color:#944127}.muted{color:#748b80}
+.chips{flex-wrap:wrap;gap:14rpx;margin:18rpx 0 8rpx}
+.pill{background:#fffef9;padding:14rpx 23rpx;border-radius:48rpx;border:2rpx solid #dfebdf;font-size:26rpx;font-weight:600}
+.cta,.chosen{background:#164d40;color:#fff;border-color:#164d40}
+.cta{text-align:center;border-radius:50rpx;padding:22rpx 16rpx;margin:22rpx 0;font-weight:700}
+.pair{padding:20rpx 0;min-height:84rpx;border-bottom:1rpx solid #164d4015}
+.pair:last-child{border:0}.pair text,picker{font-weight:600}
+input{text-align:right;max-width:310rpx}
+.hours{width:100%;white-space:nowrap}
+.hour{display:inline-block;font-size:25rpx;margin:10rpx 14rpx 0 0;padding:22rpx;line-height:1.9}
+map{width:100%;height:550rpx;border-radius:28rpx;overflow:hidden}
+.bottom{margin-top:36rpx}
+
+.keyword{width:100%;max-width:none;text-align:left;height:72rpx;font-size:26rpx}
+.album{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18rpx;margin:26rpx 0}
+.seal{background:#fffdf6;padding:20rpx 0;border-radius:32rpx;text-align:center;font-size:22rpx;color:#63766a;font-weight:600}
+.seal image{width:116rpx;height:116rpx;border-radius:50%;border:5rpx dashed #bdc9bf;filter:saturate(.6);opacity:.76}
+.seal.earned{background:#ffedc3;color:#164d40}
+.earned image{border:5rpx double #b08032;opacity:1;filter:none}
+.celebrate,.earned image{animation:stamp .4s ease-out}
+@keyframes stamp{0%{transform:scale(.86) rotate(-8deg);opacity:.3}75%{transform:scale(1.06) rotate(3deg)}100%{transform:scale(1);opacity:1}}
+
+.medal{width:148rpx;height:148rpx;margin:0 auto 15rpx;border-radius:50%;position:relative;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 5rpx #ffffff94}
+.seal .medal image{border-color:#fff9ef}
+.ribbonNo{position:absolute;bottom:-3rpx;padding:0 13rpx;border-radius:24rpx;background:#476b59;color:white;font-size:19rpx;letter-spacing:2rpx}
+.earned .ribbonNo{background:#9d5b18}.badgeInfo{position:sticky;top:92rpx;z-index:10}

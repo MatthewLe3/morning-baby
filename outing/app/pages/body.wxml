@@ -1,6 +1,10 @@
 <view class="page">
  <view hidden="{{detail}}">
   <view class="row head" hidden="{{tab===0}}"><text class="title">{{heading}}</text><text class="small" hidden="{{tab!==1||!demo||live}}">示例地点</text></view>
+  <view class="kitLinks" hidden="{{demo||tab!==1}}"><view data-v="map" data-a="tool" bindtap="act"><view>地图找好去处 ›</view><text>拖动地图搜索</text></view><view data-v="help" data-a="tool" bindtap="act"><view>附近设施 ›</view><text>母婴室 · 停车</text></view></view>
+  <view class="kitLinks" hidden="{{demo||tab!==2}}"><view data-v="library" data-a="tool" bindtap="act"><view>陪玩灵感库 ›</view><text>120 个小游戏</text></view><view data-v="easy" data-a="tool" bindtap="act"><view>省力陪玩 ›</view><text>坐着玩 · 零道具</text></view></view>
+  <view class="kitLinks" hidden="{{demo||tab!==3}}"><view data-v="trip" data-a="tool" bindtap="act"><view>周末多站游 ›</view><text>排路线 · 算预算</text></view><view data-v="pack" data-a="tool" bindtap="act"><view>出发清单 ›</view><text>按行程准备</text></view></view>
+  <view class="kitLinks" hidden="{{demo||tab!==4}}"><view data-v="kids" data-a="tool" bindtap="act"><view>多宝管理 ›</view><text>档案与作息</text></view><view data-v="passport" data-a="tool" bindtap="act"><view>探索护照 ›</view><text>足迹和徽章</text></view><view data-v="wish" data-a="tool" bindtap="act"><view>心愿单 ›</view><text>下次想去哪</text></view><view data-v="tracks" data-a="tool" bindtap="act"><view>足迹地图 ›</view><text>去过的地方</text></view></view>
   <view hidden="{{tab!==0}}">
    <view class="row top">
     <text class="dayText">{{age.dateLabel}}</text>
@@ -17,6 +21,17 @@
     </view>
    </view>
    <view class="sub" hidden="{{!weatherNote}}" data-a="weatherNow" bindtap="act">{{weatherNote}} · 刷新</view>
+  <view class="box dayGuide" hidden="{{demo||tab!==0}}">
+   <view class="row" data-a="tool" data-v="weather" bindtap="act"><view class="strong">遛娃指数 · {{insight.index}}</view><view class="link">看天气 ›</view></view>
+   <view class="sub">{{insight.best}} · 下一项 {{insight.next}}</view>
+   <view class="bold">{{insight.pick||insight.tip}}</view>
+   <view class="sub" hidden="{{!insight.pick}}">可玩 {{insight.stay}} 分钟，最晚 {{insight.leave}} 返程</view>
+   <view class="sub" hidden="{{!insight.point}}">建议约 {{insight.radius}} km 内 · 已有 {{insight.count}} 处匹配，含 {{insight.saved}} 处收藏或心愿</view>
+   <view class="row mini"><view class="link" data-a="tool" data-v="matches" bindtap="act">按作息找去处 ›</view><view class="go compact" data-a="tool" data-v="weekly" bindtap="act">{{insight.report.day===4?'周五 · 安排周末':'本周探索'}} ›</view></view>
+   <view class="hint" hidden="{{insight.report.day!==4||!insight.weekend}}" data-a="tool" data-v="weekly" bindtap="act">周末试试 · {{insight.weekend}} ›</view>
+   <view class="hint" data-a="tool" data-v="daily" bindtap="act">{{insight.nick}}今天玩 · {{insight.game}} ›</view>
+  </view>
+  <view class="kitLinks" hidden="{{demo||tab!==0}}"><view data-v="routine" data-a="tool" bindtap="act"><view>作息助手 ›</view><text>{{windowHint}}</text></view><view data-v="weather" data-a="tool" bindtap="act"><view>出游天气 ›</view><text>逐时 · 未来七天</text></view></view>
    <view class="journal">
     <view class="row"><view class="eyebrow">今日小挑战　·　{{rhythm}}</view><view class="link" data-a="turnTask" bindtap="act">换一个 ↻</view></view>
     <view class="row mission"><view class="grow"><view class="bold">{{task[0]}}</view><view class="sub">{{task[1]}}</view></view><image class="token" src="../art/{{task[2]}}.svg"/></view>
@@ -60,7 +75,7 @@
     <view class="row"><view class="link" hidden="{{busy||(center<0&&!landmark)||!live}}" data-a="retry" bindtap="act">重新查询 · {{scopeName}} ›</view><view class="star" hidden="{{!visible.length}}" data-a="lucky" bindtap="act">{{spotlight?'再抽一个 ↻':'帮我选个地方'}}</view></view>
     <view hidden="{{!spotlight}}" class="journal"><view class="eyebrow">不纠结了，就去这里</view><view class="bold">{{spotlight&&spotlight.name}}</view><view class="para">{{spotlight&&spotlight.how}}</view><view class="row"><view>{{spotlight&&spotlight.city}} · {{spotlight&&spotlight.km}} km</view><view class="go compact" data-a="planResult" data-n="{{spotlight&&spotlight.index}}" bindtap="act">安排出发 ›</view></view></view>
     <view wx:for="{{visible}}" wx:key="index" class="box venue">
-     <view class="line"><image class="miniArt" mode="aspectFill" src="../art/{{item.art}}.svg"/><view class="grow"><view class="strong">{{item.name}}</view><view class="sub">{{item.city}} {{item.area}} · {{item.type}}</view></view><view class="star" data-a="bookmark" data-n="{{item.index}}" bindtap="act">{{item.marked?'已收藏':'＋ 收藏'}}</view></view>
+     <view class="line"><image class="miniArt" mode="aspectFill" src="../art/{{item.art}}.svg"/><view class="grow"><view class="strong" data-a="tool" data-v="detail" data-n="{{item.index}}" bindtap="act">{{item.name}} ›</view><view class="sub">{{item.city}} {{item.area}} · {{item.type}}</view></view><view class="star" data-a="bookmark" data-n="{{item.index}}" bindtap="act">{{item.marked?'已收藏':'＋ 收藏'}}</view></view>
      <view class="ribbon"><view class="row"><text>直线 {{item.km}} km</text><text>全程约 {{item.length}}</text></view><view class="sub">{{modes[mode]}}单程 {{item.travel}} 分钟 · 游玩 {{item.stay}} 分钟</view></view>
      <view class="address" data-a="map" data-n="{{item.index}}" bindtap="act">{{item.address}}　<text class="link">地图 ›</text></view>
      <view class="sub">出发前 · {{item.check}}</view><view class="hint" data-a="around" data-n="{{item.index}}" bindtap="act">以这里为中心查附近 ›</view>
@@ -160,7 +175,7 @@
 
   <view class="section" hidden="{{!bookmarks.length}}">地图地点</view>
   <view wx:for="{{bookmarks}}" wx:key="index" class="box action">
-   <view class="strong">{{item.name}}</view><view class="sub">{{item.city}} · {{item.address}}</view>
+   <view class="strong" data-a="tool" data-v="bookmark" data-n="{{item.index}}" bindtap="act">{{item.name}} ›</view><view class="sub">{{item.city}} · {{item.address}}</view>
    <view class="hint" data-a="savedAround" data-n="{{index}}" bindtap="act">以这里为中心查附近 ›</view><view class="row"><view class="hint" data-a="savedMap" data-n="{{index}}" bindtap="act">在地图中查看 ›</view><view class="hint" data-a="remove" data-n="{{index}}" bindtap="act">取消收藏</view></view>
   </view>
   <view class="sub" hidden="{{!saved.length}}">示例地点</view>
@@ -181,11 +196,11 @@
   <view class="row mini strong" data-a="privacy" bindtap="act">隐私与数据管理<text>{{privacy?'收起':'展开'}}</text></view>
   <view hidden="{{!privacy}}" class="box">
    <view class="sub">{{demo?'网页演示只写入当前浏览器，不连接个人云服务。':'微信版使用微信身份同步个人数据。不会收集手机号码，也不会把收藏分享给其他人。'}}</view>
-   <view class="para">云同步保存收藏地点名称、地址及场所坐标、收藏玩法、行程和出行偏好。开启档案同步后，小名、头像编号、生日、早产情况与按孕周换算的日期、活动偏好、作息、挑战日期和成就也会保存到个人云空间。定位查询使用腾讯地图，天气查询向 Open-Meteo 提供取整到 0.1° 的位置。不保存出发坐标。</view>
+   <view class="para">云同步保存收藏地点名称、地址及场所坐标、收藏玩法、行程和出行偏好。开启档案同步后，小名、头像编号、生日、早产情况与按孕周换算的日期、活动偏好、作息、挑战日期和成就也会保存到个人云空间。定位查询使用腾讯地图，天气查询向 Open-Meteo 提供取整到 0.1° 的位置。不保存出发坐标。多宝档案、身高、作息、游戏进度、场所偏好、心愿、足迹、预算、清单和多站行程默认保存在本机，开启探索同步后也保存在当前微信账号，删除个人数据时一起清除。</view>
    <view class="danger mini" data-a="removeChild" bindtap="act">仅清除宝宝档案与挑战</view>
    <view class="danger" data-a="erase" bindtap="act">删除个人数据</view>
   </view>
-  <view class="box"><view class="strong">关于早安呀</view><view class="para">找附近和周边城市的亲子好去处，查看天气，安排出行。在家也能挑选亲子小游戏，和宝宝一起玩。</view><view class="sub">亲子探索版 1.1.0</view>
+  <view class="box"><view class="strong">关于早安呀</view><view class="para">找附近和周边城市的亲子好去处，查看天气，安排出行。在家也能挑选亲子小游戏，和宝宝一起玩。</view><view class="sub">亲子探索版 1.2.0</view>
    <view hidden="{{demo}}">
     <button class="recommendApp" open-type="share" hover-class="pressed">分享小程序给好友</button>
     <view class="sub">只分享小程序入口，不包含你的个人数据。</view>

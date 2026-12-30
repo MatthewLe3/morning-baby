@@ -238,3 +238,23 @@ test('编辑后立刻取消清除档案，待同步的修改仍可保存',async(
  assert.equal((await f.send('cancel',{op:'childRead'})).data.record.guide.name,'小满')
  assert.equal(s.childBusy,false)
 })
+
+test('探索云端跨设备读写、隔离、并发冲突、删除与拒绝出发坐标',async()=>{
+ const f=fixture(),k=require('./app/kit').load()
+ const read=async id=>(await f.send(id,{op:'kitRead'})).data
+ const {account,rev}=await read('alice')
+ const cmd={op:'kitSave',record:k,rev,account}
+ assert.ok((await f.send('alice',{...cmd,record:{...k,origin:{lat:30}}})).error)
+ const saved=await f.send('alice',cmd)
+ assert.ok(saved.data?.rev)
+ assert.ok((await f.send('alice',cmd)).error)
+ assert.ok((await f.send('bob',cmd)).error)
+ assert.equal((await read('bob')).record,null)
+ assert.deepEqual((await read('alice')).record,k)
+ await f.send('alice',{op:'kitClearChildren',account,rev:saved.data.rev})
+ const next=await read('alice')
+ assert.equal(next.record.children,undefined)
+ assert.deepEqual(next.record.plan,k.plan)
+ await f.send('alice',{op:'kitDelete',account,rev:next.rev})
+ assert.equal((await read('alice')).record,null)
+})

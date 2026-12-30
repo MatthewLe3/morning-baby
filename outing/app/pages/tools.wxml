@@ -1,0 +1,210 @@
+<view class="tool">
+ <view class="bar"><view class="return" data-a="back" bindtap="act">‹ 返回</view><view>{{title}}</view><view class="space"></view></view>
+ <view class="panel flex" wx:if="{{v==='routine'||v==='library'||v==='easy'||v==='passport'||v==='tracks'||v==='weekly'||v==='matches'||v==='kids'}}">
+  <image class="pic" src="../art/{{c.art}}.svg" mode="aspectFill"/>
+  <view class="fill"><view class="h">{{c.nick}}</view><view class="note">{{c.age.caption}}</view></view>
+  <picker wx:if="{{children.length>1}}" range="{{children}}" range-key="nick" value="{{active}}" data-a="kid" bindchange="act">切换宝宝 ⌄</picker>
+  <view wx:elif="{{v!=='kids'}}" data-a="open" data-v="kids" bindtap="act">多宝 ›</view>
+ </view>
+ <view wx:if="{{unlocked}}" class="sun celebrate" data-a="open" data-v="passport" bindtap="act">新印章 · {{unlocked}}　查看护照 ›</view>
+ <block wx:if="{{v==='matches'||v==='routine'}}">
+  <view class="mint">
+   <view class="h">{{match.w.tip}}</view>
+   <view>{{match.w.from}} – {{match.w.to}} · 约 {{match.radius}} km 内</view>
+   <view class="note">按同行作息、{{modes[plan.mode]}}、天气及已填限制筛选，预留往返和休息时间。地图距离为直线估算。</view>
+   <view wx:if="{{!match.rows.length}}">暂时没有匹配的地点，看看附近或试试省力陪玩。</view>
+   <view class="chips"><view class="pill" data-a="open" data-v="map" bindtap="act">地图找地点 ›</view><view class="pill" data-a="open" data-v="easy" bindtap="act">居家陪玩 ›</view></view>
+  </view>
+  <block wx:if="{{v==='matches'}}">
+   <view class="panel" wx:for="{{match.rows}}" wx:key="index">
+    <view class="h" data-a="match" data-n="{{index}}" bindtap="act">{{item.saved?'★ ':''}}{{item.name}} ›</view>
+    <view class="note">{{item.km}} km · 单程 {{item.travel}} 分钟 · 玩 {{item.stay}} 分钟</view>
+    <view class="pair">{{item.leave}} 前返程<view class="pill chosen" data-a="quick" data-n="{{index}}" bindtap="act">安排这趟</view></view>
+   </view>
+  </block>
+ </block>
+ <block wx:if="{{v==='weekly'}}">
+  <view class="sun"><image class="pic right" src="../art/park.svg" mode="aspectFill"/><view>本周主题 · {{c.nick}}</view><view class="h">{{report.theme}}</view><view class="note">选一个感兴趣的动作或声音，轮流演给对方看。每周一起玩三天。</view>
+   <view class="cta" data-a="challenge" bindtap="act">{{report.done?'今天已完成 · 撤销':'完成今天的主题任务'}}</view></view>
+  <view class="panel"><view class="h">本周相伴 {{report.days}} 天</view><view class="note">{{report.games}} 次陪玩 · {{report.visits}} 个新足迹 · 目标 {{report.goal}} / 3 天</view><progress percent="{{report.goal*100/3}}" activeColor="#24705a"/><view class="note">下周预告 · {{report.next}}</view></view>
+  <view class="cap">{{report.day===4?'周五啦，周末去哪儿':'周末新去处'}}</view>
+  <view class="note">从搜索、心愿和收藏中挑选尚未去过的地点，优先推荐周末心愿。</view>
+  <view class="panel" wx:for="{{weekend}}" wx:key="index" data-a="weekPlace" data-n="{{index}}" bindtap="act">{{item.name}} ›</view>
+  <view class="cta" data-a="weekPlan" bindtap="act">生成周末路线 ›</view>
+ </block>
+ <block wx:if="{{v==='kids'}}">
+  <view class="pair">身高 cm · 可选<input type="number" data-a="height" value="{{c.height||''}}" placeholder="用于场所筛选" bindblur="act"/></view>
+  <view class="pair" data-a="open" data-v="weekly" bindtap="act">宝宝独立挑战 <text>本周 {{report.days}} 天 ›</text></view>
+  <view class="chips"><view wx:for="{{children}}" wx:key="index" class="pill {{active===index?'chosen':''}}" data-a="kid" data-n="{{index}}" bindtap="act">{{item.nick}}</view><view class="pill" data-a="newKid" bindtap="act">＋ 添加宝宝</view></view>
+  <view class="panel" wx:if="{{active}}">
+   <view class="pair">小名<input maxlength="8" placeholder="填写小名" value="{{c.guide.name}}" data-a="name" bindblur="act"/></view>
+   <picker wx:for="{{fields}}" wx:key="key" range="{{item.items}}" value="{{item.value}}" data-a="field" data-key="{{item.key}}" bindchange="act"><view class="pair">{{item.title}}<text>{{item.items[item.value]}} ⌄</text></view></picker>
+   <picker mode="date" start="2000-01-01" end="{{today}}" value="{{c.baby.birth||today}}" data-a="birth" bindchange="act"><view class="pair">出生日期<text>{{c.baby.birth||'请选择'}} ⌄</text></view></picker>
+   <view wx:if="{{c.baby.birth}}" class="pair" data-a="premature" bindtap="act">早产出生<text>{{c.baby.premature?'是 ✓':'否 ○'}}</text></view>
+   <picker wx:if="{{c.baby.premature}}" mode="multiSelector" range="{{c.age.gestation}}" value="{{c.age.selection}}" data-a="weeks" bindchange="act"><view class="pair">出生孕周<text>{{c.age.gestationLabel}} ⌄</text></view></picker>
+  </view>
+  <view wx:else class="cta" data-a="primary" bindtap="act">在「我的」编辑主宝宝 ›</view>
+  <view class="note">主宝宝沿用原有同步设置。其他宝宝、探索足迹和作息表可在页底开启探索同步。切换宝宝适用于探索工具，首页挑战属于主宝宝。</view>
+  <view wx:if="{{active}}" class="danger" data-a="deleteKid" bindtap="act">删除当前宝宝</view>
+ </block>
+ <block wx:if="{{v==='routine'||v==='trip'}}">
+  <view class="cap">这次带谁出门</view>
+  <view class="chips"><view class="pill {{item.selected?'chosen':''}}" wx:for="{{children}}" wx:key="index" data-a="select" data-n="{{index}}" bindtap="act">{{item.selected?'✓ ':''}}{{item.nick}}</view><view class="pill" data-a="open" data-v="kids" bindtap="act">管理 ›</view></view>
+  <view wx:if="{{v==='trip'}}" class="mint"><view class="h">{{w.tip}}</view><view>下一项 · {{w.next}}</view><view class="note">同行宝宝共同空档 {{w.from}} – {{w.to}}，已预留 10 分钟缓冲。按游玩 35 分钟估算。</view></view>
+ </block>
+ <block wx:if="{{v==='routine'}}">
+  <view class="cap">{{c.nick}} 的一天</view>
+  <view class="panel">
+   <view class="pair" wx:for="{{times}}" wx:key="label">{{item.label}}<view class="flex"><text class="note" wx:if="{{index>0&&index<5&&item.time}}" data-a="clearTime" data-n="{{index}}" bindtap="act">取消安排</text><picker mode="time" value="{{item.time||'09:30'}}" data-a="time" data-n="{{index}}" bindchange="act">{{item.time||'添加'}} ⌄</picker></view></view>
+   <picker range="{{ride}}" value="{{c.routine.ride}}" data-a="ride" bindchange="act"><view class="pair">单程上限<text>{{ride[c.routine.ride]}} ⌄</text></view></picker>
+   <view class="pair" data-a="stroller" bindtap="act">带推车出门<text>{{c.routine.stroller?'是 ✓':'否 ○'}}</text></view>
+  </view>
+ </block>
+ <block wx:if="{{v==='weather'||v==='map'||v==='help'}}">
+  <view class="mint"><view class="h">{{point.name||'先选择一个位置'}}</view>
+   <view class="chips"><picker range="{{cityNames}}" data-a="city" bindchange="act" class="pill">手选城市 ⌄</picker><view class="pill" data-a="locate" bindtap="act">使用定位</view><view wx:if="{{point}}" class="pill" data-a="query" bindtap="act">刷新 ↻</view></view>
+  </view>
+ </block>
+ <view class="note" wx:if="{{status||busy}}">{{busy?'正在查询…':status}}</view>
+ <block wx:if="{{v==='weather'&&weather}}">
+  <view class="sun"><view class="big">{{weather.text}}</view><view class="h">{{weather.best}}</view><view>出游指数 {{weather.current.score===null?'暂无':weather.current.score+' / 100'}}</view><view class="note">按降水概率、体感、风速、紫外线和雷雨情况估算，分数越高越舒适。仅供安排行程参考。</view></view>
+  <view class="cap">未来 24 小时 · 左右滑动</view>
+  <scroll-view scroll-x class="hours"><view class="hour" wx:for="{{weather.hours}}" wx:key="at"><view class="h">{{item.label}}</view><view>{{item.text}}</view><view>体感 {{item.feel}}°</view><view>降水 {{item.rain}}%</view><view>风 {{item.wind}} km/h</view><view>紫外线 {{item.uv}}</view><view>指数 {{item.score}}</view></view></scroll-view>
+  <view class="cap">未来七天</view><view class="panel"><view class="pair" wx:for="{{weather.days}}" wx:key="date"><view>{{item.label}}　{{item.text}}<view class="note">日出 {{item.rise}} · 日落 {{item.set}}</view></view><view>{{item.low}} ~ {{item.high}}°<view class="note">降水 {{item.rain}}%</view></view></view></view>
+  <view class="note">Open-Meteo · 北京时间 {{weather.at}}</view>
+  <view class="cta" data-a="nearby" data-v="map" data-n="{{weather.indoor?3:0}}" bindtap="act">{{weather.tip}} ›</view>
+ </block>
+ <block wx:if="{{v==='map'||v==='help'||v==='tracks'||v==='wish'}}">
+  <view class="panel" wx:if="{{v==='map'||v==='help'}}">
+   <input class="keyword" placeholder="在当前结果中搜索名称、地址或区县" value="{{term}}" data-a="search" bindconfirm="act" bindblur="act" confirm-type="search"/>
+   <picker wx:if="{{v==='map'}}" range="{{fitOptions}}" value="{{fit}}" data-a="fit" bindchange="act"><view class="pair">按需筛选<text>{{fitOptions[fit]}} ⌄</text></view></picker>
+   <view wx:if="{{fit}}" class="note">{{fit===4?'500 米内有地图收录的母婴室，实际可用性待核实':'依据个人核实条件或足迹筛选。可在地点详情填写。'}}</view>
+  </view>
+  <view wx:if="{{v==='tracks'}}" class="mint"><view>常去类型 · {{history.favorite}}</view><view wx:if="{{history.long}}" data-a="long" bindtap="act">好久没去了 · {{history.long.name}} ›</view><view class="note">想探索新地方？在地图中选择「没去过」。</view></view>
+  <view class="chips" wx:if="{{v==='map'||v==='help'}}"><view wx:for="{{kinds}}" wx:key="*this" class="pill {{kind===index?'chosen':''}}" data-a="kind" data-n="{{index}}" bindtap="act">{{item}}</view></view>
+  <view class="chips" wx:if="{{v==='tracks'}}"><view wx:for="{{trackOptions}}" wx:key="*this" class="pill {{filter===index?'chosen':''}}" data-a="filter" data-n="{{index}}" bindtap="act">{{item}}</view></view>
+  <view wx:if="{{v==='wish'}}"><view class="note">优先展示还没去过的地方 · 标签由你选择</view><view class="chips"><view class="pill {{!filter?'chosen':''}}" data-a="filter" data-n="0" bindtap="act">全部</view><view wx:for="{{labels}}" wx:key="*this" class="pill {{filter===index+1?'chosen':''}}" data-a="filter" data-n="{{index+1}}" bindtap="act">{{item}}</view></view></view>
+  <view class="pair" wx:if="{{v!=='wish'&&point}}"><picker wx:if="{{v!=='tracks'}}" range="{{radii}}" value="{{radius}}" data-a="radius" bindchange="act">{{radii[radius]}} ⌄</picker><view wx:if="{{v==='map'}}" data-a="only" bindtap="act">{{only?'✓ 只看收藏':'☆ 只看收藏'}}</view><view data-a="list" bindtap="act">{{list?'切换地图':'列表模式'}} ›</view></view>
+  <block wx:if="{{v!=='wish'&&point&&!list}}">
+   <map id="places" longitude="{{mapCenter.lng}}" latitude="{{mapCenter.lat}}" bindregionchange="regionChanged" scale="{{v==='tracks'?10:13}}" markers="{{markers}}" bindmarkertap="marker" bindcallouttap="marker"/>
+   <view wx:if="{{v!=='tracks'}}" class="cta" data-a="center" bindtap="act">拖动地图后，搜索这片区域</view>
+   <view class="sun" wx:if="{{selected}}" data-a="{{v==='help'?'navigate':'detail'}}" bindtap="act"><view class="h">{{selected.name}} ›</view>{{selected.address}}</view>
+  </block>
+  <view class="note" wx:if="{{v==='help'||v==='map'}}">腾讯地图 · 直线距离。楼层、营业情况、推车通行及设施可用性请向场所确认。</view>
+  <view wx:if="{{!rows.length&&!busy}}" class="panel">{{v==='tracks'?'去地点详情点「去过」，点亮足迹。':v==='wish'?'从地点详情加入心愿，也可以换个标签看看。':'试试换个范围或选择城市。'}}</view>
+  <view class="panel" wx:for="{{rows}}" wx:key="index" data-a="{{v==='help'?'navigate':'detail'}}" data-n="{{index}}" bindtap="act"><view class="h">{{item.liked?'★ ':''}}{{item.name}} ›</view><view class="note">{{item.city}} {{item.address}}</view><view>{{item.seen?'已去过 · ':''}}{{v==='wish'?item.tag:v==='tracks'?item.date||'':item.km+' km'}} {{v==='help'?'导航 ›':'查看详情 ›'}}</view></view>
+ </block>
+ <block wx:if="{{v==='detail'}}">
+  <view class="mint"><image class="pic right" src="../art/{{play[0]}}.svg" mode="aspectFill"/><view class="h">{{place.name}}</view><view>{{place.category||place.city}}</view><view class="note" data-a="navigate" bindtap="act">{{place.address}} · 导航 ›</view></view>
+  <view class="panel"><view class="h">从{{origin}}出发</view><view wx:for="{{transport}}" wx:key="*this">{{item}}</view><view class="note">{{transport.length?'按直线距离估算，实际以导航为准':'请打开导航确认路程'}}</view><view class="pair" data-a="query" bindtap="act">{{weather.text||'获取天气'}}<text>刷新 ↻</text></view><view>{{weather.best}}</view></view>
+  <view class="panel">
+   <view class="h">{{c.age.caption}} · {{detailStay}} 分钟</view>
+   <view>{{ageTip}}</view><view class="note">{{detailKm===null?'距离待确认':'距出发点 '+detailKm+' km'}} · 现在出发预计回家 {{returnTime}}</view>
+   <view wx:if="{{!suitable}}" class="warn">同行宝宝可能不满足已填条件，请先核实。</view>
+   <view class="pair"><view data-a="nearby" data-v="help" bindtap="act">母婴室 ›</view><view data-a="nearby" data-v="help" data-n="1" bindtap="act">厕所 ›</view><view data-a="nearby" data-v="help" data-n="3" bindtap="act">停车 ›</view></view>
+   <view wx:for="{{weather.hours}}" wx:key="at" wx:if="{{index<4}}" class="note">{{item.label}}　{{item.text}}　降水 {{item.rain}}%</view>
+  </view>
+  <view class="panel">
+   <view class="pair" data-a="fold" bindtap="act">我核实的场所条件<text>{{fold?'收起':'填写 ⌄'}}</text></view>
+   <view class="note">只对自己可见 · 推车{{statusNames[rule.stroller||0]}} · 单人带娃{{statusNames[rule.solo||0]}}</view>
+   <block wx:if="{{fold}}">
+    <picker range="{{statusNames}}" value="{{rule.stroller||0}}" data-a="rule" data-key="stroller" bindchange="act"><view class="pair">推车通行<text>{{statusNames[rule.stroller||0]}} ⌄</text></view></picker>
+    <picker range="{{statusNames}}" value="{{rule.solo||0}}" data-a="rule" data-key="solo" bindchange="act"><view class="pair">单人带娃<text>{{statusNames[rule.solo||0]}} ⌄</text></view></picker>
+    <view class="pair">最低实际月龄<input type="number" value="{{rule.minAge}}" placeholder="未知" data-a="rule" data-key="minAge" bindblur="act"/></view>
+    <view class="pair">最低身高 cm<input type="number" value="{{rule.minHeight}}" placeholder="未知" data-a="rule" data-key="minHeight" bindblur="act"/></view>
+    <view class="pair">全家额外花费 ¥<input type="number" value="{{rule.fee}}" placeholder="不重复计票价" data-a="rule" data-key="fee" bindblur="act"/></view>
+    <view class="note">留空表示未知。场馆准入按实际年龄核对，陪玩建议可用纠正月龄。出发前请复核开放时间、预约和票价。</view>
+   </block>
+  </view>
+  <view class="sun"><view class="h">{{c.nick}} · {{play[1]}}</view><view>{{move}}，{{play[2]}}</view><view class="note">{{check}}。票价、开放及推车路线以场馆答复为准。</view></view>
+  <view class="chips"><picker class="pill" range="{{labels}}" value="{{wished.label||0}}" data-a="wish" bindchange="act">{{wished?labels[wished.label]:'＋ 心愿'}} ⌄</picker><view wx:if="{{wished}}" class="pill" data-a="wish" bindtap="act">移出心愿</view><view class="pill" data-a="visit" bindtap="act">{{seen?'✓ 去过 · 撤销':'标记去过'}}</view></view>
+  <view class="cta" data-a="add" bindtap="act">{{added?'查看行程':replace?'用这里替换原站':'加入周末多站游'}} ›</view>
+  <view class="pair"><view data-a="nearby" data-v="help" bindtap="act">附近设施 ›</view><view data-a="nearby" data-v="map" bindtap="act">顺路再玩 ›</view><view data-a="nearby" data-v="map" data-n="3" bindtap="act">室内备选 ›</view></view>
+ </block>
+ <block wx:if="{{v==='trip'}}">
+  <view class="panel">
+   <picker range="{{spans}}" value="{{plan.span}}" data-a="span" bindchange="act"><view class="pair">计划时长<text>{{spans[plan.span]}} ⌄</text></view></picker>
+   <picker mode="time" value="{{plan.time}}" data-a="start" bindchange="act"><view class="pair">出发时间<text>{{plan.time}} ⌄</text></view></picker>
+   <picker range="{{modes}}" value="{{plan.mode}}" data-a="mode" bindchange="act"><view class="pair">交通方式<text>{{modes[plan.mode]}} ⌄</text></view></picker>
+   <picker range="{{options}}" data-a="group" bindchange="act"><view class="pair">同行组合<text>{{plan.adults}} 大 {{plan.kids}} 小 ⌄</text></view></picker>
+   <view class="pair" data-a="nap" bindtap="act">优先避开小睡<text>{{plan.nap?'开启 ✓':'关闭'}}</text></view>
+   <view class="pair" data-a="rain" bindtap="act">雨天模式 · 优先室内<text>{{plan.rain?'开启 ✓':'关闭'}}</text></view>
+  </view>
+  <view class="panel">
+   <picker range="{{energy}}" value="{{plan.energy||0}}" data-a="energy" bindchange="act"><view class="pair">宝宝状态<text>{{energy[plan.energy||0]}} ⌄</text></view></picker>
+   <picker range="{{timeLimits}}" value="{{limitIndex}}" data-a="limit" bindchange="act"><view class="pair">可用时间<text>{{timeLimits[limitIndex]}} ⌄</text></view></picker>
+   <view class="pair" data-a="open" data-v="money" bindtap="act">预算上限<text>{{plan.cost[6]||'不限'}} ›</text></view>
+   <view class="note">含已填地点额外费用约 ¥{{withFees}}，{{unpriced}} 站费用未知。按已知金额筛选，未知价格需自行确认。</view>
+   <view wx:if="{{over}}" class="warn">已超过预算，请调整路线或费用。</view>
+  </view>
+  <view wx:if="{{single}}" class="pair" data-a="single" bindtap="act">从当前单站行程添加地点 ›</view>
+  <view class="cta" data-a="auto" bindtap="act">从搜索、收藏和心愿生成路线</view>
+  <view class="note">优先选择单程内较近的地点。按直线距离估算，缺少起点时暂按 {{plan.travel}} 分钟。小睡预留一小时，室内情况需确认。</view>
+  <view class="pair"><view class="h">共 {{plan.stops.length}} 站</view><view data-a="open" data-v="map" bindtap="act">＋ 地图选点</view></view>
+  <view class="panel" wx:for="{{plan.stops}}" wx:key="index">
+   <view class="h" data-a="stop" data-n="{{index}}" bindtap="act">{{index+1}}　{{item.name}} ›</view>
+   <view class="pair"><picker range="{{stays}}" data-a="stay" data-n="{{index}}" bindchange="act">{{item.stay}} 分钟 ⌄</picker><view data-a="backup" data-n="{{index}}" bindtap="act">室内替换</view><view wx:if="{{index}}" data-a="up" data-n="{{index}}" bindtap="act">上移</view><view data-a="drop" data-n="{{index}}" bindtap="act">移除</view></view>
+  </view>
+  <view class="sun" wx:if="{{plan.stops.length}}">
+   <view class="pair" data-a="backupAll" bindtap="act">整条路线的雨天备选<text>{{busy?'查找中':'生成 ›'}}</text></view>
+   <view wx:for="{{plan.backup}}" wx:key="index">{{index+1}} · {{item.name}}</view>
+   <view class="cta" wx:if="{{plan.backup.length}}" data-a="swap" bindtap="act">切换整套行程 · 可换回</view>
+   <view class="note">按原站附近的图书馆、乐园或博物馆寻找候选，室内区域和开放情况须核实。</view>
+  </view>
+  <view class="mint" wx:if="{{plan.stops.length}}"><view class="h">预计 {{route.finish}} 回家</view><view class="pair" wx:for="{{route.rows}}" wx:key="index"><view>{{plan.span===2?'D'+item.day+' ':''}}{{item.at}}</view><view class="fill">{{item.name}}<view class="note">{{item.hint}}</view></view></view><view class="warn" wx:for="{{route.warnings}}" wx:key="*this">{{item}}</view></view>
+  <view class="pair"><view data-a="open" data-v="money" bindtap="act">预算 ¥{{summary.total}} ›</view><view data-a="open" data-v="pack" bindtap="act">出发清单 ›</view></view>
+  <view class="pair"><view class="pill chosen" data-a="save" bindtap="act">保存方案</view><view data-a="new" bindtap="act">新建行程</view></view>
+  <view wx:if="{{saved.length}}" class="cap">方案对比</view>
+  <view class="panel pair" wx:for="{{saved}}" wx:key="index"><view class="fill" data-a="resume" data-n="{{index}}" bindtap="act">{{item.name}} ›<view class="note">{{item.span}} · ¥{{item.total}} · 恢复方案</view></view><view data-a="remove" data-n="{{index}}" bindtap="act">删除</view></view>
+ </block>
+ <block wx:if="{{v==='money'}}">
+  <view class="sun"><view class="big">¥ {{summary.total}}</view>人均 ¥{{summary.average}} · {{summary.balance}}</view>
+  <view class="panel">
+   <picker range="{{counts}}" value="{{plan.adults-1}}" data-a="adults" bindchange="act"><view class="pair">成人<text>{{plan.adults}} 位 ⌄</text></view></picker>
+   <picker range="{{counts}}" value="{{plan.kids-1}}" data-a="kids" bindchange="act"><view class="pair">孩子<text>{{plan.kids}} 位 ⌄</text></view></picker>
+   <view wx:for="{{budget}}" wx:key="*this" class="pair">{{item}}<input type="digit" maxlength="9" value="{{plan.cost[index]}}" placeholder="¥ 0.00" data-a="cost" data-n="{{index}}" bindinput="act"/></view>
+  </view><view class="note">票价按人数相乘，其余填总额。均为自行估算，返回行程保存后可对比。</view>
+ </block>
+ <block wx:if="{{v==='pack'}}">
+  <picker range="{{scenes}}" value="{{plan.scene||0}}" data-a="scene" bindchange="act"><view class="pair">套用场景清单<text>{{scenes[plan.scene||0]}} ⌄</text></view></picker>
+  <view class="mint"><view class="h">准备好了 {{prepared}} / {{pack.length}}</view><progress percent="{{prepared*100/pack.length}}" activeColor="#164d40" stroke-width="7" border-radius="6"/><view class="note">按多站行程、天气模式和同行宝宝调整</view></view>
+  <view class="pair" data-a="rain" bindtap="act">{{rain?'天气提示 · 建议考虑室内':'雨天模式'}}<text>{{plan.rain?'已加雨具 ✓':'添加雨具'}}</text></view>
+  <view class="panel"><view wx:for="{{pack}}" wx:key="id" class="pair {{item.done?'muted':''}}" data-a="packed" data-n="{{item.id}}" bindtap="act">{{item.label}}<text>{{item.done?'✓ 已备好':'○'}}</text></view></view>
+  <view class="cta" data-a="checkPack" bindtap="act">出门前检查</view><view class="sun" wx:if="{{packCheck}}">{{packCheck}}</view>
+  <view class="pair"><view class="cap">加选物品</view><view data-a="unpack" bindtap="act">重置进度</view></view>
+  <view class="chips"><view wx:for="{{extra}}" wx:key="id" class="pill {{item.on?'chosen':''}}" data-a="extra" data-n="{{item.id}}" bindtap="act">{{item.label}}</view></view>
+  <view class="cta" data-a="template" bindtap="act">保存本场景的加选项</view>
+  <view class="cap">每次必带</view><view class="chips"><view class="pill {{item.must?'chosen':''}}" wx:for="{{extra}}" wx:key="id" data-a="must" data-n="{{item.id}}" bindtap="act">{{item.label}}</view></view>
+ </block>
+ <block wx:if="{{v==='library'||v==='easy'}}">
+  <view class="mint"><view class="h">{{v==='easy'?'今天坐着玩，不用准备道具':'跟着宝宝的节奏选游戏'}}</view><view class="note">{{v==='easy'?'适合休息、等餐时一起玩。':'优先匹配实际或纠正月龄，可自由切换。'}}</view>
+  <view class="chips"><picker class="pill" wx:for="{{filters}}" wx:key="index" wx:if="{{v!=='easy'||index!==2}}" range="{{item.items}}" value="{{item.value}}" data-a="gameFilter" data-n="{{index}}" bindchange="act">{{item.items[item.value]}} ⌄</picker></view></view>
+  <picker wx:if="{{v==='easy'}}" range="{{easeOptions}}" value="{{ease}}" data-a="ease" bindchange="act"><view class="pair">现在的状态<text>{{easeOptions[ease]}} ⌄</text></view></picker>
+  <picker range="{{ageRanges}}" value="{{fine}}" data-a="fine" bindchange="act"><view class="pair">按更细的月龄挑选<text>{{ageRanges[fine]}} ⌄</text></view></picker>
+  <view class="pair"><view>{{games.length}} 个玩法</view><view data-a="only" bindtap="act">{{only?'★ 仅收藏':'☆ 仅收藏'}}</view><view data-a="reset" bindtap="act">重置</view></view>
+  <view wx:if="{{!games.length}}" class="panel">没有匹配的玩法，试试重置条件。</view>
+  <view class="panel" wx:for="{{games}}" wx:key="id" data-a="game" data-n="{{item.id}}" bindtap="act"><view class="h">{{item.liked?'★ ':''}}{{item.title}} ›</view><view class="note">{{item.tags}}</view></view>
+ </block>
+ <block wx:if="{{v==='game'}}">
+  <view class="sun"><image class="pic right" src="../art/{{c.art}}.svg" mode="aspectFill"/><view class="h">{{game.title}}</view>和{{c.nick}}一起玩</view>
+  <view class="panel"><view class="pair" wx:for="{{game.steps}}" wx:key="index"><text>0{{index+1}}</text><view class="fill">{{item}}</view></view></view>
+  <view class="mint"><view class="h">“{{game.say}}”</view>换个玩法 · {{game.variant}}</view>
+  <view class="panel"><view class="note">{{game.minutes}} 分钟 · {{game.tags}}</view><view class="pair"><view data-a="timer" bindtap="act">{{running?'暂停':'开始'}} · {{remaining}} 秒</view><view data-a="nextGame" bindtap="act">换一个 ↻</view></view>{{game.note}}</view>
+  <view class="note">由成人全程陪伴，宝宝不想玩就暂停。乘车时由非驾驶者陪玩。</view>
+  <view class="pair"><view data-a="like" bindtap="act">{{like?'★ 取消收藏':'☆ 收藏玩法'}}</view><view class="pill chosen" data-a="done" bindtap="act">{{done?'今日已玩 · 撤销':'今天玩过啦'}}</view></view>
+ </block>
+ <block wx:if="{{v==='passport'}}">
+  <view class="sun"><view class="h">本月新足迹 {{book.month}} 个</view>去过 {{book.cities}} 座城市 · 连续相伴 {{book.streak}} 天</view>
+  <view class="cap">收集 {{book.unlocked}} / {{book.awards.length}} 枚 · {{book.total}} 个地点</view>
+  <view wx:if="{{book.next}}" class="note">{{book.next.title}} · 还差 {{book.next.left}} 次</view>
+  <view class="mint badgeInfo" wx:if="{{badge}}">{{badge.title}} · {{badge.done?'已点亮':'还差 '+badge.left+' 次'}}<view class="note">进度 {{badge.n}} / {{badge.goal}}</view></view>
+  <view class="album"><view class="seal {{item.done?'earned':''}}" wx:for="{{book.awards}}" wx:key="title" data-a="badge" data-n="{{index}}" bindtap="act"><view class="medal" style="background:{{item.tone}}"><image src="../art/{{item.art}}.svg" mode="aspectFill"/><view class="ribbonNo">✦ {{item.serial}} ✦</view></view><view>{{item.title}}</view><view>{{item.done?'✓ 已点亮':item.n+' / '+item.goal}}</view></view></view>
+  <view class="note">在详情标记去过的地点，在玩法页完成陪玩。每日相伴统计截至今天的连续挑战、游戏或足迹天数。</view>
+ </block>
+ <view class="chips bottom"><view wx:for="{{links}}" wx:key="v" class="pill" data-a="open" data-v="{{item.v}}" bindtap="act">{{item.title}} ›</view></view>
+ <view class="panel">
+  <view class="pair"><view class="note">{{sync.message}}</view><view wx:if="{{!sync.busy}}" data-a="sync" bindtap="act">{{sync.enabled?'同步':'开启云同步'}} ›</view></view>
+  <view class="pair" wx:if="{{sync.conflict}}"><view data-a="local" bindtap="act">保留本机</view><view data-a="cloud" bindtap="act">保留云端</view></view>
+  <view wx:if="{{v==='kids'&&sync.enabled&&!sync.busy}}" class="note" data-a="stopSync" bindtap="act">关闭本机探索同步</view>
+ </view>
+</view>

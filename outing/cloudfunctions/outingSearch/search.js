@@ -1,3 +1,4 @@
+const facilities=['母婴室','公共厕所','商场','停车场','便利店','餐厅','地铁站']
 const keywords=['公园','海洋馆','动物园','儿童图书馆','亲子农场','儿童乐园','亲子餐厅','博物馆']
 function distance(a,b){
  const rad=Math.PI/180
@@ -9,14 +10,16 @@ function valid(p){
 }
 const centers=require('./centers.json')
 const cache=new Map()
-async function search({lat,lng,scope,kind,center=-1},get){
+async function search({lat,lng,scope,kind,center=-1,facility},get){
  if(!Number.isInteger(center)||center< -1||center>=centers.length)throw Error('invalid')
+ const extra=facility!==undefined
+ if(extra&&(!Number.isInteger(facility)||!facilities[facility]||scope!==0))throw Error('invalid')
  const manual=centers[center]
  if(manual){lat=manual[1];lng=manual[2]}
  const point={lat,lng}
  if(!valid(point)||![0,1].includes(scope)||!Number.isInteger(kind)||!keywords[kind])throw Error('invalid')
- const keyword=keywords[kind]
- const key=[center,scope,kind].join('/')
+ const keyword=extra?facilities[facility]:keywords[kind]
+ const key=[center,scope,keyword].join('/')
  const cached=manual&&cache.get(key)
  if(cached&&cached.until>Date.now())return cached.value
  const here=manual?{address_component:{city:manual[0]+'市'},ad_info:{}}:(await get('geocoder/v1/',{location:lat+','+lng,get_poi:0})).result
@@ -43,7 +46,7 @@ async function search({lat,lng,scope,kind,center=-1},get){
        const km=distance(point,p.location)
        const area=(p.ad_info||{}).city||target
        if(scope?(area===city||area!==target||km>180):km>15)continue
-       results.push({name:p.title,city:area,address:p.address||'地址待确认',km:+km.toFixed(1),lat:p.location.lat,lng:p.location.lng})
+       results.push({district:p.ad_info&&p.ad_info.district||'',category:p.category||'',name:p.title,city:area,address:p.address||'地址待确认',km:+km.toFixed(1),lat:p.location.lat,lng:p.location.lng})
      }
    }catch(err){
      if(err.mapCode===111||targets.length===1)throw err

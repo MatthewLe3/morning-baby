@@ -148,3 +148,10 @@ page{background:#fff9ef;color:#164d40}
 .status{margin:14rpx 0;line-height:1.7}
 
 .resultsAnchor{height:2rpx}
+
+.kitLinks{display:grid;grid-template-columns:1fr 1fr;gap:16rpx;margin:24rpx 0}
+.kitLinks>view{padding:24rpx 26rpx;background:#e2f2e8;color:#164d40;border-radius:30rpx;font-size:30rpx;font-weight:700}
+.kitLinks>view:nth-child(4n+2),.kitLinks>view:nth-child(4n+3){background:#ffeac2}
+.kitLinks text{font-size:23rpx;font-weight:400;color:#526757}
+
+.dayGuide{margin-top:20rpx;background:#fffef9}
